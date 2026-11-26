@@ -75,7 +75,7 @@ const (
 
 var policies = map[string]policy{
 	// Tier 0: stdlib only, except buffer (layout + uniseg).
-	mod:               {closed: true, allowTests: []string{mod + "/core", mod + "/ui", mod + "/tea", mod + "/widgets/table", bubbletea}},
+	mod:               {closed: true, allowTests: []string{mod + "/core", mod + "/ui", mod + "/tea", mod + "/traits", mod + "/widgets/table", mod + "/widgets/bindings", mod + "/widgets/diff", mod + "/widgets/form", mod + "/widgets/markdown", mod + "/widgets/palette", mod + "/widgets/picker", mod + "/widgets/tree", bubbletea}},
 	mod + "/trie":     {closed: true},
 	mod + "/expr":     {closed: true},
 	mod + "/layout":   {closed: true},

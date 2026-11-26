@@ -258,7 +258,7 @@ func (c *ctx) draw(rn *rnode) {
 	}
 	n := rn.n
 	if n.ID != "" && n.CacheKey != 0 && !hasVolatile(n) {
-		statefulLeaf := n.Kind == KindTree || n.Kind == KindTable
+		statefulLeaf := scrollFollowKinds[n.Kind]
 		sKey := ""
 		k := cacheKey{id: n.ID, key: n.CacheKey, w: lr.W, h: lr.H, focused: rn.onFocus, theme: c.r.stKey}
 		if statefulLeaf {
