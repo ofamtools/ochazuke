@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.24.0 (2026-11-29)
 
 - Add declarative `ViewNode.props.borderToken` and `props.rowToken` using the
   existing theme `tones` map, plus per-row `rowToken` / `RowToken` on tree,
