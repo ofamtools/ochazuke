@@ -107,6 +107,10 @@ type Model struct {
 	// MotionNodes indices (nil when the focused item has no such object).
 	MotionSelection *traits.ObjectRange
 
+	// RowFilter, when active, narrows Rows by an app predicate before the
+	// text query; a row shows when it passes both. See traits.RowFilter.
+	RowFilter traits.RowFilter
+
 	cache *tableCache
 }
 
@@ -671,6 +675,7 @@ func (m *Model) facts(it Item, ok bool, items []Item) map[string]any {
 	f := traits.ViewportFacts(m.viewportState(len(items)), m.viewportConfig())
 	f = traits.MergeFacts(f, traits.FilterFacts(traits.FilterState{Query: m.Query, Mode: m.MatchMode, Err: m.FilterErr}, traits.FilterConfig{}))
 	f = traits.MergeFacts(f, m.selectFactsFor(it, ok, items))
+	f = traits.MergeFacts(f, traits.RowFilterFacts(m.RowFilter, m.rowFilterMatches(), len(m.Rows)))
 	return traits.MergeFacts(f, map[string]any{
 		"groupField":    m.GroupField,
 		"sortField":     m.SortField,

@@ -129,30 +129,53 @@ func (m *Model) activeMatcher() (traits.MultiMatcher, string) {
 	return traits.CompileMultiTerm(m.Query, m.MatchMode, traits.FilterConfig{})
 }
 
-// filteredRoots projects the visible node forest under m.Query purely without
-// mutating m. When unfiltered, it returns m.activeRoots() directly with zero
-// allocations. When filtered, a node stays visible if its own FilterableText
-// matches OR any descendant matches, and its projected Children contain only
-// visible descendants (never leaking non-matching children of a matched parent).
+// filteredRoots projects the visible node forest under m.Query and
+// m.RowFilter purely without mutating m. When neither narrows, it returns
+// m.activeRoots() directly with zero allocations. Otherwise a node stays
+// visible if it passes both (its FilterableText matches the query and
+// RowFilter keeps it) OR any descendant does, and its projected Children
+// contain only visible descendants (never leaking non-matching children of a
+// matched parent). With RowFilterFlat and an active RowFilter, the passing
+// nodes are returned as childless roots in drawing order.
 func (m *Model) filteredRoots() []Node {
 	roots := m.activeRoots()
-	if !m.IsFiltered() {
+	if !m.narrowed() {
 		return roots
 	}
 	mm, _ := m.activeMatcher()
-	return filterNodeSlice(roots, mm)
+	keep := func(nd Node) bool {
+		return mm.Match(nd.FilterableText()) && m.RowFilter.Keep(nodeSubject(nd))
+	}
+	if m.RowFilterFlat && m.RowFilter.Active() {
+		return flatMatches(roots, keep, nil)
+	}
+	return filterNodeSlice(roots, keep)
 }
 
-func filterNodeSlice(ns []Node, mm traits.MultiMatcher) []Node {
+// narrowed reports whether the text query or RowFilter narrows the nodes.
+func (m *Model) narrowed() bool { return m.IsFiltered() || m.RowFilter.Active() }
+
+func filterNodeSlice(ns []Node, keep func(Node) bool) []Node {
 	var out []Node
 	for _, nd := range ns {
-		visKids := filterNodeSlice(nd.Children, mm)
-		selfMatch := mm.Match(nd.FilterableText())
-		if !selfMatch && len(visKids) == 0 {
+		visKids := filterNodeSlice(nd.Children, keep)
+		if !keep(nd) && len(visKids) == 0 {
 			continue
 		}
 		nd.Children = visKids
 		out = append(out, nd)
+	}
+	return out
+}
+
+func flatMatches(ns []Node, keep func(Node) bool, out []Node) []Node {
+	for _, nd := range ns {
+		kids := nd.Children
+		if keep(nd) {
+			nd.Children = nil
+			out = append(out, nd)
+		}
+		out = flatMatches(kids, keep, out)
 	}
 	return out
 }

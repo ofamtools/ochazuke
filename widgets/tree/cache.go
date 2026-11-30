@@ -248,6 +248,7 @@ func (m *Model) contentSignature(roots []Node, filterErr string) uint64 {
 	h.writeString(string(m.MatchMode))
 	h.writeString(filterErr)
 	h.writeBool(m.IsFiltered())
+	h.writeBool(m.narrowed())
 	h.writeBoolMapTrue(m.Marked)
 	h.writeEditState(m.edit)
 	hashModelNodes(&h, roots, m.Folded, m.Marked)
@@ -269,6 +270,7 @@ func (m *Model) hashStaticContent(filterErr string, uiNodes []ui.TreeNode) uint6
 	h.writeString(m.Query)
 	h.writeString(string(m.MatchMode))
 	h.writeString(filterErr)
+	h.writeBool(m.narrowed())
 	hashUINodes(&h, uiNodes)
 	return h.sum64()
 }

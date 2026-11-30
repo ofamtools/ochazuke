@@ -88,6 +88,10 @@ type Model struct {
 	// query: lower ranks first, ties keep Items order. It gets the
 	// lower-cased query. An empty query and regex mode keep Items order.
 	Rank func(it Item, lowerQuery string) int
+	// RowFilter, when active, narrows Items by an app predicate on top of the
+	// query: an item shows when it passes both. Pinned is never narrowed.
+	// See traits.RowFilter.
+	RowFilter traits.RowFilter
 
 	line input.Line
 }
@@ -216,16 +220,17 @@ func haystack(it Item) string {
 // ("" when none). An invalid regex matches everything so the list never
 // blanks mid-typing.
 func (m *Model) match() ([]Item, string) {
+	items := m.rowFiltered()
 	if m.Query == "" {
-		return m.Items, ""
+		return items, ""
 	}
 	mode := m.mode()
 	matcher, errMsg := traits.CompileFilter(m.Query, mode, traits.FilterConfig{})
 	if errMsg != "" {
-		return m.Items, errMsg
+		return items, errMsg
 	}
 	var out []Item
-	for _, it := range m.Items {
+	for _, it := range items {
 		if mode == MatchRegex {
 			parts := append([]string{it.Title, it.Subtitle}, it.Keywords...)
 			if matcher.MatchAny(parts...) {
@@ -511,6 +516,7 @@ func (m *Model) View(id string) ui.ViewNode {
 	facts["count"] = len(f) - m.pinnedRows() // matching Items; Pinned is not counted
 	facts["total"] = len(m.Items)            // all Items; Pinned is not one
 	facts["pinned"] = m.Pinned != nil
+	facts = traits.MergeFacts(facts, m.rowFilterFacts())
 	facts["selected"] = sel
 	facts["multiSelect"] = m.MultiSelect
 	facts["marked"] = len(m.MarkedItems())

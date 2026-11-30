@@ -137,7 +137,8 @@ func (r *FilterRegistry) ClearFilter(id string) bool {
 }
 
 // Facts derives truthful read-only filter facts for id, including
-// hasFilterFields, filterField, and filterPrefix so bindings.json guards and
+// hasFilterFields, filterField, filterPrefix, rowFilterable and
+// rowFilterActive so bindings.json guards and
 // the filter bar render purely from data.
 func (r *FilterRegistry) Facts(id, prefix string, active bool, cfg FilterConfig) map[string]any {
 	f := r.Get(id)
@@ -149,6 +150,8 @@ func (r *FilterRegistry) Facts(id, prefix string, active bool, cfg FilterConfig)
 			"hasFilter":       false,
 			"hasFilterFields": false,
 			"filterPrefix":    prefix,
+			"rowFilterable":   false,
+			"rowFilterActive": false,
 		}
 	}
 	st := FilterState{
@@ -165,6 +168,15 @@ func (r *FilterRegistry) Facts(id, prefix string, active bool, cfg FilterConfig)
 	} else {
 		facts["hasFilterFields"] = false
 		facts["filterField"] = ""
+	}
+	facts["rowFilterable"] = false
+	facts["rowFilterActive"] = false
+	if rf, ok := f.(RowFilterable); ok {
+		cur := rf.ActiveRowFilter()
+		facts["rowFilterable"] = true
+		facts["rowFilterActive"] = cur.Active()
+		facts["rowFilterKey"] = cur.Key
+		facts["rowFilterLabel"] = cur.Label
 	}
 	return facts
 }

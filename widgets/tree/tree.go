@@ -130,6 +130,14 @@ type Model struct {
 	// MotionNodes indices (nil when the focused row has no such object).
 	MotionSelection *traits.ObjectRange
 
+	// RowFilter, when active, narrows the nodes by an app predicate on top of
+	// the text query: a node shows when it passes both or has a descendant
+	// that does, so matches keep their ancestors. See traits.RowFilter.
+	RowFilter traits.RowFilter
+	// RowFilterFlat, when true, shows the nodes that pass RowFilter (and the
+	// text query) as a flat list of roots instead of keeping the tree shape.
+	RowFilterFlat bool
+
 	foldInitialized bool
 	filter          compiledFilter
 	edit            *EditState
@@ -297,7 +305,7 @@ func (m *Model) flattenRoots(roots []Node) []VisibleRow {
 			hasKids := len(nd.Children) > 0
 			draftUnder := m.hasAddDraft() && m.edit.ParentID == nd.ID
 			isHoistRoot := hoistID != "" && depth == 0 && nd.ID == hoistID
-			folded := hasKids && m.Folded[nd.ID] && !draftUnder && !isHoistRoot && !m.IsFiltered()
+			folded := hasKids && m.Folded[nd.ID] && !draftUnder && !isHoistRoot && !m.narrowed()
 			hidden := 0
 			if folded {
 				hidden = countDescendants(nd.Children)
@@ -646,6 +654,7 @@ func (m *Model) facts(rows []VisibleRow, row VisibleRow, ok bool, curIdx, offset
 		Err:   m.FilterError(),
 	}, traits.FilterConfig{}))
 	f = traits.MergeFacts(f, traits.SelectFacts(m.selectState(), rowVisibleIDs(rows), curIdx))
+	f = traits.MergeFacts(f, m.rowFilterFacts())
 	if ok && !row.Draft {
 		f = traits.MergeFacts(f, traits.FoldFacts(traits.FoldState{Collapsed: m.Folded}, traits.FoldTarget{
 			ID: row.ID, ParentID: row.ParentID, HasChildren: row.HasChildren,
@@ -725,7 +734,7 @@ func (m *Model) buildUINodes(ns []Node, parentID string) []ui.TreeNode {
 		}
 		draftUnder := m.hasAddDraft() && m.edit.ParentID == nd.ID
 		isHoistRoot := hoistID != "" && parentID == "" && nd.ID == hoistID
-		folded := len(nd.Children) > 0 && m.Folded[nd.ID] && !draftUnder && !isHoistRoot && !m.IsFiltered()
+		folded := len(nd.Children) > 0 && m.Folded[nd.ID] && !draftUnder && !isHoistRoot && !m.narrowed()
 		var expPtr *bool
 		if len(nd.Children) > 0 || draftUnder {
 			exp := !folded

@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"unsafe"
+
+	"ofam.dev/ochazuke/traits"
 )
 
 type filterSignature struct {
@@ -18,6 +20,7 @@ type filterSignature struct {
 	matchMode   MatchMode
 	colKeysHash uint64
 	sortHash    uint64
+	rowFilter   traits.RowFilterSignature
 }
 
 type itemsSignature struct {
@@ -41,6 +44,7 @@ type tableCache struct {
 	filtered    []Row
 	filteredIdx []int // nil means identity (filtered[i] == m.Rows[i])
 	filterErr   string
+	rowMatches  int // rows passing RowFilter alone
 
 	itemsValid bool
 	itemsSig   itemsSignature
@@ -137,6 +141,7 @@ func (m *Model) currentFilterSig() filterSignature {
 		matchMode:   m.MatchMode,
 		colKeysHash: hashColumnKeys(m.Columns),
 		sortHash:    hashSortConfig(m.SortField, m.SortDir, m.SortKeys),
+		rowFilter:   m.RowFilter.Signature(),
 	}
 	if n := len(m.Rows); n > 0 {
 		sig.firstID = m.Rows[0].ID
@@ -155,7 +160,8 @@ func (m *Model) cachedFilteredWithIdx() ([]Row, []int) {
 		}
 		return c.filtered, c.filteredIdx
 	}
-	rows, idx := m.computeFiltered()
+	rows, idx, matches := m.computeFiltered()
+	c.rowMatches = matches
 	c.filterValid = true
 	c.filterSig = sig
 	c.filterVer++
@@ -246,7 +252,7 @@ func (m *Model) buildItems(rows []Row, rowIdx []int) ([]Item, []int) {
 	return out, outIdx
 }
 
-func (m *Model) computeFiltered() ([]Row, []int) {
+func (m *Model) computeFiltered() ([]Row, []int, int) {
 	var idx []int
 	unfiltered := false
 	if m.Query == "" {
@@ -258,15 +264,20 @@ func (m *Model) computeFiltered() ([]Row, []int) {
 	} else {
 		idx = m.filterMatcherIndices()
 	}
+	matches := len(m.Rows)
+	if m.RowFilter.Active() {
+		idx, matches = m.applyRowFilter(idx, unfiltered)
+		unfiltered = false
+	}
 	if len(m.SortKeys) > 0 {
 		m.syncPrimarySort()
 	}
 	keys := m.effectiveSortKeys()
 	if len(keys) == 0 {
 		if unfiltered {
-			return m.Rows, nil
+			return m.Rows, nil, matches
 		}
-		return materializeRows(m.Rows, idx), idx
+		return materializeRows(m.Rows, idx), idx, matches
 	}
 	if unfiltered {
 		idx = make([]int, len(m.Rows))
@@ -275,7 +286,7 @@ func (m *Model) computeFiltered() ([]Row, []int) {
 		}
 	}
 	sortRowIndices(m.Rows, idx, keys)
-	return materializeRows(m.Rows, idx), idx
+	return materializeRows(m.Rows, idx), idx, matches
 }
 
 func materializeRows(src []Row, idx []int) []Row {
