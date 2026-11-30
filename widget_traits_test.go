@@ -20,9 +20,7 @@ import (
 // widgetTraitsPending lists the list widgets known to miss a trait
 // declaration. TestWidgetTraits fails when a pending widget starts to pass, so
 // the map can only shrink (same pattern as legacyLineCeilings).
-var widgetTraitsPending = map[string]string{
-	"form": "View declares no Traits (no scroll, no filter) and no atTop/atBottom/empty facts",
-}
+var widgetTraitsPending = map[string]string{}
 
 type viewer interface{ View(id string) ui.ViewNode }
 
@@ -57,12 +55,20 @@ func widgetFixtures() map[string]viewer {
 		"tree":     tree.New(nodes),
 		"table":    table.New([]table.Column{{Key: "name", Title: "name"}}, rows),
 		"picker":   picker.New("p", items),
-		"form":     form.New("f", specs, nil),
+		"form":     filterableForm(specs),
 		"markdown": markdown.New("m", md),
 		"diff":     diff.New(doc),
 		"palette":  palette.New("pal", entries),
 		"bindings": bindings.New([]core.Mode{{Name: "normal"}}, []core.Binding{{Scope: "", Mode: "normal", Keys: []string{"j"}, Command: "motion.down"}}, cmds...),
 	}
+}
+
+// filterableForm is a form configured with a filter: a form declares
+// traits.TraitFilter only when its FilterSpec is set.
+func filterableForm(specs []core.ParamSpec) *form.Model {
+	f := form.New("f", specs, nil)
+	f.FilterSpec = &ui.FilterSpec{}
+	return f
 }
 
 // scrollNode returns the first node (depth first) that declares TraitScroll.

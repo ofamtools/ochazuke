@@ -117,7 +117,7 @@ var policies = map[string]policy{
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/widgets/form": {
-		allow:      []string{mod + "/core", mod + "/ui", mod + "/layout", mod + "/expr", mod + "/widgets/input"},
+		allow:      []string{mod + "/core", mod + "/traits", mod + "/ui", mod + "/layout", mod + "/expr", mod + "/widgets/input"},
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/config": {

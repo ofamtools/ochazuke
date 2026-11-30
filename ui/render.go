@@ -314,7 +314,7 @@ func hasVolatile(n *ViewNode) bool {
 }
 
 func hasVolatileDescendant(n *ViewNode) bool {
-	if n.Kind == KindScroll || n.Kind == KindOverlay || n.Kind == KindTree || n.Kind == KindTable {
+	if n.Kind == KindScroll || n.Kind == KindOverlay || scrollFollowKinds[n.Kind] {
 		return true
 	}
 	for i := range n.Children {

@@ -16,7 +16,6 @@ import (
 // fails when a pending kind passes, so the map can only shrink (same pattern
 // as legacyLineCeilings in hygiene_test.go).
 var pendingKinds = map[string]string{
-	KindForm:   "window is the stateless flush-to-bottom draw_form.go window, not revealScroll",
 	KindPicker: "draw_picker.go uses the stateless windowStart, not c.windowStart",
 	KindInput:  "multiline input uses the stateless windowStart",
 }

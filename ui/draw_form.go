@@ -6,6 +6,7 @@ import (
 
 	"ofam.dev/ochazuke/buffer"
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/traits"
 )
 
 func formFields(n *ViewNode) []core.ParamSpec {
@@ -34,6 +35,7 @@ type formVisualRow struct {
 	itemIdx   int
 	itemCount int
 	value     any
+	group     *FormGroup // a group header row (form_groups.go)
 }
 
 func formRepeatableItems(f core.ParamSpec, values map[string]any) []string {
@@ -68,9 +70,23 @@ func formRepeatableItems(f core.ParamSpec, values map[string]any) []string {
 	}
 }
 
-func formVisualRows(fields []core.ParamSpec, values map[string]any) []formVisualRow {
-	rows := make([]formVisualRow, 0, len(fields))
+// formVisualRows lists one row per nav row: group headers (each before the
+// groups[k].Fields fields that follow it), fields, repeatable items and their
+// "+ Add" rows.
+func formVisualRows(fields []core.ParamSpec, values map[string]any, groups []FormGroup) []formVisualRow {
+	rows := make([]formVisualRow, 0, len(fields)+len(groups))
+	nextGroup, left := 0, 0
+	headers := func(all bool) {
+		for (left <= 0 || all) && nextGroup < len(groups) {
+			g := groups[nextGroup]
+			nextGroup++
+			rows = append(rows, formVisualRow{fieldIdx: -1, itemIdx: -1, group: &g})
+			left = g.Fields
+		}
+	}
 	for fi, f := range fields {
+		headers(false)
+		left--
 		if !f.Repeatable {
 			val, has := values[f.Name]
 			if !has {
@@ -103,6 +119,7 @@ func formVisualRows(fields []core.ParamSpec, values map[string]any) []formVisual
 			itemCount: len(items),
 		})
 	}
+	headers(true)
 	return rows
 }
 
@@ -170,7 +187,7 @@ func formHeight(n *ViewNode, w int, d string) int {
 	if wrap && w > 0 {
 		aw = max(0, w-(formLabelWidth(fields, values)+2))
 	}
-	total := 1
+	total := 1 + formGroupLines(formGroups(n))
 	for _, f := range fields {
 		isText := len(f.Enum) == 0 && f.Type != core.ParamBool
 		if f.Repeatable {
@@ -241,7 +258,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	fields := formFields(n)
 	values, _ := propDecode[map[string]any](n, "values")
 	errsRaw, _ := propDecode[map[string]any](n, "errors")
-	vrows := formVisualRows(fields, values)
+	vrows := formVisualRows(fields, values, formGroups(n))
 	active := formActive(n, vrows)
 	cursorPos, hasCursor := n.propInt("cursor")
 	_, hasEditing := n.prop("editing")
@@ -271,6 +288,17 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	c.noteCursor(active)
 	ctlStart, ctlEnd := 0, 0 // line range [ctlStart, ctlEnd] of the active row
 	for i, vr := range vrows {
+		if vr.group != nil {
+			if len(out) > 0 {
+				out = append(out, "")
+			}
+			if i == active {
+				ctlStart, ctlEnd = len(out), len(out)
+			}
+			fieldLines = append(fieldLines, itemLine{index: i, line: len(out), text: fieldText(vr.group.Name)})
+			out = append(out, c.formGroupLine(vr.group, rn.onFocus && i == active, w))
+			continue
+		}
 		f := vr.field
 		fd := d
 		if !allFull && !(activeFull && vr.fieldIdx == activeFieldIdx) {
@@ -395,14 +423,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	if h == 1 {
 		avail, foot = 1, nil
 	}
-	anchor := ctlStart
-	if ctlEnd-ctlStart+1 <= avail {
-		anchor = ctlEnd
-	}
-	if cur != nil && (cur.Y > anchor || ctlEnd-ctlStart+1 > avail) {
-		anchor = cur.Y
-	}
-	start := min(max(0, anchor+1-avail), max(0, len(rows)-avail))
+	start := c.formWindowStart(rn, len(rows), avail, ctlStart, ctlEnd, cur)
 	c.noteFormFields(fieldLines, start, avail)
 	win := append(append([]string{}, rows[start:min(len(rows), start+avail)]...), foot...)
 	if cur != nil {
@@ -422,6 +443,36 @@ func (c *ctx) noteFormFields(lines []itemLine, start, avail int) {
 			c.noteItem(l.index, l.line-start, l.text)
 		}
 	}
+}
+
+// formWindowStart picks the first drawn line of a form whose total lines do
+// not fit in avail. The active control spans lines [ctlStart, ctlEnd]; cur is
+// the text cursor when the control has one. Stateful follow (the default) is
+// revealScroll: the renderer remembers the offset and keeps the control
+// Renderer.ScrollOff (or the "scrollOff" prop) lines from both edges, or the
+// cursor line when the control is taller than the view. Stateless follow
+// (Renderer.StatelessScrollFollow, the "followStateless" prop, or a synthetic
+// ID) is the original window: the control flush with the bottom edge.
+func (c *ctx) formWindowStart(rn *rnode, total, avail, ctlStart, ctlEnd int, cur *buffer.Cursor) int {
+	if c.followStateless(rn) {
+		anchor := ctlStart
+		if ctlEnd-ctlStart+1 <= avail {
+			anchor = ctlEnd
+		}
+		if cur != nil && (cur.Y > anchor || ctlEnd-ctlStart+1 > avail) {
+			anchor = cur.Y
+		}
+		start := min(max(0, anchor+1-avail), max(0, total-avail))
+		if !IsSyntheticID(rn.id) {
+			c.r.rememberScroll(rn.id, rn.n.propString("scrollKey"), start)
+		}
+		return start
+	}
+	span := traits.ItemSpan{Y: ctlStart, H: ctlEnd - ctlStart + 1}
+	if span.H > avail && cur != nil {
+		span = traits.ItemSpan{Y: cur.Y, H: 1}
+	}
+	return c.revealScroll(rn, total, avail, 0, span, true)
 }
 
 // formControl renders a field's value area, aw columns wide from the value

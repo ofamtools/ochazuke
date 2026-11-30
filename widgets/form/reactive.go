@@ -15,12 +15,14 @@ const (
 	rowItem
 	rowAdd
 	rowSubmit
+	rowGroup // a group header (groups.go); Group names it
 )
 
 type navRow struct {
 	Kind    navRowKind
 	SpecIdx int
 	ItemIdx int
+	Group   string
 }
 
 // exprEnv builds the predicate evaluation environment for VisibleWhen rules.
@@ -164,10 +166,18 @@ func (m *Model) VisibleFields() []core.ParamSpec {
 	return out
 }
 
+// navRows lists the focusable rows in drawing order: the shown fields (visible
+// under VisibleWhen and matching the filter, see filter.go), with group
+// headers and folds applied (groups.go), then the Submit row.
 func (m *Model) navRows() []navRow {
-	indices := m.VisibleIndices()
-	rows := make([]navRow, 0, len(indices)+1)
-	for _, idx := range indices {
+	entries := m.layout()
+	rows := make([]navRow, 0, len(entries)+1)
+	for _, e := range entries {
+		if e.header {
+			rows = append(rows, groupHeaderRow(e.group))
+			continue
+		}
+		idx := e.spec
 		s := m.Specs[idx]
 		if !s.Repeatable {
 			rows = append(rows, navRow{Kind: rowField, SpecIdx: idx, ItemIdx: -1})

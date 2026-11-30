@@ -96,6 +96,25 @@ func (m *FormModal) Scope() string { return m.scope }
 // FocusID returns the focused ViewNode ID inside the form modal.
 func (m *FormModal) FocusID() string { return m.focusID }
 
+// Filterable returns the registry ID and the form when the form has a
+// FilterSpec (its ID, else the form node's ID), else "" and nil.
+func (m *FormModal) Filterable() (id string, f traits.Filterable) {
+	if m.fm == nil || m.fm.FilterSpec == nil {
+		return "", nil
+	}
+	if id = m.fm.FilterSpec.ID; id == "" {
+		id = m.focusID
+	}
+	return id, m.fm
+}
+
+// SetScrollOff forwards the scroll margin to the form.
+func (m *FormModal) SetScrollOff(n int) {
+	if m.fm != nil {
+		m.fm.SetScrollOff(n)
+	}
+}
+
 // SetValue updates a field on the underlying form and notifies OnChange when set.
 func (m *FormModal) SetValue(field string, value any) bool {
 	if m.fm == nil {
@@ -118,8 +137,28 @@ func (m *FormModal) FocusField(field string) bool {
 	return m.fm.FocusField(field)
 }
 
-// View renders the form inside an Overlay.
+// estimatedPageSize estimates the body rows of a modal drawn heightPct
+// percent (defaultPct when heightPct <= 0) of a screen h rows tall, less 6
+// rows of chrome. ok is false on a screen of 12 rows or less, or when no row
+// is left.
+func estimatedPageSize(h, heightPct, defaultPct int) (int, bool) {
+	if heightPct <= 0 {
+		heightPct = defaultPct
+	}
+	ps := h*heightPct/100 - 6
+	return ps, h > 12 && ps > 0
+}
+
+// estimatePageSize sets the form's PageSize from the screen height h.
+func (m *FormModal) estimatePageSize(h int) {
+	if ps, ok := estimatedPageSize(h, m.opts.HeightPct, 100); ok {
+		m.fm.PageSize = ps
+	}
+}
+
+// View sets the form's PageSize from h and renders the form inside an Overlay.
 func (m *FormModal) View(w, h int) ui.ViewNode {
+	m.estimatePageSize(h)
 	title := m.opts.Title
 	scope := m.scope
 	ref := m.opts.Ref

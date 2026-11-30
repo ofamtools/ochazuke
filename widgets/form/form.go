@@ -18,6 +18,7 @@ import (
 
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/expr"
+	"ofam.dev/ochazuke/traits"
 	"ofam.dev/ochazuke/ui"
 	"ofam.dev/ochazuke/widgets/input"
 )
@@ -147,6 +148,18 @@ type Model struct {
 	// for example an enum field drawn and toggled as a badge.
 	FieldStyles map[string]FieldStyle
 
+	// PageSize (nav rows per page, default 10) and ScrollOff drive
+	// motion.half.* and motion.page.* (viewport.go); ScrollOff > 0 also sets
+	// the node's "scrollOff" prop so the renderer pads by the same margin.
+	PageSize  int
+	ScrollOff int
+	// GroupBy is "" (flat) or "prefix": an outline of foldable groups (groups.go).
+	GroupBy string
+	// FilterSpec, when set, declares the form filterable (filter.go).
+	FilterSpec *ui.FilterSpec
+
+	filter       filterState
+	fold         traits.FoldState
 	compiledWhen map[string]expr.Expr
 	line         input.Line
 	lineField    string
@@ -724,9 +737,26 @@ func (m *Model) handleSubmit() (FormResult, bool) {
 	return FormResult{Submitted: true, Values: vals}, true
 }
 
+// rowAction runs the action of the Submit row (submit) or a "+ Add" row (add
+// an item), the rows CmdEdit and CmdToggle activate instead of a field. ok is
+// false on a field row.
+func (m *Model) rowAction() (FormResult, bool) {
+	if m.OnSubmitRow() {
+		return m.handleSubmit()
+	}
+	if m.OnAddRow() {
+		m.AddItem()
+		return FormResult{}, true
+	}
+	return FormResult{}, false
+}
+
 // HandleCommand applies a form or motion command. ok is false for commands
 // the form does not handle.
 func (m *Model) HandleCommand(cmd core.Command) (FormResult, bool) {
+	if m.handleViewport(cmd) || m.handleFold(cmd) {
+		return FormResult{}, true
+	}
 	switch cmd.ID {
 	case "motion.down":
 		m.Down()
@@ -737,12 +767,8 @@ func (m *Model) HandleCommand(cmd core.Command) (FormResult, bool) {
 	case "motion.bottom":
 		m.Bottom()
 	case CmdEdit:
-		if m.OnSubmitRow() {
-			return m.handleSubmit()
-		}
-		if m.OnAddRow() {
-			m.AddItem()
-			return FormResult{}, true
+		if res, ok := m.rowAction(); ok {
+			return res, true
 		}
 		m.Editing = m.Editable()
 		if m.Editing {
@@ -759,12 +785,8 @@ func (m *Model) HandleCommand(cmd core.Command) (FormResult, bool) {
 	case CmdCancel:
 		return FormResult{Cancelled: true}, true
 	case CmdToggle:
-		if m.OnSubmitRow() {
-			return m.handleSubmit()
-		}
-		if m.OnAddRow() {
-			m.AddItem()
-			return FormResult{}, true
+		if res, ok := m.rowAction(); ok {
+			return res, true
 		}
 		m.ToggleBool()
 	case CmdCycle:
@@ -822,7 +844,7 @@ func (m *Model) View(id string) ui.ViewNode {
 	if s, ok := m.ActiveField(); ok {
 		active, kind, repeatable = s.Name, string(KindFor(s)), s.Repeatable
 	}
-	visFields := m.VisibleFields()
+	visFields, groups := m.viewLayout()
 	values := make(map[string]any, len(m.Values))
 	for k, v := range m.Values {
 		values[k] = cloneValue(v)
@@ -857,7 +879,7 @@ func (m *Model) View(id string) ui.ViewNode {
 		"repeatable":   repeatable,
 		"onAddRow":     m.OnAddRow(),
 		"itemIndex":    m.ActiveItemIndex(),
-		"visibleCount": len(visFields),
+		"visibleCount": len(m.shownIndices()),
 	}
 	for k, v := range m.styleFacts(active) {
 		facts[k] = v
@@ -866,19 +888,22 @@ func (m *Model) View(id string) ui.ViewNode {
 		props["submitRow"] = true
 		facts["onSubmit"] = m.OnSubmitRow()
 	}
+	m.viewTraits(props, facts, groups)
 	return ui.ViewNode{
 		ID:        id,
 		Kind:      ui.KindForm,
 		Scope:     "form",
+		Traits:    m.traitNames(),
+		Filter:    m.FilterSpec,
 		Title:     m.Title,
 		Focusable: true,
 		Facts:     facts,
 		Props:     props,
-		CacheKey:  m.cacheKey(),
+		CacheKey:  m.cacheKey(visFields),
 	}
 }
 
-func (m *Model) cacheKey() uint64 {
+func (m *Model) cacheKey(fields []core.ParamSpec) uint64 {
 	h := fnv.New64a()
 	w := func(s string) { h.Write([]byte(s)); h.Write([]byte{0}) }
 	w(m.Title)
@@ -897,7 +922,8 @@ func (m *Model) cacheKey() uint64 {
 	if m.Editing {
 		w(strconv.Itoa(m.Cursor()))
 	}
-	for _, s := range m.VisibleFields() {
+	w(m.layoutKey())
+	for _, s := range fields {
 		w(s.Name)
 		w(string(s.Type))
 		w(strconv.FormatBool(s.Required))

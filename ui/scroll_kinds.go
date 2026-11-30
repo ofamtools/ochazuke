@@ -11,6 +11,7 @@ package ui
 var scrollFollowKinds = map[string]bool{
 	KindTree:  true,
 	KindTable: true,
+	KindForm:  true,
 }
 
 // fixedKinds are the leaf kinds that never scroll, each with the reason.

@@ -87,6 +87,7 @@
     "success": {"fg": "success"},
     "surface": {"bg": "surface"},
     "table.group": {"fg": "accent", "bold": true},
+    "form.group": {"fg": "accent", "bold": true},
     "table.header": {"fg": "accent", "bold": true},
     "text": {"fg": "text"},
     "title": {"fg": "text", "bold": true},
