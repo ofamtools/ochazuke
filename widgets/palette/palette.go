@@ -426,7 +426,7 @@ func (m *Model) View(id string) ui.ViewNode {
 	if m.Picker != nil {
 		pickerNode = m.Picker.View(id + ".picker")
 	} else {
-		pickerNode = ui.ViewNode{ID: id + ".picker", Kind: ui.KindPicker, Focusable: true, Title: m.Title}
+		pickerNode = picker.New(m.Title, nil).View(id + ".picker")
 	}
 
 	if m.ActiveForm == nil {

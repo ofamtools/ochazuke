@@ -55,7 +55,7 @@ func k(keys ...string) []string { return keys }
 func appBindings() []core.Binding {
 	bs := []core.Binding{
 		{Keys: k("tab"), Command: core.CmdPageNext, Hint: "next tab"},
-		{Keys: k("shift+tab"), Command: core.CmdPagePrev, Hidden: true},
+		{Keys: k("shift+tab"), Command: core.CmdPagePrev},
 		{Mode: "normal", Keys: k("?"), Command: "app.help", Hint: "help"},
 		{Mode: "normal", Keys: k("d"), Command: "app.density.cycle", Hint: "density"},
 		{Mode: "normal", Keys: k("t"), Command: "app.theme.cycle", Hint: "theme"},
@@ -63,16 +63,16 @@ func appBindings() []core.Binding {
 		{Mode: "normal", Keys: k("j"), Command: "motion.down", Hint: "down"},
 		{Mode: "normal", Keys: k("k"), Command: "motion.up", Hint: "up"},
 		{Mode: "normal", Keys: k("G"), Command: "motion.bottom", Hint: "bottom"},
-		{Mode: "normal", Keys: k("ctrl+d"), Command: "motion.half.down", Hidden: true},
-		{Mode: "normal", Keys: k("ctrl+u"), Command: "motion.half.up", Hidden: true},
-		{Mode: "normal", Class: core.ClassDigit, Command: core.CmdCountPush, Args: map[string]any{"digit": "$key"}, Hidden: true},
+		{Mode: "normal", Keys: k("ctrl+d"), Command: "motion.half.down"},
+		{Mode: "normal", Keys: k("ctrl+u"), Command: "motion.half.up"},
+		{Mode: "normal", Class: core.ClassDigit, Command: core.CmdCountPush, Args: map[string]any{"digit": "$key"}},
 	}
 	for i, t := range tabs {
-		bs = append(bs, core.Binding{Keys: k(fmt.Sprintf("alt+%d", i+1)), Command: core.CmdPageOpen, Args: map[string]any{"id": t.id}, Hidden: true})
+		bs = append(bs, core.Binding{Keys: k(fmt.Sprintf("alt+%d", i+1)), Command: core.CmdPageOpen, Args: map[string]any{"id": t.id}})
 	}
 	// g alone groups the table, so g g only means top on the other tabs.
 	for _, scope := range []string{"tab.form", "tab.paths", "tab.keys"} {
-		bs = append(bs, core.Binding{Scope: scope, Mode: "normal", Keys: k("g", "g"), Command: "motion.top", Hidden: true})
+		bs = append(bs, core.Binding{Scope: scope, Mode: "normal", Keys: k("g", "g"), Command: "motion.top"})
 	}
 	return bs
 }
@@ -82,8 +82,8 @@ func appBindings() []core.Binding {
 func fixedBindings() []core.Binding {
 	return slices.Concat(keysBindings(), []core.Binding{
 		{Mode: "modal", Keys: k("esc"), Command: core.CmdModalClose, Hint: "close"},
-		{Mode: "modal", Keys: k("?"), Command: core.CmdModalClose, Hidden: true},
-		{Mode: "modal", Keys: k("q"), Command: core.CmdModalClose, Hidden: true},
+		{Mode: "modal", Keys: k("?"), Command: core.CmdModalClose},
+		{Mode: "modal", Keys: k("q"), Command: core.CmdModalClose},
 	})
 }
 
@@ -318,7 +318,7 @@ func (a *app) footer(s core.State, chain []core.ContextFrame) []ui.ViewNode {
 	var local, general []string
 	seen := map[string]bool{}
 	for _, b := range a.all() {
-		if b.Hint == "" || b.Hidden || b.Unbind || len(b.Keys) == 0 || b.Mode != "" && !slices.Contains(active, b.Mode) {
+		if b.Hint == "" || b.Unbind || len(b.Keys) == 0 || b.Mode != "" && !slices.Contains(active, b.Mode) {
 			continue
 		}
 		if b.Scope != "" && !slices.Contains(scopes, b.Scope) {

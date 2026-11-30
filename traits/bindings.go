@@ -40,73 +40,72 @@ func DefaultTraitBindings(mode, traitName string) []core.Binding {
 	if scope == "" {
 		return nil
 	}
-	bind := func(keys, cmd, hint string, hidden bool) core.Binding {
+	bind := func(keys, cmd, hint string) core.Binding {
 		return core.Binding{
 			Scope:   scope,
 			Mode:    mode,
 			Keys:    strings.Fields(keys),
 			Command: cmd,
 			Hint:    hint,
-			Hidden:  hidden,
 		}
 	}
-	bindArgs := func(keys, cmd string, args map[string]any, hint string, hidden bool) core.Binding {
-		b := bind(keys, cmd, hint, hidden)
+	bindArgs := func(keys, cmd string, args map[string]any, hint string) core.Binding {
+		b := bind(keys, cmd, hint)
 		b.Args = args
 		return b
 	}
 	switch name {
 	case TraitScroll:
 		return []core.Binding{
-			bind("ctrl+e", "motion.scroll.down", "Scroll down", false),
-			bind("ctrl+y", "motion.scroll.up", "Scroll up", false),
-			bind("ctrl+d", "motion.half.down", "Half page down", false),
-			bind("ctrl+u", "motion.half.up", "Half page up", false),
-			bind("ctrl+f", "motion.page.down", "Page down", false),
-			bind("ctrl+b", "motion.page.up", "Page up", false),
+			bind("ctrl+e", "motion.scroll.down", "Scroll down"),
+			bind("ctrl+y", "motion.scroll.up", "Scroll up"),
+			bind("ctrl+d", "motion.half.down", "Half page down"),
+			bind("ctrl+u", "motion.half.up", "Half page up"),
+			bind("ctrl+f", "motion.page.down", "Page down"),
+			bind("ctrl+b", "motion.page.up", "Page up"),
 		}
 	case TraitNav:
 		return []core.Binding{
-			bind("j", "motion.down", "Down", false),
-			bind("down", "motion.down", "Down", true),
-			bind("k", "motion.up", "Up", false),
-			bind("up", "motion.up", "Up", true),
-			bind("T", "motion.top", "Top", false),
-			bind("home", "motion.top", "Top", true),
-			bind("G", "motion.bottom", "Bottom", false),
-			bind("end", "motion.bottom", "Bottom", true),
+			bind("j", "motion.down", "Down"),
+			bind("down", "motion.down", ""),
+			bind("k", "motion.up", "Up"),
+			bind("up", "motion.up", ""),
+			bind("T", "motion.top", "Top"),
+			bind("home", "motion.top", ""),
+			bind("G", "motion.bottom", "Bottom"),
+			bind("end", "motion.bottom", ""),
 		}
 	case TraitMotion:
 		return []core.Binding{
-			bindArgs("}", CmdMotionObjectNext, map[string]any{"object": ObjectBlock}, "Next block", false),
-			bindArgs("{", CmdMotionObjectPrev, map[string]any{"object": ObjectBlock}, "Prev block", false),
-			bindArgs("] ]", CmdMotionObjectNext, map[string]any{"object": ObjectSection}, "Next section", false),
-			bindArgs("[ [", CmdMotionObjectPrev, map[string]any{"object": ObjectSection}, "Prev section", false),
-			bind("] s", CmdMotionSameNext, "Next sibling/same", false),
-			bind("[ s", CmdMotionSamePrev, "Prev sibling/same", false),
-			bindArgs("v i p", CmdMotionObjectSelect, map[string]any{"object": ObjectBlock}, "Select block", false),
-			bindArgs("v i s", CmdMotionObjectSelect, map[string]any{"object": ObjectSection}, "Select section", false),
+			bindArgs("}", CmdMotionObjectNext, map[string]any{"object": ObjectBlock}, "Next block"),
+			bindArgs("{", CmdMotionObjectPrev, map[string]any{"object": ObjectBlock}, "Prev block"),
+			bindArgs("] ]", CmdMotionObjectNext, map[string]any{"object": ObjectSection}, "Next section"),
+			bindArgs("[ [", CmdMotionObjectPrev, map[string]any{"object": ObjectSection}, "Prev section"),
+			bind("] s", CmdMotionSameNext, "Next sibling/same"),
+			bind("[ s", CmdMotionSamePrev, "Prev sibling/same"),
+			bindArgs("v i p", CmdMotionObjectSelect, map[string]any{"object": ObjectBlock}, "Select block"),
+			bindArgs("v i s", CmdMotionObjectSelect, map[string]any{"object": ObjectSection}, "Select section"),
 		}
 	case TraitFold:
 		return []core.Binding{
-			bind("space", "tree.fold.toggle", "Toggle fold", false),
-			bind("h", "tree.fold.out", "Fold or step to parent", false),
-			bind("l", "tree.fold.in", "Unfold or step into child", false),
-			bind("z a", "tree.fold.toggle", "Toggle fold", false),
-			bind("z o", "tree.fold.open", "Open fold", false),
-			bind("z c", "tree.fold.close", "Close fold", false),
-			bind("z M", "tree.fold.close.all", "Close all folds", false),
-			bind("z R", "tree.fold.open.all", "Open all folds", false),
+			bind("space", "tree.fold.toggle", "Toggle fold"),
+			bind("h", "tree.fold.out", "Fold or step to parent"),
+			bind("l", "tree.fold.in", "Unfold or step into child"),
+			bind("z a", "tree.fold.toggle", "Toggle fold"),
+			bind("z o", "tree.fold.open", "Open fold"),
+			bind("z c", "tree.fold.close", "Close fold"),
+			bind("z M", "tree.fold.close.all", "Close all folds"),
+			bind("z R", "tree.fold.open.all", "Open all folds"),
 		}
 	case TraitSelect:
 		return []core.Binding{
-			bind("space", SelectCmdMarkToggle, "Toggle mark", false),
-			bind("v", SelectCmdVisualToggle, "Toggle visual selection", false),
-			bind("V", SelectCmdVisualLine, "Toggle visual line selection", false),
+			bind("space", SelectCmdMarkToggle, "Toggle mark"),
+			bind("v", SelectCmdVisualToggle, "Toggle visual selection"),
+			bind("V", SelectCmdVisualLine, "Toggle visual line selection"),
 		}
 	case TraitFilter:
 		return []core.Binding{
-			bind("/", "filter.start", "Filter", false),
+			bind("/", "filter.start", "Filter"),
 		}
 	default:
 		return nil

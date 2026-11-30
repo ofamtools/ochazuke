@@ -205,19 +205,17 @@ func lookupPrimaryBinding(command, mode string, bindings []core.Binding) (core.B
 }
 
 func bindingMatchRank(b core.Binding, wantMode string) int {
+	labelled := 0
+	if b.Hint == "" {
+		labelled = 1 // prefer the key a footer shows for the command
+	}
 	switch {
-	case b.Mode == wantMode && !b.Hidden:
-		return 0
 	case b.Mode == wantMode:
-		return 1
-	case b.Mode == "" && !b.Hidden:
-		return 2
+		return labelled
 	case b.Mode == "":
-		return 3
-	case !b.Hidden:
-		return 4
+		return 2 + labelled
 	default:
-		return 5
+		return 4 + labelled
 	}
 }
 

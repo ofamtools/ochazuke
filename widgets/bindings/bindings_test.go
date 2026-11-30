@@ -214,12 +214,11 @@ func TestRenderedEditorAndContextualHelp(t *testing.T) {
 	bs := []core.Binding{
 		bind("", "normal", "x", "open"), bind("app", "normal", "x", "masked"),
 		bind("app", "normal", "y", "guarded"), bind("app", "normal", "g g", "jump"),
-		bind("app", "normal", "h", "hidden"), {Mode: "normal", Class: core.ClassDigit, Command: "count"},
+		bind("app", "normal", "h", "shown"), {Mode: "normal", Class: core.ClassDigit, Command: "count"},
 	}
 	bs[0].Phase = core.PhaseCapture
 	bs[2].When = "facts.allow"
 	bs[3].Hint = "top"
-	bs[4].Hidden = true
 	m := New([]core.Mode{{Name: "normal"}}, bs)
 	m.SetQuery(`key:"g g" verb:jump`)
 	root := m.View("keys")
@@ -236,12 +235,12 @@ func TestRenderedEditorAndContextualHelp(t *testing.T) {
 		return f.ANSI
 	}
 	v := render()
-	for _, s := range []string{"open", "jump", "count"} {
+	for _, s := range []string{"open", "jump", "count", "shown"} {
 		if !strings.Contains(v, s) {
 			t.Errorf("help missing %s", s)
 		}
 	}
-	for _, s := range []string{"masked", "guarded", "hidden"} {
+	for _, s := range []string{"masked", "guarded"} {
 		if strings.Contains(v, s) {
 			t.Errorf("help includes %s", s)
 		}

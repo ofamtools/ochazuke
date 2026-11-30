@@ -97,7 +97,7 @@ var bindings = []core.Binding{
 	{Mode: "normal", Keys: k("l"), Command: core.CmdFocusRight, Hint: "right"},
 	{Mode: "normal", Keys: k("n"), Command: core.CmdFocusNext, Hint: "next"},
 	{Mode: "normal", Keys: k("shift+tab"), Command: core.CmdFocusPrev, Hint: "prev"},
-	{Mode: "normal", Class: core.ClassDigit, Command: core.CmdCountPush, Args: map[string]any{"digit": "$key"}, Hidden: true},
+	{Mode: "normal", Class: core.ClassDigit, Command: core.CmdCountPush, Args: map[string]any{"digit": "$key"}},
 	{Mode: "normal", Keys: k("enter"), Command: core.CmdModalOpen, Args: map[string]any{"id": "detail", "mode": "modal", "focus": "detail", "data": "$subject.id"}, Hint: "detail"},
 	{Mode: "normal", Keys: k("?"), Command: core.CmdModalOpen, Args: map[string]any{"id": "help", "mode": "modal", "focus": "help"}, Hint: "help"},
 	{Mode: "normal", Keys: k("q"), Command: core.CmdAppQuit, Hint: "quit"},
@@ -107,7 +107,7 @@ var bindings = []core.Binding{
 	{Scope: "task", Mode: "normal", Keys: k("d"), When: "facts.unread", Command: "task.done", Hint: "done"},
 	{Scope: "question", Mode: "normal", Keys: k("a"), Command: "question.answer", Hint: "answer"},
 	{Scope: "terminal", Mode: "normal", Keys: k("enter"), Command: core.CmdModeSet, Args: map[string]any{"mode": "terminal"}, Hint: "open terminal"},
-	{Scope: "terminal", Mode: "normal", Keys: k("i"), Command: core.CmdModeSet, Args: map[string]any{"mode": "terminal"}, Hidden: true},
+	{Scope: "terminal", Mode: "normal", Keys: k("i"), Command: core.CmdModeSet, Args: map[string]any{"mode": "terminal"}},
 	// terminal mode: everything else passes through to the pane
 	{Mode: "terminal", Keys: k("ctrl+a"), Layer: &leader, Hint: "leader"},
 	// reachable only through the leader layer
@@ -119,7 +119,7 @@ var bindings = []core.Binding{
 	{Mode: "resize", Keys: k("esc"), Command: core.CmdLayerPop, Hint: "done"},
 	// modal
 	{Mode: "modal", Keys: k("esc"), Command: core.CmdModalClose, Hint: "close"},
-	{Mode: "modal", Keys: k("enter"), Command: core.CmdModalClose, Hidden: true},
+	{Mode: "modal", Keys: k("enter"), Command: core.CmdModalClose},
 }
 
 func newEngine() (*core.Engine, *core.Keymap, error) {
@@ -249,7 +249,7 @@ func hints(km *core.Keymap, modeName string, layer *core.Layer, scopes []string,
 	var scoped, general []string
 	seen := map[string]bool{}
 	for _, b := range bindings {
-		if b.Hint == "" || b.Hidden || len(b.Keys) == 0 || !slices.Contains(modes, b.Mode) {
+		if b.Hint == "" || len(b.Keys) == 0 || !slices.Contains(modes, b.Mode) {
 			continue
 		}
 		if b.Scope != "" && !slices.Contains(scopes, b.Scope) {

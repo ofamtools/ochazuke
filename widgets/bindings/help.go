@@ -12,13 +12,14 @@ import (
 
 // HelpView renders the live help table for a host's ? action. Pass the query
 // from before opening help so the caller's mode, frames, facts, modal, layer,
-// and pending prefix participate in resolution. Hidden entries stay hidden.
+// and pending prefix participate in resolution. Every binding that resolves is
+// listed; only Unbind rows, which bind nothing, have no row.
 func (m *Model) HelpView(id string, q core.KeyQuery) ui.ViewNode {
 	var rows []table.Row
 	seen := map[*core.Binding]bool{}
 	var samples []string
 	for i, b := range m.current {
-		if b.Hidden || b.Unbind {
+		if b.Unbind {
 			continue
 		}
 		var hit *core.Binding

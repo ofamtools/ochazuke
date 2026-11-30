@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/traits"
 	"ofam.dev/ochazuke/ui"
 	"ofam.dev/ochazuke/widgets/input"
 )
@@ -298,5 +299,21 @@ func TestRowTokenProjectionInvalidatesCache(t *testing.T) {
 	rows := after.Props["items"].([]any)
 	if after.CacheKey == before.CacheKey || rows[1].(map[string]any)["rowToken"] != "semantic.row" {
 		t.Fatal("row token mutation did not invalidate and rebuild the view")
+	}
+}
+
+func TestStandardSelectCommands(t *testing.T) {
+	m := New("t", []Item{{ID: "a"}, {ID: "b"}, {ID: "c"}})
+	if _, ok := m.HandleCommand(core.Command{ID: traits.SelectCmdAll}); ok {
+		t.Fatal("select.* needs MultiSelect")
+	}
+	m.MultiSelect = true
+	m.HandleCommand(core.Command{ID: traits.SelectCmdAll})
+	if got := len(m.MarkedItems()); got != 3 {
+		t.Fatalf("select.all marked %d, want 3", got)
+	}
+	m.HandleCommand(core.Command{ID: traits.SelectCmdInvert})
+	if got := len(m.MarkedItems()); got != 0 {
+		t.Fatalf("select.invert left %d marked, want 0", got)
 	}
 }
