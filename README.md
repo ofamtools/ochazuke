@@ -136,6 +136,52 @@ reads `density` and `borderStyle` too and keeps the base values when they
 are absent. The views-json and widgets examples cycle density live with `d`
 and the presets with `t`.
 
+## Semantic border and row tokens
+
+Any ViewNode can carry `props.borderToken` and `props.rowToken`. These name
+entries in the existing `themes.json` **`tones` map** (`ui.Theme.Tones`), resolved
+by `Theme.Tone`; there is no separate token registry. For example:
+
+```json
+{
+  "tones": {
+    "budget.over.border": {"fg": "#ff0000", "bg": "#000000"},
+    "budget.over.nav": {"fg": "#000000", "bg": "#ff0000"}
+  }
+}
+```
+
+Set `props.borderToken: "budget.over.border"` on a panel, card, overlay, or
+node with `border: true`. The tone's `fg` is the border foreground and `bg`
+is the border background; the interior retains its own styling. Focus keeps
+the semantic colors and uses the existing heavy border glyphs and bold.
+
+Set `props.rowToken: "budget.over.nav"` on a text navigation row or as the
+default for a tree, picker list, or table. Individual rows override that default
+with `rowToken` on `props.nodes[]` (`ui.TreeNode.RowToken`), `props.items[]`
+(picker item objects), or `props.rows[]` objects with `cells`
+(`ui.TableRowSpec.RowToken`). Native models expose the same `RowToken` on
+`tree.Node`, `picker.Item`, and `table.Row`, including cache invalidation.
+
+Row tokens apply `fg`, `bg`, and optional style flags such as `bold` and `dim`
+to the entire row: guides, gutter, icons, text spans, metadata, badges, wrapped
+continuations, and trailing padding. Precedence is **focused selection >
+inactive/visual selection > row token > ordinary cell tones**. Inline editing
+also retains its existing style; spacer rows and list headers are not tinted.
+Token names are supplied by the presenter; no domain-specific rule evaluation
+is performed by the renderer.
+
+Semantic tokens are enabled by default. Set **`props.semanticTokens: false`**
+on a node to disable both its border token and all its row tokens. Hosts can
+project a styling setting from `config.Settings` into this prop; the library
+has no automatic settings-to-renderer binding. Leaving a tone undefined (or
+overriding it with `{}` through `config.LoadTheme`) also opts out. Unknown
+names are exact no-ops, including color literals that are not declared tone
+names. Role names used inside `fg`/`bg` continue to resolve normally.
+
+When changing props on cached nodes, bump `ViewNode.CacheKey`; when editing
+themes in place, bump `Theme.Version`, as with existing presentation metadata.
+
 ## Path picker
 
 `pathpicker.Model` lists folders first, then files. In `PickDir` and

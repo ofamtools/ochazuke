@@ -85,7 +85,7 @@ func (c *ctx) referenceFullTreeLines(rn *rnode, w, h int) ([]string, *buffer.Cur
 	for i, r := range rows {
 		rowStarts[i] = len(allLines)
 		inVis := hasVisual && !r.spacer && r.itemIdx >= vFrom && r.itemIdx <= vTo
-		rLines, cx, cl, hasCur := c.renderTreeRowLines(rn, r, i == selRow, inVis, wrap, w)
+		rLines, cx, cl, hasCur := c.semanticTreeRowLines(rn, r, i == selRow, inVis, wrap, w)
 		if hasCur {
 			cur = c.cursorIf(rn, cx, rowStarts[i]+cl, buffer.CursorBar)
 		}

@@ -5,7 +5,7 @@ import (
 	"ofam.dev/ochazuke/traits"
 )
 
-type pickerItem struct{ label, desc, tone, badge string }
+type pickerItem struct{ label, desc, tone, badge, rowToken string }
 
 func pickerItems(n *ViewNode) []pickerItem {
 	var out []pickerItem
@@ -13,10 +13,11 @@ func pickerItems(n *ViewNode) []pickerItem {
 		switch x := e.(type) {
 		case map[string]any:
 			out = append(out, pickerItem{
-				label: anyString(firstOf(x, "label", "title", "name", "id")),
-				desc:  anyString(firstOf(x, "desc", "description")),
-				tone:  anyString(x["tone"]),
-				badge: anyString(x["badge"]),
+				label:    anyString(firstOf(x, "label", "title", "name", "id")),
+				desc:     anyString(firstOf(x, "desc", "description")),
+				tone:     anyString(x["tone"]),
+				badge:    anyString(x["badge"]),
+				rowToken: anyString(x["rowToken"]),
 			})
 		default:
 			out = append(out, pickerItem{label: anyString(e)})
@@ -69,6 +70,7 @@ func (c *ctx) pickerLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	matcher, _ := traits.CompileFilter(query, traits.MatchMode(mode), traits.FilterConfig{})
 	for i := start; i < min(len(items), start+rowsH); i++ {
 		it := items[i]
+		c := c.withRowToken(n, it.rowToken, i == sel)
 		ts := c.rowStyle(rn, i == sel)
 		hit := matcher.MatchRunes(it.label)
 		var spans []rspan

@@ -110,7 +110,9 @@ type ViewNode struct {
 	Gap     int                `json:"gap,omitempty"`
 	Box     layout.Constraints `json:"box,omitempty"`
 
-	// Kind-specific payload and children.
+	// Kind-specific payload and children. Shared styling props: borderToken
+	// names a Theme.Tones entry for frame fg/bg; rowToken names one for whole
+	// text/list/tree/table rows. semanticTokens:false disables both (default on).
 	Props    map[string]any `json:"props,omitempty"`
 	Actions  []ActionHint   `json:"actions,omitempty"`
 	Children []ViewNode     `json:"children,omitempty"`

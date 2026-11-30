@@ -58,6 +58,7 @@ type Node struct {
 	Ref        *core.Ref
 	Scope      string
 	Tone       string
+	RowToken   string
 	Gutter     string
 	GutterTone string
 	Icon       string
@@ -726,6 +727,7 @@ func (m *Model) buildUINodes(ns []Node, parentID string) []ui.TreeNode {
 			LabelRuns:  slices.Clone(nd.LabelRuns),
 			Expanded:   expPtr,
 			Tone:       nd.Tone,
+			RowToken:   nd.RowToken,
 			Gutter:     nd.Gutter,
 			GutterTone: nd.GutterTone,
 			Icon:       nd.Icon,

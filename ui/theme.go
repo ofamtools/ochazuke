@@ -402,8 +402,9 @@ const reset = "\x1b[0m"
 // styler turns tones into ANSI. A nil *styler produces unstyled text, which the
 // measuring code uses to count lines without allocating a theme.
 type styler struct {
-	th   Theme
-	sgrs map[ToneStyle]string
+	th         Theme
+	sgrs       map[ToneStyle]string
+	rowOverlay ToneStyle
 }
 
 func newStyler(th Theme) *styler {
@@ -414,7 +415,7 @@ func (s *styler) tone(name string) ToneStyle {
 	if s == nil {
 		return ToneStyle{}
 	}
-	return s.th.Tone(name)
+	return mergeTone(s.th.Tone(name), s.rowOverlay)
 }
 
 // bgOf returns the background color a tone name denotes: its Bg, else its Fg.
@@ -427,7 +428,11 @@ func (s *styler) bgOf(name string) string {
 }
 
 func (s *styler) sgr(ts ToneStyle) string {
-	if s == nil || ts == (ToneStyle{}) {
+	if s == nil {
+		return ""
+	}
+	ts = mergeTone(ts, s.rowOverlay)
+	if ts == (ToneStyle{}) {
 		return ""
 	}
 	if p, ok := s.sgrs[ts]; ok {
