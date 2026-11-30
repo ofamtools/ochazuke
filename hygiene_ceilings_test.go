@@ -112,7 +112,7 @@ var legacyCyclomaticCeilings = map[string]int{
 	"ui/draw_form.go:(*ctx).formLines":                          60,
 	"ui/draw_form.go:formHeight":                                17,
 	"ui/draw_picker.go:(*ctx).pickerLines":                      18,
-	"ui/draw_tree.go:(*ctx).renderTreeRowLines":                 85,
+	"ui/draw_tree.go:(*ctx).renderTreeRowLines":                 78,
 	"ui/draw_tree.go:(*ctx).treeLines":                          30,
 	"ui/draw_tree.go:treeGutterCell":                            13,
 	"ui/draw_tree.go:treeRows":                                  17,
