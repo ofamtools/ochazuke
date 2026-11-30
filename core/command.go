@@ -237,7 +237,7 @@ func StandardBindings(mode string) []Binding {
 		}
 		out = append(out, b)
 	}
-	return append(out, Binding{Mode: mode, Class: ClassDigit, Command: CmdCountPush, Args: map[string]any{"digit": "$key"}, Hidden: true})
+	return append(out, Binding{Mode: mode, Class: ClassDigit, Command: CmdCountPush, Args: map[string]any{"digit": "$key"}})
 }
 
 // DefaultRegistry returns a registry holding BuiltinSpecs and MotionSpecs.

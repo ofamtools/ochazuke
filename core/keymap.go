@@ -42,7 +42,6 @@ type Binding struct {
 	Layer   *Layer         `json:"layer,omitempty"`   // push a Layer instead of running a command
 	Unbind  bool           `json:"unbind,omitempty"`  // suppress later/outer bindings on the same key or class
 	Hint    string         `json:"hint,omitempty"`    // footer/which-key label
-	Hidden  bool           `json:"hidden,omitempty"`  // omit from footer hints
 }
 
 // Binding phases.

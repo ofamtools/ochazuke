@@ -746,3 +746,229 @@ func sortedMapKeys(m map[string]int) []string {
 	sort.Strings(keys)
 	return keys
 }
+
+// hidingPropPattern names the struct fields that hide or omit a concept from
+// some surface. Constitutional Law 1 (Complete Transparency) bans them.
+var hidingPropPattern = regexp.MustCompile(`^(FormHidden|Hidden|OmitFrom\w*|HideIn\w*|SkipIn\w*|InternalOnly)$`)
+
+// TestNoHidingOrExclusionProps fails on any struct field, in any non-test Go
+// file, whose name hides or omits something (Law 1). Zero tolerance: there is
+// no allowlist and no ceiling.
+func TestNoHidingOrExclusionProps(t *testing.T) {
+	fset := token.NewFileSet()
+	var bad []string
+	walkGoFiles(t, func(relPath, base string) {
+		if strings.HasSuffix(base, "_test.go") {
+			return
+		}
+		file, lines := parseFileWithLines(t, fset, relPath)
+		ast.Inspect(file, func(n ast.Node) bool {
+			st, ok := n.(*ast.StructType)
+			if !ok {
+				return true
+			}
+			for _, f := range st.Fields.List {
+				for _, name := range f.Names {
+					if hidingPropPattern.MatchString(name.Name) {
+						line := fset.Position(name.Pos()).Line
+						bad = append(bad, fmt.Sprintf("%s:%d: field %s hides a concept: %s", relPath, line, name.Name, snippetAtLine(lines, line)))
+					}
+				}
+			}
+			return true
+		})
+	})
+	if len(bad) > 0 {
+		t.Fatalf("Law 1 (Complete Transparency): remove hiding/omission props, expose everything:\n  %s", strings.Join(bad, "\n  "))
+	}
+}
+
+// collectionKinds are the ui kinds of collection widgets (table, tree, and
+// picker, the list widget), and collectionTraits the trait constants every
+// node of those kinds declares, so every consumer inherits filter, motion and
+// selection with zero boilerplate.
+var (
+	collectionKinds  = map[string]bool{"KindTable": true, "KindTree": true, "KindPicker": true}
+	collectionTraits = []string{"TraitNav", "TraitScroll", "TraitFilter", "TraitSelect"}
+)
+
+// TestCollectionWidgetsDeclareTraits scans every non-test ViewNode literal of
+// a collection kind, anywhere in the library, and fails unless its Traits
+// field lists every collectionTraits constant. No widget, placeholder or
+// fallback node may opt out. Zero tolerance.
+func TestCollectionWidgetsDeclareTraits(t *testing.T) {
+	fset := token.NewFileSet()
+	var bad []string
+	seenKinds := map[string]bool{}
+	walkNonTestProdGoFiles(t, func(relPath string) {
+		file, lines := parseFileWithLines(t, fset, relPath)
+		ast.Inspect(file, func(n ast.Node) bool {
+			cl, ok := n.(*ast.CompositeLit)
+			if !ok || cl.Type == nil || !isViewNodeType(cl.Type) {
+				return true
+			}
+			kind, traitsExpr := viewNodeKindAndTraits(cl)
+			if !collectionKinds[kind] {
+				return true
+			}
+			seenKinds[kind] = true
+			have := selectorNames(traitsExpr)
+			var missing []string
+			for _, want := range collectionTraits {
+				if !have[want] {
+					missing = append(missing, want)
+				}
+			}
+			if len(missing) > 0 {
+				line := fset.Position(cl.Pos()).Line
+				bad = append(bad, fmt.Sprintf("%s:%d: %s node missing traits %v: %s", relPath, line, kind, missing, snippetAtLine(lines, line)))
+			}
+			return true
+		})
+	})
+	for kind := range collectionKinds {
+		if !seenKinds[kind] {
+			bad = append(bad, fmt.Sprintf("no ViewNode literal of %s found; the scan no longer sees that widget", kind))
+		}
+	}
+	sort.Strings(bad)
+	if len(bad) > 0 {
+		t.Fatalf("collection widgets must declare %v on their rendered node:\n  %s", collectionTraits, strings.Join(bad, "\n  "))
+	}
+}
+
+// viewNodeKindAndTraits returns the Kind selector name (e.g. "KindTable") and
+// the Traits value expression of a keyed ViewNode literal.
+func viewNodeKindAndTraits(cl *ast.CompositeLit) (kind string, traitsExpr ast.Expr) {
+	for _, elt := range cl.Elts {
+		kv, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			continue
+		}
+		key, ok := kv.Key.(*ast.Ident)
+		if !ok {
+			continue
+		}
+		switch key.Name {
+		case "Kind":
+			switch v := kv.Value.(type) {
+			case *ast.SelectorExpr:
+				kind = v.Sel.Name
+			case *ast.Ident:
+				kind = v.Name
+			}
+		case "Traits":
+			traitsExpr = kv.Value
+		}
+	}
+	return kind, traitsExpr
+}
+
+func selectorNames(expr ast.Expr) map[string]bool {
+	names := map[string]bool{}
+	if expr == nil {
+		return names
+	}
+	ast.Inspect(expr, func(n ast.Node) bool {
+		switch v := n.(type) {
+		case *ast.SelectorExpr:
+			names[v.Sel.Name] = true
+		case *ast.Ident:
+			names[v.Name] = true
+		}
+		return true
+	})
+	return names
+}
+
+// pageInstanceFuncPattern names functions that would hand back fixed page
+// sets ("DefaultPages", "StandardPage", "BuiltinPages", ...).
+var pageInstanceFuncPattern = regexp.MustCompile(`^(Default|Standard|Builtin|BuiltIn|Core|App)\w*Pages?$`)
+
+// TestNoCodeDefinedPageInstances keeps ochazuke a system (Law 3): outside
+// examples/ and tests it never defines a concrete page or view instance. It
+// fails on a file-scope value built from a ui.ViewNode literal, on a
+// parameterless function returning ui.ViewNode values (a fixed layout), and on
+// a function named like a fixed page set. Zero tolerance.
+func TestNoCodeDefinedPageInstances(t *testing.T) {
+	fset := token.NewFileSet()
+	var bad []string
+	walkNonTestProdGoFiles(t, func(relPath string) {
+		file, lines := parseFileWithLines(t, fset, relPath)
+		report := func(pos token.Pos, what string) {
+			line := fset.Position(pos).Line
+			bad = append(bad, fmt.Sprintf("%s:%d: %s: %s", relPath, line, what, snippetAtLine(lines, line)))
+		}
+		for _, decl := range file.Decls {
+			switch d := decl.(type) {
+			case *ast.GenDecl:
+				if d.Tok != token.VAR && d.Tok != token.CONST {
+					continue
+				}
+				for _, spec := range d.Specs {
+					vs := spec.(*ast.ValueSpec)
+					if isViewNodeType(vs.Type) {
+						report(vs.Pos(), "file-scope view instance")
+						continue
+					}
+					for _, v := range vs.Values {
+						if containsViewNodeLiteral(v) {
+							report(v.Pos(), "file-scope view instance")
+						}
+					}
+				}
+			case *ast.FuncDecl:
+				if pageInstanceFuncPattern.MatchString(d.Name.Name) {
+					report(d.Pos(), "fixed page-set function "+d.Name.Name)
+					continue
+				}
+				if d.Recv == nil && d.Type.Params.NumFields() == 0 && d.Type.Results != nil {
+					for _, r := range d.Type.Results.List {
+						if isViewNodeType(r.Type) {
+							report(d.Pos(), "parameterless function returning a fixed view "+d.Name.Name)
+							break
+						}
+					}
+				}
+			}
+		}
+	})
+	if len(bad) > 0 {
+		t.Fatalf("Law 3 (Instances Are Data): page/view instances belong in data, not ochazuke Go code:\n  %s", strings.Join(bad, "\n  "))
+	}
+}
+
+// isViewNodeType reports whether expr is ViewNode, ui.ViewNode, or a pointer,
+// slice, array or map of one.
+func isViewNodeType(expr ast.Expr) bool {
+	switch e := expr.(type) {
+	case *ast.Ident:
+		return e.Name == "ViewNode"
+	case *ast.SelectorExpr:
+		return e.Sel.Name == "ViewNode"
+	case *ast.StarExpr:
+		return isViewNodeType(e.X)
+	case *ast.ArrayType:
+		return isViewNodeType(e.Elt)
+	case *ast.MapType:
+		return isViewNodeType(e.Value)
+	}
+	return false
+}
+
+func containsViewNodeLiteral(expr ast.Expr) bool {
+	found := false
+	ast.Inspect(expr, func(n ast.Node) bool {
+		if found {
+			return false
+		}
+		if _, ok := n.(*ast.FuncLit); ok {
+			return false // a function body builds views at runtime from inputs
+		}
+		if cl, ok := n.(*ast.CompositeLit); ok && cl.Type != nil && isViewNodeType(cl.Type) {
+			found = true
+		}
+		return !found
+	})
+	return found
+}

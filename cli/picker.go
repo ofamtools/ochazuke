@@ -75,17 +75,17 @@ func NewPickerModel(title, query string, items []oden.Candidate, theme ui.Theme)
 	binds := append([]core.Binding{}, input.ReadlineBindings("picker", "picker")...)
 	binds = append(binds,
 		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"down"}, Command: "motion.down", Hint: "down"},
-		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"ctrl+n"}, Command: "motion.down", Hint: "down", Hidden: true},
+		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"ctrl+n"}, Command: "motion.down"},
 		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"up"}, Command: "motion.up", Hint: "up"},
-		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"ctrl+p"}, Command: "motion.up", Hint: "up", Hidden: true},
-		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"pgdown"}, Command: "motion.page.down", Hidden: true},
-		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"pgup"}, Command: "motion.page.up", Hidden: true},
+		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"ctrl+p"}, Command: "motion.up"},
+		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"pgdown"}, Command: "motion.page.down"},
+		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"pgup"}, Command: "motion.page.up"},
 		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"enter"}, Command: picker.CmdConfirm, Hint: "select"},
 		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"tab"}, Command: picker.CmdModeCycle, Hint: "match mode"},
 		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"esc"}, Command: core.CmdAppQuit, Hint: "cancel"},
-		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"ctrl+c"}, Command: core.CmdAppQuit, Hint: "cancel", Hidden: true},
-		core.Binding{Mode: "picker", Scope: "picker", Class: core.ClassPrintable, Command: input.CmdInsert, Args: map[string]any{"text": "$text"}, Hidden: true},
-		core.Binding{Mode: "picker", Scope: "picker", Class: core.ClassPaste, Command: input.CmdInsert, Args: map[string]any{"text": "$text"}, Hidden: true},
+		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"ctrl+c"}, Command: core.CmdAppQuit},
+		core.Binding{Mode: "picker", Scope: "picker", Class: core.ClassPrintable, Command: input.CmdInsert, Args: map[string]any{"text": "$text"}},
+		core.Binding{Mode: "picker", Scope: "picker", Class: core.ClassPaste, Command: input.CmdInsert, Args: map[string]any{"text": "$text"}},
 	)
 
 	specs := append([]core.CommandSpec{}, input.ReadlineSpecs()...)

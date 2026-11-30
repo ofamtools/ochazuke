@@ -175,9 +175,7 @@ func smokeCommand(info AppInfo) oden.Command {
 }
 
 func bindingCommand(info AppInfo) oden.Command {
-	listParams := []oden.Parameter{
-		{Name: "all", Type: "bool", Description: "Include hidden bindings"},
-	}
+	var listParams []oden.Parameter
 	return oden.Command{
 		Name:    "binding",
 		Summary: "list and check key bindings",
@@ -185,22 +183,16 @@ func bindingCommand(info AppInfo) oden.Command {
 			{
 				Name:       "list",
 				Summary:    "list effective key bindings",
-				Usage:      "[--all] [--json]",
+				Usage:      "[--json]",
 				Parameters: listParams,
 				Handle: func(c *oden.Ctx) error {
 					p, err := c.Parse(listParams)
 					if err != nil {
 						return err
 					}
-					all := p.Bool("all")
 					var bs []core.Binding
 					if info.Bindings != nil {
-						for _, b := range info.Bindings() {
-							if !all && b.Hidden {
-								continue
-							}
-							bs = append(bs, b)
-						}
+						bs = info.Bindings()
 					}
 					if bs == nil {
 						bs = []core.Binding{}

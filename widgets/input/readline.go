@@ -73,36 +73,36 @@ func ReadlineSpecs() []core.CommandSpec {
 }
 
 // ReadlineBindings returns default Readline key bindings for mode and scope.
-// Secondary aliases (arrow keys, home/end, delete, ctrl+h) are marked Hidden so
-// footers stay uncluttered while remaining inspectable and rebindable.
+// Secondary aliases (arrow keys, home/end, delete, ctrl+h) carry no Hint, so
+// footers list one key per command; help and binding lists show every one.
 func ReadlineBindings(mode, scope string) []core.Binding {
-	b := func(key, cmd, hint string, hidden bool) core.Binding {
-		return core.Binding{Mode: mode, Scope: scope, Keys: []string{key}, Command: cmd, Hint: hint, Hidden: hidden}
+	b := func(key, cmd, hint string) core.Binding {
+		return core.Binding{Mode: mode, Scope: scope, Keys: []string{key}, Command: cmd, Hint: hint}
 	}
 	return []core.Binding{
-		b("ctrl+a", CmdLineStart, "line start", false),
-		b("home", CmdLineStart, "line start", true),
-		b("ctrl+e", CmdLineEnd, "line end", false),
-		b("end", CmdLineEnd, "line end", true),
-		b("ctrl+b", CmdCharLeft, "char left", true),
-		b("left", CmdCharLeft, "char left", true),
-		b("ctrl+f", CmdCharRight, "char right", true),
-		b("right", CmdCharRight, "char right", true),
-		b("alt+b", CmdWordLeft, "word left", false),
-		b("ctrl+left", CmdWordLeft, "word left", true),
-		b("alt+f", CmdWordRight, "word right", false),
-		b("ctrl+right", CmdWordRight, "word right", true),
-		b("backspace", CmdBackspace, "erase", true),
-		b("ctrl+h", CmdBackspace, "erase", true),
-		b("ctrl+d", CmdDeleteChar, "delete char", true),
-		b("delete", CmdDeleteChar, "delete char", true),
-		b("ctrl+w", CmdKillWordBack, "delete word", false),
-		b("alt+backspace", CmdKillWordBack, "delete word", true),
-		b("alt+d", CmdKillWordForward, "delete word forward", true),
-		b("ctrl+u", CmdKillLineBack, "clear to start", false),
-		b("ctrl+k", CmdKillLineForward, "clear to end", false),
-		b("ctrl+t", CmdTranspose, "transpose chars", true),
-		b("ctrl+y", CmdYankKill, "yank killed", true),
+		b("ctrl+a", CmdLineStart, "line start"),
+		b("home", CmdLineStart, ""),
+		b("ctrl+e", CmdLineEnd, "line end"),
+		b("end", CmdLineEnd, ""),
+		b("ctrl+b", CmdCharLeft, ""),
+		b("left", CmdCharLeft, ""),
+		b("ctrl+f", CmdCharRight, ""),
+		b("right", CmdCharRight, ""),
+		b("alt+b", CmdWordLeft, "word left"),
+		b("ctrl+left", CmdWordLeft, ""),
+		b("alt+f", CmdWordRight, "word right"),
+		b("ctrl+right", CmdWordRight, ""),
+		b("backspace", CmdBackspace, ""),
+		b("ctrl+h", CmdBackspace, ""),
+		b("ctrl+d", CmdDeleteChar, ""),
+		b("delete", CmdDeleteChar, ""),
+		b("ctrl+w", CmdKillWordBack, "delete word"),
+		b("alt+backspace", CmdKillWordBack, ""),
+		b("alt+d", CmdKillWordForward, ""),
+		b("ctrl+u", CmdKillLineBack, "clear to start"),
+		b("ctrl+k", CmdKillLineForward, "clear to end"),
+		b("ctrl+t", CmdTranspose, ""),
+		b("ctrl+y", CmdYankKill, ""),
 	}
 }
 

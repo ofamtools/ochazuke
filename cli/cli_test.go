@@ -30,7 +30,7 @@ func sampleAppInfo(bs []core.Binding, tuiCalled *[]string) cli.AppInfo {
 	if bs == nil {
 		bs = []core.Binding{
 			{Mode: "normal", Scope: "app", Keys: []string{"n"}, Command: "task.new", Hint: "new task"},
-			{Mode: "normal", Scope: "list", Keys: []string{"x"}, Command: "task.done", Hint: "done", Hidden: true},
+			{Mode: "normal", Scope: "list", Keys: []string{"x"}, Command: "task.done", Hint: "done"},
 		}
 	}
 	return cli.AppInfo{
@@ -129,26 +129,26 @@ func TestSmokeDispatch(t *testing.T) {
 func TestBindingListAndCheck(t *testing.T) {
 	info := sampleAppInfo(nil, nil)
 
-	// Table without --all omits hidden binding.
+	// The table lists every binding.
 	out, _, err := runApp(info, "binding", "list")
 	if err != nil {
 		t.Fatalf("binding list: %v", err)
 	}
-	if !strings.Contains(out, "task.new") || strings.Contains(out, "task.done") {
-		t.Errorf("binding list should show visible only, got:\n%s", out)
+	if !strings.Contains(out, "task.new") || !strings.Contains(out, "task.done") {
+		t.Errorf("binding list should show every binding, got:\n%s", out)
 	}
 
-	// JSON with --all includes hidden binding.
-	out, _, err = runApp(info, "binding", "list", "--all", "--json")
+	// JSON lists every binding too.
+	out, _, err = runApp(info, "binding", "list", "--json")
 	if err != nil {
-		t.Fatalf("binding list --all --json: %v", err)
+		t.Fatalf("binding list --json: %v", err)
 	}
 	var got []core.Binding
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("binding list json unmarshal: %v\n%s", err, out)
 	}
 	if len(got) != 2 {
-		t.Fatalf("binding list --all count = %d, want 2", len(got))
+		t.Fatalf("binding list --json count = %d, want 2", len(got))
 	}
 
 	// Clean bindings pass check.

@@ -69,7 +69,11 @@ type Model struct {
 	ScrollOff   int    // vertical context rows kept around selection
 	MultiSelect bool
 	Marked      map[string]bool
-	PreviewFn   func(Item) *ui.ViewNode
+	// VisualActive and VisualAnchor hold the standard trait.select visual
+	// range (see traits.SelectHandle), like table and tree.
+	VisualActive bool
+	VisualAnchor int
+	PreviewFn    func(Item) *ui.ViewNode
 
 	PageSize    int            // rows per page for page/half motions; 0 = DefaultPageSize
 	Placeholder string         // shown in the empty prompt
@@ -289,6 +293,20 @@ func (m *Model) ToggleMark() {
 	}
 }
 
+// visibleIDs returns the IDs of Filtered in row order; the Pinned row is ""
+// so trait.select never marks it.
+func (m *Model) visibleIDs() []string {
+	f := m.Filtered()
+	ids := make([]string, len(f))
+	for i, it := range f {
+		if i < m.pinnedRows() {
+			continue
+		}
+		ids[i] = it.ID
+	}
+	return ids
+}
+
 // MarkedItems returns the marked items in original order.
 func (m *Model) MarkedItems() []Item {
 	var out []Item
@@ -307,13 +325,30 @@ func (m *Model) page() int {
 	return DefaultPageSize
 }
 
+// stepTraits applies the standard trait.nav/trait.scroll motions and, in
+// MultiSelect mode, the trait.select commands; it reports whether cmd was one.
+func (m *Model) stepTraits(cmd core.Command) bool {
+	if next, _, ok := traits.ViewportStep(m.viewportState(m.rows()), m.viewportConfig(), cmd); ok {
+		m.SelectedIdx, m.Offset = next.Cursor, next.Offset
+		return true
+	}
+	if !m.MultiSelect {
+		return false
+	}
+	st := traits.SelectState{Marked: m.Marked, VisualActive: m.VisualActive, VisualAnchor: m.VisualAnchor}
+	next, _, ok := traits.SelectHandle(st, m.visibleIDs(), m.SelectedIdx, cmd)
+	if ok {
+		m.Marked, m.VisualActive, m.VisualAnchor = next.Marked, next.VisualActive, next.VisualAnchor
+	}
+	return ok
+}
+
 // HandleCommand applies a picker command. handled reports whether cmd was
 // one the picker understands; picked is non-nil only for picker.confirm on a
 // focused item (or the first marked item in MultiSelect mode when no item is
 // focused).
 func (m *Model) HandleCommand(cmd core.Command) (picked *Item, handled bool) {
-	if next, _, ok := traits.ViewportStep(m.viewportState(m.rows()), m.viewportConfig(), cmd); ok {
-		m.SelectedIdx, m.Offset = next.Cursor, next.Offset
+	if m.stepTraits(cmd) {
 		return nil, true
 	}
 	switch cmd.ID {
@@ -484,7 +519,7 @@ func (m *Model) View(id string) ui.ViewNode {
 	}
 	list := ui.ViewNode{
 		ID: id, Kind: ui.KindPicker, Scope: scope,
-		Traits: []string{traits.TraitNav, traits.TraitScroll, traits.TraitFilter},
+		Traits: []string{traits.TraitNav, traits.TraitScroll, traits.TraitFilter, traits.TraitSelect},
 		Ref:    ref, Facts: facts,
 		Focusable: true, Title: m.Title, Badges: m.Badges,
 		CacheKey: m.hash(f), Props: m.props(f, sel),
