@@ -165,6 +165,13 @@ func hashModelNodes(h *treeHasher, ns []Node, folded, marked map[string]bool) {
 		h.writeString(nd.RowToken)
 		h.writeString(nd.Gutter)
 		h.writeString(nd.GutterTone)
+		h.writeInt(len(nd.Gutters))
+		for _, gc := range nd.Gutters {
+			h.writeString(gc.Glyph)
+			h.writeString(gc.Tone)
+			h.writeString(gc.CollapsedGlyph)
+			h.writeString(gc.CollapsedTone)
+		}
 		h.writeString(nd.Icon)
 		h.writeString(nd.IconTone)
 		h.writeString(nd.Badge)
@@ -195,6 +202,11 @@ func hashUINodes(h *treeHasher, ns []ui.TreeNode) {
 		h.writeString(nd.RowToken)
 		h.writeString(nd.Gutter)
 		h.writeString(nd.GutterTone)
+		h.writeInt(len(nd.Gutters))
+		for _, gc := range nd.Gutters {
+			h.writeString(gc.Glyph)
+			h.writeString(gc.Tone)
+		}
 		h.writeString(nd.Icon)
 		h.writeString(nd.IconTone)
 		h.writeString(nd.Badge)
@@ -227,6 +239,7 @@ func (m *Model) contentSignature(roots []Node, filterErr string) uint64 {
 	h.writeBool(m.GapTopLevel)
 	h.writeBool(m.ShowFoldCount)
 	h.writeBool(m.ShowGutter)
+	h.writeInt(m.GutterCols)
 	h.writeBool(m.Wrap)
 	h.writeString(m.HoistID())
 	h.writeString(m.Query)
@@ -245,6 +258,7 @@ func (m *Model) hashStaticContent(filterErr string, uiNodes []ui.TreeNode) uint6
 	h.writeBool(m.GapTopLevel)
 	h.writeBool(m.ShowFoldCount)
 	h.writeBool(m.ShowGutter)
+	h.writeInt(m.GutterCols)
 	h.writeBool(m.Wrap)
 	h.writeString(m.HoistID())
 	h.writeBoolMapTrue(m.Marked)
@@ -281,9 +295,10 @@ func (m *Model) cachedViewData(roots []Node, filterErr string) ([]VisibleRow, []
 	return rows, uiNodes, contentHash
 }
 
-func combineViewCacheKey(contentHash uint64, selIdx, offset int, vOK bool, vFrom, vTo int, visActive bool, visAnchor int) uint64 {
+func combineViewCacheKey(contentHash uint64, gutterCols, selIdx, offset int, vOK bool, vFrom, vTo int, visActive bool, visAnchor int) uint64 {
 	h := newTreeHasher()
 	h.writeUint64(contentHash)
+	h.writeInt(gutterCols)
 	h.writeInt(selIdx)
 	h.writeInt(offset)
 	h.writeBool(vOK)

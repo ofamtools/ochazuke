@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -448,5 +449,85 @@ func TestTreeGutterInlineEditCursor(t *testing.T) {
 	}
 	if sf.Cursor != (buffer.Cursor{X: 11, Y: 0, Shape: buffer.CursorBar}) {
 		t.Fatalf("single-line inline-edit cursor with gutter = %+v, want X=11 Y=0 Bar", sf.Cursor)
+	}
+}
+
+func TestTreeMultiColumnGutterFixedWidth(t *testing.T) {
+	th := DefaultDarkTheme()
+	nodes := []TreeNode{
+		{
+			Label:   "Parent",
+			Gutters: []GutterCell{{Glyph: "!", Tone: "danger"}, {}, {Glyph: "●extra", Tone: "state.working"}},
+			Children: []TreeNode{
+				// Sparse: only column 1, the rest stay blank.
+				{Label: "Child with a long label that wraps", Gutters: []GutterCell{{}, {Glyph: "◆"}}},
+				// No Gutters: legacy Gutter lands in column 0.
+				{Label: "Legacy", Gutter: "✓", GutterTone: "success"},
+				{Label: "Bare"},
+			},
+		},
+		{Label: "ignored", Editing: true, EditPrefix: "> ", EditValue: "hello world\nnext", EditCursor: 14},
+	}
+	root := ViewNode{
+		Kind:      KindTree,
+		ID:        "tr",
+		Focusable: true,
+		Props: map[string]any{
+			"nodes":      nodes,
+			"gutter":     true,
+			"gutterCols": 4, // wider than any node's Gutters
+			"wrap":       true,
+			"selected":   0,
+		},
+	}
+	// gutterW = 4 cols + 1 separator = 5 on every line.
+	rows, f, _ := drawTheme(root, th, "tr", 30, 10)
+	want := []string{
+		"! ●  ▾ Parent",
+		" ◆   ├─ · Child with a long",
+		"          label that wraps",
+		"✓    ├─ · Legacy",
+		"     └─ · Bare",
+		"     · > hello world",
+		"         next",
+	}
+	for i, w := range want {
+		if got := strings.TrimRight(rows[i], " "); got != w {
+			t.Errorf("row %d = %q, want %q", i, got, w)
+		}
+	}
+	// Edit cursor: gutter(5) + marker(2) + prefix(2) + col 2 of "next".
+	if f.Cursor != (buffer.Cursor{X: 11, Y: 6, Shape: buffer.CursorBar}) {
+		t.Errorf("edit cursor = %+v, want X=11 Y=6", f.Cursor)
+	}
+
+	// Without the prop, the widest Gutters list (3) sets the column count,
+	// counting nodes hidden under a collapsed parent.
+	delete(root.Props, "gutterCols")
+	collapsed := false
+	nodes[0].Expanded = &collapsed
+	rows, _, _ = drawTheme(root, th, "tr", 30, 10)
+	if got := strings.TrimRight(rows[0], " "); got != "! ● ▸ Parent" {
+		t.Errorf("derived-cols row = %q", got)
+	}
+	nodes[0].Gutters = nil
+	rows, _, _ = drawTheme(root, th, "tr", 30, 10)
+	if got := strings.TrimRight(rows[0], " "); got != "   ▸ Parent" {
+		t.Errorf("collapsed child Gutters should still reserve 2 cols + separator: %q", got)
+	}
+}
+
+func TestTreeGuttersDecodeFromJSON(t *testing.T) {
+	var root ViewNode
+	src := `{"kind":"tree","id":"tr","props":{"gutter":true,"gutterCols":3,"nodes":[{"label":"A","gutters":[{"glyph":"x","tone":"danger"},{},{"glyph":"y"}]},{"label":"B"}]}}`
+	if err := json.Unmarshal([]byte(src), &root); err != nil {
+		t.Fatal(err)
+	}
+	rows, _, _ := drawTheme(root, DefaultDarkTheme(), "", 20, 3)
+	if got := strings.TrimRight(rows[0], " "); got != "x y · A" {
+		t.Errorf("row 0 = %q", got)
+	}
+	if got := strings.TrimRight(rows[1], " "); got != "    · B" {
+		t.Errorf("row 1 = %q", got)
 	}
 }

@@ -2,6 +2,7 @@ package tree
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -371,5 +372,113 @@ func TestGutterPropAndCacheKey(t *testing.T) {
 	vTone := m.View("tr")
 	if vTone.CacheKey == vGlyph.CacheKey {
 		t.Error("CacheKey did not change when Node.GutterTone changed")
+	}
+}
+
+func TestGutterColumnsProjectCollapsedGlyphLive(t *testing.T) {
+	m := New([]Node{
+		{
+			ID:    "a",
+			Label: "A",
+			Gutters: []GutterCell{
+				{Glyph: "!", Tone: "warn"},
+				{Glyph: "", CollapsedGlyph: "+", CollapsedTone: "accent"},
+			},
+			Children: []Node{
+				// A leaf never shows its collapsed glyph.
+				{ID: "a1", Label: "A1", Gutters: []GutterCell{{Glyph: "x", CollapsedGlyph: "+"}}},
+			},
+		},
+		{ID: "b", Label: "B", Gutter: "●", GutterTone: "muted"},
+	})
+	m.ShowGutter = true
+	m.SelectedID = "a"
+	gutters := func(v ui.ViewNode) []ui.GutterCell { return v.Props["nodes"].([]ui.TreeNode)[0].Gutters }
+	open := []ui.GutterCell{{Glyph: "!", Tone: "warn"}, {}}
+	shut := []ui.GutterCell{{Glyph: "!", Tone: "warn"}, {Glyph: "+", Tone: "accent"}}
+
+	v := m.View("tr")
+	if v.Props["gutterCols"] != 2 {
+		t.Fatalf("gutterCols = %v, want 2 (longest Gutters)", v.Props["gutterCols"])
+	}
+	if !slices.Equal(gutters(v), open) {
+		t.Fatalf("expanded gutters = %+v", gutters(v))
+	}
+	steps := []struct {
+		cmd  string
+		want []ui.GutterCell
+	}{
+		{CmdFoldOrParent, shut},
+		{CmdFoldOrStepIn, open},
+		{CmdFoldToggle, shut},
+		{CmdFoldToggle, open},
+	}
+	for _, st := range steps {
+		prev := v.CacheKey
+		m.HandleCommand(core.Command{ID: st.cmd})
+		v = m.View("tr")
+		if !slices.Equal(gutters(v), st.want) {
+			t.Fatalf("after %s gutters = %+v, want %+v", st.cmd, gutters(v), st.want)
+		}
+		if v.CacheKey == prev {
+			t.Fatalf("%s did not change CacheKey", st.cmd)
+		}
+	}
+	nodes := v.Props["nodes"].([]ui.TreeNode)
+	if got := nodes[0].Children[0].Gutters; !slices.Equal(got, []ui.GutterCell{{Glyph: "x"}}) {
+		t.Fatalf("leaf gutters = %+v", got)
+	}
+	if nodes[1].Gutter != "●" || nodes[1].GutterTone != "muted" || nodes[1].Gutters != nil {
+		t.Fatalf("legacy gutter not passed through unchanged: %+v", nodes[1])
+	}
+
+	// End to end: the collapsed row draws both columns at a fixed 3-cell gutter.
+	m.HandleCommand(core.Command{ID: CmdFoldToggle})
+	m.GapTopLevel = false
+	fr, _ := ui.Render(m.View("tr"), ui.DefaultDarkTheme(), "tr", 20, 4)
+	lines := strings.Split(stripANSI(fr.ANSI), "\n")
+	if !strings.HasPrefix(lines[0], "!+ ▸ A ") {
+		t.Fatalf("collapsed row = %q", lines[0])
+	}
+	if got := strings.TrimRight(lines[1], " "); got != "●  · B" {
+		t.Fatalf("legacy row in a 2-col gutter = %q", got)
+	}
+}
+
+func TestGutterColsPropAndCacheInvalidation(t *testing.T) {
+	m := New([]Node{{ID: "a", Label: "A", Gutter: "●"}, {ID: "b", Label: "B"}})
+	m.ShowGutter = true
+	v0 := m.View("tr")
+	if _, ok := v0.Props["gutterCols"]; ok {
+		t.Fatal("legacy single gutter must not emit gutterCols")
+	}
+
+	m.GutterCols = 5
+	v1 := m.View("tr")
+	if v1.Props["gutterCols"] != 5 || v1.CacheKey == v0.CacheKey {
+		t.Fatalf("GutterCols: prop=%v keySame=%v", v1.Props["gutterCols"], v1.CacheKey == v0.CacheKey)
+	}
+
+	m.Nodes[1].Gutters = []GutterCell{{Glyph: "x"}}
+	v2 := m.View("tr")
+	if v2.CacheKey == v1.CacheKey || len(v2.Props["nodes"].([]ui.TreeNode)[1].Gutters) != 1 {
+		t.Fatal("adding Gutters did not invalidate the view")
+	}
+	for name, mutate := range map[string]func(*GutterCell){
+		"Glyph":          func(c *GutterCell) { c.Glyph = "y" },
+		"Tone":           func(c *GutterCell) { c.Tone = "warn" },
+		"CollapsedGlyph": func(c *GutterCell) { c.CollapsedGlyph = "+" },
+		"CollapsedTone":  func(c *GutterCell) { c.CollapsedTone = "accent" },
+	} {
+		prev := m.contentSignature(m.Nodes, "")
+		mutate(&m.Nodes[1].Gutters[0])
+		if m.contentSignature(m.Nodes, "") == prev {
+			t.Errorf("%s change did not change the content signature", name)
+		}
+	}
+
+	m.ShowGutter = false
+	if _, ok := m.View("tr").Props["gutterCols"]; ok {
+		t.Fatal("gutterCols emitted with ShowGutter off")
 	}
 }

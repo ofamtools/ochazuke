@@ -48,6 +48,16 @@ func Specs() []core.CommandSpec {
 	}
 }
 
+// GutterCell is one fixed 1-cell gutter column of a node's row. When
+// CollapsedGlyph is set and the node is shown collapsed with children, the
+// column shows CollapsedGlyph/CollapsedTone instead of Glyph/Tone.
+type GutterCell struct {
+	Glyph          string
+	Tone           string
+	CollapsedGlyph string
+	CollapsedTone  string
+}
+
 // Node is one domain tree item. Domain records never appear here; Ref and
 // Facts carry identity and guard data.
 type Node struct {
@@ -61,6 +71,7 @@ type Node struct {
 	RowToken   string
 	Gutter     string
 	GutterTone string
+	Gutters    []GutterCell // gutter columns, left to right; padded to the tree's column count
 	Icon       string
 	IconTone   string
 	Badge      string
@@ -98,6 +109,7 @@ type Model struct {
 	GapTopLevel   bool
 	ShowFoldCount bool
 	ShowGutter    bool
+	GutterCols    int // minimum gutter column count; the longest Node.Gutters widens it
 	Wrap          bool
 	Folded        map[string]bool
 	Marked        map[string]bool
@@ -730,6 +742,7 @@ func (m *Model) buildUINodes(ns []Node, parentID string) []ui.TreeNode {
 			RowToken:   nd.RowToken,
 			Gutter:     nd.Gutter,
 			GutterTone: nd.GutterTone,
+			Gutters:    projectGutters(nd.Gutters, folded),
 			Icon:       nd.Icon,
 			IconTone:   nd.IconTone,
 			Badge:      nd.Badge,
@@ -780,6 +793,38 @@ func (m *Model) buildUINodes(ns []Node, parentID string) []ui.TreeNode {
 	return out
 }
 
+// projectGutters maps a node's gutter cells to ui cells, swapping in each
+// cell's collapsed glyph and tone when the node is shown collapsed.
+func projectGutters(cells []GutterCell, collapsed bool) []ui.GutterCell {
+	if len(cells) == 0 {
+		return nil
+	}
+	out := make([]ui.GutterCell, len(cells))
+	for i, cell := range cells {
+		if collapsed && cell.CollapsedGlyph != "" {
+			out[i] = ui.GutterCell{Glyph: cell.CollapsedGlyph, Tone: cell.CollapsedTone}
+		} else {
+			out[i] = ui.GutterCell{Glyph: cell.Glyph, Tone: cell.Tone}
+		}
+	}
+	return out
+}
+
+// gutterCols is the fixed gutter column count for the whole tree: the larger
+// of GutterCols and the longest Gutters list of any node, 0 when neither is set.
+func (m *Model) gutterCols() int {
+	cols := max(m.GutterCols, 0)
+	var walk func(ns []Node)
+	walk = func(ns []Node) {
+		for i := range ns {
+			cols = max(cols, len(ns[i].Gutters))
+			walk(ns[i].Children)
+		}
+	}
+	walk(m.Nodes)
+	return cols
+}
+
 // View renders the model as a ui.KindTree ViewNode purely without mutating m.
 func (m *Model) View(id string) ui.ViewNode {
 	roots := m.filteredRoots()
@@ -795,6 +840,12 @@ func (m *Model) View(id string) ui.ViewNode {
 		"wrap":        m.Wrap,
 		"selected":    selIdx,
 		"offset":      offset,
+	}
+	gutterCols := 0
+	if m.ShowGutter {
+		if gutterCols = m.gutterCols(); gutterCols > 0 {
+			props["gutterCols"] = gutterCols
+		}
 	}
 	vFrom, vTo, vOK := m.visualBounds(rows, selIdx)
 	if vOK {
@@ -813,6 +864,6 @@ func (m *Model) View(id string) ui.ViewNode {
 	if selIdx >= 0 && selIdx < len(rows) && !rows[selIdx].Draft {
 		n.Unread, n.Badges = rows[selIdx].Node.Unread, rows[selIdx].Node.Badges
 	}
-	n.CacheKey = combineViewCacheKey(contentHash, selIdx, offset, vOK, vFrom, vTo, m.VisualActive, m.VisualAnchor)
+	n.CacheKey = combineViewCacheKey(contentHash, gutterCols, selIdx, offset, vOK, vFrom, vTo, m.VisualActive, m.VisualAnchor)
 	return n
 }

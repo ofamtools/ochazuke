@@ -14,6 +14,12 @@ type TreeMeta struct {
 	Tone string `json:"tone,omitempty"`
 }
 
+// GutterCell is one fixed 1-cell column of a tree row's left gutter.
+type GutterCell struct {
+	Glyph string `json:"glyph,omitempty"`
+	Tone  string `json:"tone,omitempty"`
+}
+
 // TreeNode is one node in a ui.KindTree ViewNode's "nodes" prop.
 type TreeNode struct {
 	Label      string      `json:"label"`
@@ -25,16 +31,20 @@ type TreeNode struct {
 	RowToken   string      `json:"rowToken,omitempty"`
 	Gutter     string      `json:"gutter,omitempty"`
 	GutterTone string      `json:"gutterTone,omitempty"`
-	Icon       string      `json:"icon,omitempty"`
-	IconTone   string      `json:"iconTone,omitempty"`
-	Badge      string      `json:"badge,omitempty"`
-	Badges     []Badge     `json:"badges,omitempty"`
-	Meta       []TreeMeta  `json:"meta,omitempty"`
-	Unread     bool        `json:"unread,omitempty"`
-	Editing    bool        `json:"editing,omitempty"`
-	EditPrefix string      `json:"editPrefix,omitempty"`
-	EditValue  string      `json:"editValue,omitempty"`
-	EditCursor int         `json:"editCursor,omitempty"`
+	// Gutters are the row's gutter columns, left to right. Rows with fewer
+	// cells than the tree's column count are padded with blank cells; a row
+	// with no Gutters shows the single Gutter/GutterTone in column 0.
+	Gutters    []GutterCell `json:"gutters,omitempty"`
+	Icon       string       `json:"icon,omitempty"`
+	IconTone   string       `json:"iconTone,omitempty"`
+	Badge      string       `json:"badge,omitempty"`
+	Badges     []Badge      `json:"badges,omitempty"`
+	Meta       []TreeMeta   `json:"meta,omitempty"`
+	Unread     bool         `json:"unread,omitempty"`
+	Editing    bool         `json:"editing,omitempty"`
+	EditPrefix string       `json:"editPrefix,omitempty"`
+	EditValue  string       `json:"editValue,omitempty"`
+	EditCursor int          `json:"editCursor,omitempty"`
 }
 
 type treeRow struct {
@@ -43,8 +53,8 @@ type treeRow struct {
 	prefix     string
 	prefixW    int
 	marker     string
-	gutter     string
-	gutterTone string
+	gutterCols int // fixed gutter column count of the tree, 0 when the gutter is off
+	gutters    []GutterCell
 	icon       string
 	iconTone   string
 	label      string
@@ -68,6 +78,7 @@ func treeRows(n *ViewNode) []treeRow {
 	nodes, _ := propDecode[[]TreeNode](n, "nodes")
 	guides := n.propBoolDefault("guides", true)
 	gapTop := n.propBool("gapTopLevel")
+	gutterCols := treeGutterCols(n, nodes)
 	var out []treeRow
 	itemIdx := 0
 	var walk func(ns []TreeNode, depth int, cont string)
@@ -108,8 +119,8 @@ func treeRows(n *ViewNode) []treeRow {
 				prefix:     prefix,
 				prefixW:    prefixW,
 				marker:     marker,
-				gutter:     nd.Gutter,
-				gutterTone: nd.GutterTone,
+				gutterCols: gutterCols,
+				gutters:    treeNodeGutters(&nd),
 				icon:       nd.Icon,
 				iconTone:   nd.IconTone,
 				label:      label,
@@ -233,33 +244,88 @@ func treeGutterCell(s string) (cell string, blank bool) {
 	return out, false
 }
 
+// treeGutterCols returns the tree's fixed gutter column count: 0 when the
+// "gutter" prop is off, else the larger of the "gutterCols" prop and the
+// longest Gutters list of any node (expanded or not), and at least 1.
+func treeGutterCols(n *ViewNode, nodes []TreeNode) int {
+	if !n.propBool("gutter") {
+		return 0
+	}
+	cols, _ := n.propInt("gutterCols")
+	var walk func(ns []TreeNode)
+	walk = func(ns []TreeNode) {
+		for i := range ns {
+			cols = max(cols, len(ns[i].Gutters))
+			walk(ns[i].Children)
+		}
+	}
+	walk(nodes)
+	return max(cols, 1)
+}
+
+func treeNodeGutters(nd *TreeNode) []GutterCell {
+	if len(nd.Gutters) > 0 {
+		return nd.Gutters
+	}
+	if nd.Gutter != "" {
+		return []GutterCell{{Glyph: nd.Gutter, Tone: nd.GutterTone}}
+	}
+	return nil
+}
+
+// treeGutterW is the width every row of the tree reserves for its gutter:
+// one cell per column plus one trailing separator space.
+func treeGutterW(r *treeRow) int {
+	if r.gutterCols <= 0 {
+		return 0
+	}
+	return r.gutterCols + 1
+}
+
+// paintTreeGutter draws the row's gutter at exactly treeGutterW cells: each
+// column clamped to 1 cell, blank and missing columns kept as spaces, then the
+// separator. cellTS styles a non-blank cell from its tone; pad paints blanks.
+func (c *ctx) paintTreeGutter(r *treeRow, cellTS func(tone string) ToneStyle, pad func(string) string) string {
+	if r.gutterCols <= 0 {
+		return ""
+	}
+	var sb strings.Builder
+	blanks := ""
+	for i := 0; i < r.gutterCols; i++ {
+		var gc GutterCell
+		if i < len(r.gutters) {
+			gc = r.gutters[i]
+		}
+		cell, blank := treeGutterCell(gc.Glyph)
+		if blank {
+			blanks += " "
+			continue
+		}
+		if blanks != "" {
+			sb.WriteString(pad(blanks))
+			blanks = ""
+		}
+		ts := cellTS(gc.Tone)
+		ts.Strikethrough = false
+		sb.WriteString(c.st.paint(cell, ts))
+	}
+	sb.WriteString(pad(blanks + " "))
+	return sb.String()
+}
+
 func (c *ctx) renderTreeRowLines(rn *rnode, r treeRow, selected, visual, wrap bool, w int) (lines []string, curX, curLine int, hasCur bool) {
 	if r.spacer {
 		return []string{""}, 0, 0, false
 	}
-	showGutter := rn.n.propBool("gutter")
-	gutterW := 0
-	gutterCell := ""
-	gutterBlank := true
-	if showGutter {
-		gutterW = 2
-		gutterCell, gutterBlank = treeGutterCell(r.gutter)
-	}
+	gutterW := treeGutterW(&r)
 	if r.editing {
 		style := c.st.tone("input.edit")
 		fill := c.st.sgr(style)
 		lead := r.prefix + r.marker + r.editPrefix
 		leadW := gutterW + strW(lead)
-		gutterLead := ""
-		if showGutter {
-			if gutterBlank {
-				gutterLead = "  "
-			} else {
-				gutterTS := c.st.tone(toneOr(r.gutterTone, "muted"))
-				gutterTS.Strikethrough = false
-				gutterLead = c.st.paint(gutterCell, gutterTS) + " "
-			}
-		}
+		gutterLead := c.paintTreeGutter(&r,
+			func(tone string) ToneStyle { return c.st.tone(toneOr(tone, "muted")) },
+			func(s string) string { return s })
 		styledLead := gutterLead + c.st.t("border", r.prefix) + c.st.t("accent", r.marker) + c.st.t("muted", r.editPrefix)
 		if wrap || strings.Contains(r.editValue, "\n") {
 			avail := max(1, w-leadW)
@@ -402,28 +468,24 @@ func (c *ctx) renderTreeRowLines(rn *rnode, r treeRow, selected, visual, wrap bo
 		}
 
 		var sb strings.Builder
-		if showGutter {
-			if gutterBlank {
-				sb.WriteString(c.st.paint(gutterCell+" ", selPadTS))
-			} else {
-				var resolvedGutter ToneStyle
+		sb.WriteString(c.paintTreeGutter(&r,
+			func(tone string) ToneStyle {
+				var resolved ToneStyle
 				switch {
-				case r.gutterTone != "":
-					resolvedGutter = c.st.tone(r.gutterTone)
+				case tone != "":
+					resolved = c.st.tone(tone)
 				case r.tone != "":
-					resolvedGutter = c.st.tone(r.tone)
+					resolved = c.st.tone(r.tone)
 				}
-				gutterTS := selPadTS
-				if resolvedGutter.Fg != "" {
-					gutterTS.Fg = resolvedGutter.Fg
+				ts := selPadTS
+				if resolved.Fg != "" {
+					ts.Fg = resolved.Fg
 				}
-				gutterTS.Bg = selTS.Bg
-				gutterTS.Bold = selTS.Bold || resolvedGutter.Bold
-				gutterTS.Strikethrough = false
-				sb.WriteString(c.st.paint(gutterCell, gutterTS))
-				sb.WriteString(c.st.paint(" ", selPadTS))
-			}
-		}
+				ts.Bg = selTS.Bg
+				ts.Bold = selTS.Bold || resolved.Bold
+				return ts
+			},
+			func(s string) string { return c.st.paint(s, selPadTS) }))
 		if r.prefix != "" {
 			sb.WriteString(c.st.paint(r.prefix, selPadTS))
 		}
@@ -509,16 +571,9 @@ func (c *ctx) renderTreeRowLines(rn *rnode, r treeRow, selected, visual, wrap bo
 		rsp = c.st.resolveSpans(labelSpans, labelTS)
 	}
 	var sb strings.Builder
-	if showGutter {
-		if gutterBlank {
-			sb.WriteString(c.st.paint(gutterCell+" ", padTS))
-		} else {
-			gutterTS := withBg(c.st.tone(toneOr(r.gutterTone, "muted")), rowTS.Bg)
-			gutterTS.Strikethrough = false
-			sb.WriteString(c.st.paint(gutterCell, gutterTS))
-			sb.WriteString(c.st.paint(" ", padTS))
-		}
-	}
+	sb.WriteString(c.paintTreeGutter(&r,
+		func(tone string) ToneStyle { return withBg(c.st.tone(toneOr(tone, "muted")), rowTS.Bg) },
+		func(s string) string { return c.st.paint(s, padTS) }))
 	if r.prefix != "" {
 		sb.WriteString(c.st.paint(r.prefix, withBg(c.st.tone("border"), rowTS.Bg)))
 	}
@@ -616,11 +671,8 @@ func treeRowMetaAndBadgesW(r *treeRow) (metaW, badgesW int) {
 	return metaW, badgesW
 }
 
-func treeRowLeadW(showGutter bool, r *treeRow, rawLabel string) int {
-	gutterW := 0
-	if showGutter {
-		gutterW = 2
-	}
+func treeRowLeadW(r *treeRow, rawLabel string) int {
+	gutterW := treeGutterW(r)
 	iconW := 0
 	if r.icon != "" {
 		iconW = plainW(r.icon)
@@ -634,7 +686,7 @@ func treeRowLeadW(showGutter bool, r *treeRow, rawLabel string) int {
 
 // treeRowLineCount returns the exact wrapped visual line count of a non-editing
 // treeRow without allocating or painting ANSI styling.
-func treeRowLineCount(showGutter bool, r *treeRow, wrap bool, w int) int {
+func treeRowLineCount(r *treeRow, wrap bool, w int) int {
 	if r.spacer {
 		return 1
 	}
@@ -643,7 +695,7 @@ func treeRowLineCount(showGutter bool, r *treeRow, wrap bool, w int) int {
 		return 1
 	}
 	metaW, badgesW := treeRowMetaAndBadgesW(r)
-	leadW := treeRowLeadW(showGutter, r, rawLabel)
+	leadW := treeRowLeadW(r, rawLabel)
 	availCont := max(1, w-leadW)
 	availFirst := max(1, w-leadW-badgesW)
 	if isPrintableASCII(rawLabel) {
@@ -801,7 +853,6 @@ func (c *ctx) treeLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		return out, cur
 	}
 
-	showGutter := rn.n.propBool("gutter")
 	var cur *buffer.Cursor
 	var editLines map[int][]string
 	rowStarts := make([]int, len(rows))
@@ -821,7 +872,7 @@ func (c *ctx) treeLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 			editLines[i] = rLines
 			total += len(rLines)
 		} else {
-			total += treeRowLineCount(showGutter, &rows[i], wrap, w)
+			total += treeRowLineCount(&rows[i], wrap, w)
 		}
 		rowEnds[i] = total - 1
 	}
