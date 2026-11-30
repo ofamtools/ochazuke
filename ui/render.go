@@ -32,6 +32,19 @@ type scrollCacheKey struct {
 	hasMemo   bool
 	memoOff   int
 	memoKey   string
+	// the horizontal text memo (side_scroll.go) and its margin
+	sideScrollOff int
+	side          scrollMemo
+}
+
+// scrollCacheKeyOf is the part of a stateful leaf's cache key that comes from
+// renderer scroll memory: the remembered vertical offset of id for key and
+// the remembered horizontal text offset of id (whatever its key).
+func (r *Renderer) scrollCacheKeyOf(id, key string) scrollCacheKey {
+	off, ok := r.peekScroll(id, key)
+	side := r.scrollMemos[sideMemoID(id)]
+	side.frame = 0
+	return scrollCacheKey{r.ScrollOff, r.StatelessScrollFollow, ok, off, key, r.SideScrollOff, side}
 }
 
 type cacheKey struct {
@@ -73,10 +86,15 @@ type Renderer struct {
 	Stats RenderStats
 
 	// ScrollOff is the focus-follow padding of scroll viewports (KindScroll
-	// containers, wrapped/multi-line KindTree, and KindTree/KindTable without an
-	// explicit offset), in rows, kept between the focused unit and the viewport
-	// edge it approaches (0 = flush). A node's "scrollOff" prop overrides it.
+	// containers, the leaf kinds in scrollFollowKinds without an explicit
+	// offset), in rows, kept between the focused unit and the viewport edge it
+	// approaches (0 = flush). A node's "scrollOff" prop overrides it.
 	ScrollOff int
+	// SideScrollOff is the same margin in columns, left and right of the text
+	// cursor in single-line inputs and form text fields (0 = the original
+	// least-scroll line). A node's "sideScrollOff" prop overrides it. See
+	// side_scroll.go.
+	SideScrollOff int
 	// StatelessScrollFollow restores the original stateless focus follow for
 	// every scroll viewport (the "followStateless" node prop overrides it per
 	// node). See scroll_follow.go for the offset precedence.
@@ -263,14 +281,14 @@ func (c *ctx) draw(rn *rnode) {
 		k := cacheKey{id: n.ID, key: n.CacheKey, w: lr.W, h: lr.H, focused: rn.onFocus, theme: c.r.stKey}
 		if statefulLeaf {
 			sKey = n.propString("scrollKey")
-			preOff, preOK := c.r.peekScroll(n.ID, sKey)
-			k.scroll = scrollCacheKey{c.r.ScrollOff, c.r.StatelessScrollFollow, preOK, preOff, sKey}
+			k.scroll = c.r.scrollCacheKeyOf(n.ID, sKey)
 		}
 		origin := c.solved.Rects[rn.id]
 		if cached := c.r.get(k); cached != nil {
 			c.r.Stats.CacheHits++
 			if statefulLeaf {
 				c.r.touchScroll(n.ID)
+				c.r.touchScroll(sideMemoID(n.ID))
 			}
 			c.buf.Blit(cached.buf, lr)
 			c.mergeItems(cached.items, origin.X, origin.Y, nil)
@@ -280,8 +298,7 @@ func (c *ctx) draw(rn *rnode) {
 		sub := &ctx{r: c.r, st: c.st, b: c.b, solved: c.solved, buf: buffer.New(lr.W, lr.H), ox: c.ox + lr.X, oy: c.oy + lr.Y}
 		sub.drawBody(rn)
 		if statefulLeaf {
-			postOff, postOK := c.r.peekScroll(n.ID, sKey)
-			k.scroll = scrollCacheKey{c.r.ScrollOff, c.r.StatelessScrollFollow, postOK, postOff, sKey}
+			k.scroll = c.r.scrollCacheKeyOf(n.ID, sKey)
 		}
 		c.r.put(k, sub.buf, relativeItems(sub.items, origin.X, origin.Y))
 		c.mergeItems(sub.items, 0, 0, nil)

@@ -15,10 +15,7 @@ import (
 // Renderer.ScrollOff rows around the focused row. TestScrollFollowKindsPad
 // fails when a pending kind passes, so the map can only shrink (same pattern
 // as legacyLineCeilings in hygiene_test.go).
-var pendingKinds = map[string]string{
-	KindPicker: "draw_picker.go uses the stateless windowStart, not c.windowStart",
-	KindInput:  "multiline input uses the stateless windowStart",
-}
+var pendingKinds = map[string]string{}
 
 func TestEveryLeafKindIsClassified(t *testing.T) {
 	for _, k := range []string{KindText, KindMarkdown, KindTable, KindTree, KindInput, KindForm, KindPicker, KindTerminal, KindProgress, KindRaw} {

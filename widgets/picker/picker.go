@@ -78,11 +78,16 @@ type Model struct {
 	VisualAnchor int
 	PreviewFn    func(Item) *ui.ViewNode
 
-	PageSize    int            // rows per page for page/half motions; 0 = DefaultPageSize
-	Placeholder string         // shown in the empty prompt
-	Badges      []ui.Badge     // node-level badges
-	Facts       map[string]any // extra node facts, merged under the picker's own
-	Scope       string         // node scope when no item is focused or it has none; default "picker"
+	PageSize int // rows per page for page/half motions; 0 = DefaultPageSize
+	// ViewportHeight is the number of list rows the picker is drawn in, set by
+	// SetViewportHeight (0 = unknown). When known, it replaces PageSize and the
+	// picker owns its drawn offset: View always emits "offset", so the
+	// renderer never re-follows it (see viewport.go).
+	ViewportHeight int
+	Placeholder    string         // shown in the empty prompt
+	Badges         []ui.Badge     // node-level badges
+	Facts          map[string]any // extra node facts, merged under the picker's own
+	Scope          string         // node scope when no item is focused or it has none; default "picker"
 
 	// Pinned, when set, is the first row of Filtered and View whatever the
 	// query. It is not one of Items: it is never filtered, ranked or marked.
@@ -337,6 +342,9 @@ func (m *Model) MarkedItems() []Item {
 }
 
 func (m *Model) page() int {
+	if m.ViewportHeight > 0 {
+		return m.ViewportHeight
+	}
 	if m.PageSize > 0 {
 		return m.PageSize
 	}
@@ -426,6 +434,8 @@ func (m *Model) hash(f []Item) uint64 {
 	w(m.FilterErr)
 	w(itoa(m.SelectedIdx))
 	w(itoa(m.Offset))
+	w(itoa(m.ScrollOff))
+	w(itoa(m.ViewportHeight))
 	w(m.Placeholder)
 	w(strconv.FormatBool(m.MultiSelect))
 	w(m.viewTitle())
@@ -490,9 +500,7 @@ func (m *Model) props(f []Item, sel int) map[string]any {
 		"selected":  sel,
 		"filtering": m.Filtering,
 	}
-	if m.Offset > 0 {
-		p["offset"] = m.Offset
-	}
+	m.viewportProps(p)
 	if m.Placeholder != "" {
 		p["placeholder"] = m.Placeholder
 	}

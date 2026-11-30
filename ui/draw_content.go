@@ -756,7 +756,7 @@ func (c *ctx) inputLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 			avail := max(1, w-2)
 			rngs := wrapRanges(rs, avail)
 			cl, cc := wrapCursor(rs, rngs, ci)
-			start := windowStart(&ViewNode{}, len(rngs), h, cl)
+			start := c.inputWindowStart(rn, len(rngs), h, cl)
 			var out []string
 			for i := start; i < min(len(rngs), start+h); i++ {
 				out = append(out, padLine(c.st.paint(" "+string(rs[rngs[i][0]:rngs[i][1]]), style), w, fill))
@@ -782,7 +782,7 @@ func (c *ctx) inputLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 				cc += runeW(r)
 			}
 		}
-		start := windowStart(&ViewNode{}, len(all), h, cl)
+		start := c.inputWindowStart(rn, len(all), h, cl)
 		var out []string
 		for i := start; i < min(len(all), start+h); i++ {
 			out = append(out, padLine(c.st.paint(" "+all[i], style), w, fill))
@@ -802,10 +802,7 @@ func (c *ctx) inputLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		lw = strW(n.Title) + 1
 	}
 	avail := max(1, w-lw-1)
-	startRune := 0
-	for startRune < ci && runesW(rs[startRune:ci]) > avail-1 {
-		startRune++
-	}
+	startRune := c.lineStart(rn, n.propString("scrollKey"), rs, ci, avail, 0)
 	var body string
 	if value == "" && ph != "" {
 		body = c.st.t("placeholder", " "+truncate(ph, avail))
@@ -814,6 +811,16 @@ func (c *ctx) inputLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	}
 	line := padLine(label+body, w, fill)
 	return []string{line}, c.cursorIf(rn, lw+1+runesW(rs[startRune:ci]), 0, buffer.CursorBar)
+}
+
+// inputWindowStart picks the first drawn line of a multiline input with the
+// cursor on line cl: revealScroll (remembered, Renderer.ScrollOff padded), or
+// with stateless follow the original least scroll from 0.
+func (c *ctx) inputWindowStart(rn *rnode, total, h, cl int) int {
+	if c.followStateless(rn) {
+		return windowStart(&ViewNode{}, total, h, cl)
+	}
+	return c.revealScroll(rn, total, h, 0, traits.ItemSpan{Y: cl, H: 1}, true)
 }
 
 func (c *ctx) cursorIf(rn *rnode, x, y int, shape buffer.CursorShape) *buffer.Cursor {

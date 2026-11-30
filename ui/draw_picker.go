@@ -65,7 +65,7 @@ func (c *ctx) pickerLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 
 	rowsH := h - 1
 	sel := selectedOf(n)
-	start := windowStart(n, len(items), rowsH, sel)
+	start := c.windowStart(rn, len(items), rowsH, sel)
 	c.noteCursor(sel)
 	mode := n.propString("matchMode")
 	matcher, _ := traits.CompileFilter(query, traits.MatchMode(mode), traits.FilterConfig{})

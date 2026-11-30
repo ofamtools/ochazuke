@@ -9,9 +9,11 @@ package ui
 // scrollFollowKinds are the leaf kinds whose drawn offset is renderer memory,
 // so their subtree-cache key must carry that offset.
 var scrollFollowKinds = map[string]bool{
-	KindTree:  true,
-	KindTable: true,
-	KindForm:  true,
+	KindTree:   true,
+	KindTable:  true,
+	KindForm:   true,
+	KindPicker: true,
+	KindInput:  true, // multiline rows, and the single-line text column (side_scroll.go)
 }
 
 // fixedKinds are the leaf kinds that never scroll, each with the reason.

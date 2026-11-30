@@ -371,7 +371,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 				fieldCursor = cursorPos
 			}
 			baseY := len(out)
-			bodyLines, cx, cy := c.formControl(f, vr.value, on, editing, showCursor, wrap, max(0, w-x0), placeholder, inline, fieldCursor, fs)
+			bodyLines, cx, cy := c.formControl(rn, f, vr.value, on, editing, showCursor, wrap, max(0, w-x0), placeholder, inline, fieldCursor, fs)
 			for li, body := range bodyLines {
 				if li == 0 {
 					out = append(out, label+body)
@@ -481,7 +481,7 @@ func (c *ctx) formWindowStart(rn *rnode, total, avail, ctlStart, ctlEnd int, cur
 // horizontally to keep the cursor in view while focused. It returns the
 // rendered lines and the cursor (col, line) relative to the value column, or
 // cx = -1 when the field has no text cursor.
-func (c *ctx) formControl(f core.ParamSpec, val any, on, editing, showCursor, wrap bool, aw int, placeholder, inlineErr string, cursor int, fs formStyle) ([]string, int, int) {
+func (c *ctx) formControl(rn *rnode, f core.ParamSpec, val any, on, editing, showCursor, wrap bool, aw int, placeholder, inlineErr string, cursor int, fs formStyle) ([]string, int, int) {
 	tail := ""
 	if inlineErr != "" {
 		tail = " ✗ " + inlineErr
@@ -543,10 +543,7 @@ func (c *ctx) formControl(f core.ParamSpec, val any, on, editing, showCursor, wr
 		shown = c.st.t("placeholder", " "+truncate(placeholder, room))
 	case on && cursor >= 0:
 		ci := clampInt(cursor, 0, len(rs))
-		startRune := 0
-		for startRune < ci && runesW(rs[startRune:ci]) > max(0, room-1) {
-			startRune++
-		}
+		startRune := c.lineStart(rn, f.Name, rs, ci, room, 1) // truncate's "…"
 		vis := truncate(string(rs[startRune:]), room)
 		shown, cx = c.st.paint(" "+vis, style), 1+runesW(rs[startRune:ci])
 	case on && showCursor:

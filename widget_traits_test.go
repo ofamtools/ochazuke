@@ -133,3 +133,64 @@ func TestWidgetTraits(t *testing.T) {
 		}
 	}
 }
+
+// TestWidgetsAreViewportConfigurable: a host sets every list widget's scroll
+// margin and height through one interface.
+func TestWidgetsAreViewportConfigurable(t *testing.T) {
+	for name, w := range widgetFixtures() {
+		if _, ok := w.(traits.ViewportConfigurable); !ok {
+			t.Errorf("%s does not implement traits.ViewportConfigurable", name)
+		}
+	}
+}
+
+type configurableViewer interface {
+	viewer
+	traits.ViewportConfigurable
+}
+
+// TestViewportConfigReachesCachedViews: table and tree cache their projected
+// view (widgets/table/cache.go, widgets/tree/cache.go). A margin or height set
+// after a View must reach the next View exactly as if it had been set before
+// the first one (same offset, same CacheKey), and change the CacheKey of the
+// view drawn before it.
+func TestViewportConfigReachesCachedViews(t *testing.T) {
+	var nodes []tree.Node
+	var rows []table.Row
+	for i := range 40 {
+		name := fmt.Sprintf("item%02d", i)
+		nodes = append(nodes, tree.Node{ID: name, Label: name})
+		rows = append(rows, table.Row{ID: name, Cells: map[string]any{"name": name}})
+	}
+	build := map[string]func() configurableViewer{
+		"table": func() configurableViewer {
+			m := table.New([]table.Column{{Key: "name", Title: "name"}}, rows)
+			m.SelectedIdx = 20
+			return m
+		},
+		"tree": func() configurableViewer {
+			m := tree.New(nodes)
+			m.SelectedID = "item20"
+			return m
+		},
+	}
+	for name, mk := range build {
+		warm := mk()
+		before := warm.View("w")
+		warm.SetViewportHeight(8)
+		warm.SetScrollOff(3)
+		after := warm.View("w")
+		fresh := mk()
+		fresh.SetViewportHeight(8)
+		fresh.SetScrollOff(3)
+		want := fresh.View("w")
+		if after.Props["offset"] != want.Props["offset"] || after.CacheKey != want.CacheKey {
+			t.Errorf("%s: set after a cached View: offset %v key %x; set before the first View: offset %v key %x",
+				name, after.Props["offset"], after.CacheKey, want.Props["offset"], want.CacheKey)
+		}
+		if after.CacheKey == before.CacheKey {
+			t.Errorf("%s: CacheKey unchanged by SetViewportHeight/SetScrollOff (offset %v -> %v)",
+				name, before.Props["offset"], after.Props["offset"])
+		}
+	}
+}
