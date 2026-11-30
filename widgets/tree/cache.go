@@ -162,6 +162,7 @@ func hashModelNodes(h *treeHasher, ns []Node, folded, marked map[string]bool) {
 			h.writeByte(0)
 		}
 		h.writeString(nd.Tone)
+		h.writeString(nd.RowToken)
 		h.writeString(nd.Gutter)
 		h.writeString(nd.GutterTone)
 		h.writeString(nd.Icon)
@@ -191,6 +192,7 @@ func hashUINodes(h *treeHasher, ns []ui.TreeNode) {
 		h.writeString(nd.Label)
 		h.writeBool(exp)
 		h.writeString(nd.Tone)
+		h.writeString(nd.RowToken)
 		h.writeString(nd.Gutter)
 		h.writeString(nd.GutterTone)
 		h.writeString(nd.Icon)

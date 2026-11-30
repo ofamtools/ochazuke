@@ -289,3 +289,14 @@ func TestFilterMode(t *testing.T) {
 		t.Fatalf("CmdFilterClear should restore all items, got %d", len(m.Filtered()))
 	}
 }
+
+func TestRowTokenProjectionInvalidatesCache(t *testing.T) {
+	m := New("choices", items())
+	before := m.View("pick")
+	m.Items[1].RowToken = "semantic.row"
+	after := m.View("pick")
+	rows := after.Props["items"].([]any)
+	if after.CacheKey == before.CacheKey || rows[1].(map[string]any)["rowToken"] != "semantic.row" {
+		t.Fatal("row token mutation did not invalidate and rebuild the view")
+	}
+}

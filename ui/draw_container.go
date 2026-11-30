@@ -54,6 +54,10 @@ func (c *ctx) drawKids(rn *rnode) {
 // borderStyle picks the border tone: focus.border when focused (or node's Tone
 // bolded), unread when unread, or unfocused.border when unfocused.
 func (c *ctx) borderStyle(rn *rnode) ToneStyle {
+	return c.semanticBorder(rn, c.defaultBorderStyle(rn))
+}
+
+func (c *ctx) defaultBorderStyle(rn *rnode) ToneStyle {
 	n := rn.n
 	name := n.Tone
 	if name == "" && n.Unread {
@@ -209,7 +213,7 @@ func (c *ctx) drawOverlay(rn *rnode, lr layout.Rect) {
 	if n.Tone != "" {
 		border = c.st.tone(n.Tone)
 	}
-	c.drawFrame(lr, frameOpts{focus: rn.onFocus, border: border, title: n.Title, titleStyle: c.titleStyle(rn), right: c.badgeRow(n.Badges)})
+	c.drawFrame(lr, frameOpts{focus: rn.onFocus, border: c.semanticBorder(rn, border), title: n.Title, titleStyle: c.titleStyle(rn), right: c.badgeRow(n.Badges)})
 	c.drawKids(rn)
 }
 

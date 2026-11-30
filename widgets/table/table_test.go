@@ -342,6 +342,14 @@ func TestRowStylingProjectionAndCacheKey(t *testing.T) {
 		t.Error("CacheKey did not invalidate on Row.IconTones change")
 	}
 
+	// A token alone promotes a plain row, and warm-cache changes stay visible.
+	beforeToken := m.View("t").CacheKey
+	m.Rows[1].RowToken = "semantic.row"
+	styled := m.View("t")
+	if styled.CacheKey == beforeToken || styled.Props["rows"].([]any)[1].(ui.TableRowSpec).RowToken != "semantic.row" {
+		t.Fatal("row token mutation did not invalidate and rebuild the view")
+	}
+
 	// Group headers emit ui.TableRowSpec with Tone "table.group".
 	m.GroupField = "status"
 	gv := m.View("t")

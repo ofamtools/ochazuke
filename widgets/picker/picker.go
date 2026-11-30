@@ -47,6 +47,7 @@ type Item struct {
 	ID       string
 	Title    string
 	Subtitle string
+	RowToken string
 	Badges   []ui.Badge
 	Unread   bool
 	Ref      *core.Ref
@@ -377,6 +378,7 @@ func (m *Model) hash(f []Item) uint64 {
 		w(it.ID)
 		w(it.Title)
 		w(it.Subtitle)
+		w(it.RowToken)
 		w(strconv.FormatBool(it.Unread))
 		w(strconv.FormatBool(m.Marked[it.ID]))
 		for _, b := range it.Badges {
@@ -406,7 +408,7 @@ func (m *Model) props(f []Item, sel int) map[string]any {
 				label = "[ ] " + label
 			}
 		}
-		e := map[string]any{"label": label}
+		e := map[string]any{"label": label, "rowToken": it.RowToken}
 		if it.Subtitle != "" {
 			e["desc"] = it.Subtitle
 		}

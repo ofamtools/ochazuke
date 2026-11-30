@@ -155,6 +155,7 @@ func (h *fnv64a) writeRow(row any) {
 		h.writeByte(2)
 		h.writeCells(x.Cells)
 		h.writeString(x.Tone)
+		h.writeString(x.RowToken)
 		h.writeStrings(x.CellTones)
 		h.writeStrings(x.CellIcons)
 		h.writeStrings(x.IconTones)
@@ -167,6 +168,7 @@ func (h *fnv64a) writeRow(row any) {
 		h.writeByte(2)
 		h.writeCells(x.Cells)
 		h.writeString(x.Tone)
+		h.writeString(x.RowToken)
 		h.writeStrings(x.CellTones)
 		h.writeStrings(x.CellIcons)
 		h.writeStrings(x.IconTones)
@@ -284,6 +286,8 @@ func projectHeaderRow(it *Item, cells []any) any {
 	return ui.TableRowSpec{Cells: cells, Tone: "table.group"}
 }
 
+func hasRowStyle(r *Row) bool { return r.Tone != "" || r.RowToken != "" }
+
 func projectDataRow(r *Row, colKeys []string, cells []any, slab *strSlab, marked bool) any {
 	projectRowCells(r.Cells, colKeys, cells)
 	var cellTones, cellIcons, iconTones []string
@@ -304,10 +308,11 @@ func projectDataRow(r *Row, colKeys []string, cells []any, slab *strSlab, marked
 	if len(cells) > 0 && marked {
 		applyMarkPrefix(cells, cellSpans, hasSpans)
 	}
-	if r.Tone != "" || hasTones || hasIcons || hasIconTones || hasSpans {
+	if hasRowStyle(r) || hasTones || hasIcons || hasIconTones || hasSpans {
 		return ui.TableRowSpec{
 			Cells:     cells,
 			Tone:      r.Tone,
+			RowToken:  r.RowToken,
 			CellTones: cellTones,
 			CellIcons: cellIcons,
 			IconTones: iconTones,

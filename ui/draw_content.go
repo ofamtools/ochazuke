@@ -70,6 +70,7 @@ func (c *ctx) focusedTextStyle() ToneStyle {
 func (c *ctx) textLines(rn *rnode, w int) []string {
 	n := rn.n
 	focused := rn.isFocus && n.Focusable
+	c = c.withRowToken(n, "", focused)
 	rawText, spans := resolveTextNode(n)
 	if focused {
 		if ft := n.propString("focusedText"); ft != "" {
@@ -103,7 +104,7 @@ func (c *ctx) textLines(rn *rnode, w int) []string {
 		}
 		out = append(out, line)
 	}
-	return out
+	return c.padSemanticRows(out, w)
 }
 
 // --- markdown -----------------------------------------------------------------
@@ -259,6 +260,7 @@ func firstOf(m map[string]any, keys ...string) any {
 type TableRowSpec struct {
 	Cells     []any        `json:"cells"`
 	Tone      string       `json:"tone,omitempty"`
+	RowToken  string       `json:"rowToken,omitempty"`
 	CellTones []string     `json:"cellTones,omitempty"`
 	CellIcons []string     `json:"cellIcons,omitempty"`
 	IconTones []string     `json:"iconTones,omitempty"`
@@ -268,6 +270,7 @@ type TableRowSpec struct {
 type parsedRow struct {
 	cells     []string
 	tone      string
+	rowToken  string
 	cellTones []string
 	cellIcons []string
 	iconTones []string
@@ -362,6 +365,7 @@ func parseTableRowWith(row any, cols []tableCol, activeLink int) parsedRow {
 		return parsedRow{
 			cells:     cells,
 			tone:      x.Tone,
+			rowToken:  x.RowToken,
 			cellTones: x.CellTones,
 			cellIcons: x.CellIcons,
 			iconTones: x.IconTones,
@@ -376,6 +380,7 @@ func parseTableRowWith(row any, cols []tableCol, activeLink int) parsedRow {
 		return parsedRow{
 			cells:     cells,
 			tone:      x.Tone,
+			rowToken:  x.RowToken,
 			cellTones: x.CellTones,
 			cellIcons: x.CellIcons,
 			iconTones: x.IconTones,
@@ -397,6 +402,7 @@ func parseTableRowWith(row any, cols []tableCol, activeLink int) parsedRow {
 				return parsedRow{
 					cells:     cells,
 					tone:      tone,
+					rowToken:  anyString(x["rowToken"]),
 					cellTones: cellTones,
 					cellIcons: cellIcons,
 					iconTones: iconTones,
@@ -657,6 +663,7 @@ func (c *ctx) tableLines(rn *rnode, w, h int) []string {
 			rowActiveLink = activeLink
 		}
 		pr := parseTableRowWith(rows[i], cols, rowActiveLink)
+		c := c.withRowToken(n, pr.rowToken, rowSelected(i, sel, hasVisual, vFrom, vTo))
 		if pr.rich {
 			switch {
 			case i == sel && selCol >= 0 && selCol < len(cols):

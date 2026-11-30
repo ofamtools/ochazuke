@@ -22,6 +22,7 @@ type TreeNode struct {
 	Children   []TreeNode  `json:"children,omitempty"`
 	Expanded   *bool       `json:"expanded,omitempty"`
 	Tone       string      `json:"tone,omitempty"`
+	RowToken   string      `json:"rowToken,omitempty"`
 	Gutter     string      `json:"gutter,omitempty"`
 	GutterTone string      `json:"gutterTone,omitempty"`
 	Icon       string      `json:"icon,omitempty"`
@@ -53,6 +54,7 @@ type treeRow struct {
 	badges     []Badge
 	meta       []TreeMeta
 	tone       string
+	rowToken   string
 	unread     bool
 	hasKids    bool
 	expanded   bool
@@ -117,6 +119,7 @@ func treeRows(n *ViewNode) []treeRow {
 				badges:     nd.Badges,
 				meta:       nd.Meta,
 				tone:       nd.Tone,
+				rowToken:   nd.RowToken,
 				unread:     nd.Unread,
 				hasKids:    len(nd.Children) > 0,
 				expanded:   exp,
@@ -749,7 +752,7 @@ func (c *ctx) renderTreeWindow(rn *rnode, rows []treeRow, rowStarts, rowEnds []i
 			rLines = cached
 		} else {
 			inVis := hasVisual && !rows[i].spacer && rows[i].itemIdx >= vFrom && rows[i].itemIdx <= vTo
-			rLines, _, _, _ = c.renderTreeRowLines(rn, rows[i], i == selRow, inVis, wrap, w)
+			rLines, _, _, _ = c.semanticTreeRowLines(rn, rows[i], i == selRow, inVis, wrap, w)
 		}
 		lo := max(0, visStart-rowStarts[i])
 		hi := min(len(rLines), visEnd-rowStarts[i])
@@ -789,7 +792,7 @@ func (c *ctx) treeLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		var cur *buffer.Cursor
 		for i := start; i < min(len(rows), start+h); i++ {
 			inVis := hasVisual && !rows[i].spacer && rows[i].itemIdx >= vFrom && rows[i].itemIdx <= vTo
-			rLines, cx, cl, hasCur := c.renderTreeRowLines(rn, rows[i], i == selRow, inVis, false, w)
+			rLines, cx, cl, hasCur := c.semanticTreeRowLines(rn, rows[i], i == selRow, inVis, false, w)
 			if hasCur {
 				cur = c.cursorIf(rn, cx, i-start+cl, buffer.CursorBar)
 			}
@@ -808,7 +811,7 @@ func (c *ctx) treeLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		rowStarts[i] = total
 		if rows[i].editing {
 			inVis := hasVisual && !rows[i].spacer && rows[i].itemIdx >= vFrom && rows[i].itemIdx <= vTo
-			rLines, cx, cl, hasCur := c.renderTreeRowLines(rn, rows[i], i == selRow, inVis, wrap, w)
+			rLines, cx, cl, hasCur := c.semanticTreeRowLines(rn, rows[i], i == selRow, inVis, wrap, w)
 			if hasCur {
 				cur = c.cursorIf(rn, cx, rowStarts[i]+cl, buffer.CursorBar)
 			}

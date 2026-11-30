@@ -60,6 +60,7 @@ type Row struct {
 	Unread    bool
 	Facts     map[string]any
 	Tone      string
+	RowToken  string
 	CellTones map[string]string
 	CellIcons map[string]string
 	IconTones map[string]string

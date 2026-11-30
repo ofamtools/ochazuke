@@ -71,6 +71,13 @@ func TestTreeViewCacheReuseAndInvalidation(t *testing.T) {
 		t.Fatalf("in-place label mutation not reflected: keySame=%v label=%q", v2.CacheKey == v1.CacheKey, nodes2[0].Label)
 	}
 
+	// Row tokens participate in both the projected nodes and subtree cache key.
+	m.Nodes[0].RowToken = "semantic.row"
+	styled := m.View("tr")
+	if styled.CacheKey == v2.CacheKey || styled.Props["nodes"].([]ui.TreeNode)[0].RowToken != "semantic.row" {
+		t.Fatal("row token mutation did not invalidate and rebuild the view")
+	}
+
 	// Fold toggle invalidates cached uiNodes and CacheKey.
 	m.HandleCommand(core.Command{ID: CmdFoldToggle})
 	v3 := m.View("tr")
