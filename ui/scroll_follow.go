@@ -22,9 +22,22 @@ import (
 //  3. An explicit "offset" prop.
 //  4. A focused descendant in the container (directly, or the visible part of
 //     it inside a nested scroll container): traits.ScrollReveal from the
-//     remembered offset with the scroll-off padding, so the view moves only
+//     anchored offset with the scroll-off padding, so the view moves only
 //     when the focused unit leaves the padded window.
-//  5. Otherwise the remembered offset (0 when none).
+//  5. Otherwise the current item: the last descendant in drawing order whose
+//     anchor fact (the "anchorFact" prop, default DefaultScrollAnchorFact)
+//     is true, revealed the same way. A list that marks what another panel
+//     shows keeps that row in view while the focus is elsewhere.
+//  6. Otherwise the anchored offset.
+//
+// The anchored offset is identity based, not index based: each frame
+// remembers an anchor item (the focus target, else the current item, else
+// the first item drawn at the window top) and the row it was drawn on. The
+// next frame finds that item by ID and puts it back on the same screen row
+// (traits.ScrollAnchor), so rows inserted or removed above it never push the
+// item out of the window. When the anchor is gone, the remembered offset is
+// used. The "scrollAnchor" prop set to false keeps the plain remembered
+// offset.
 //
 // Wrapped/multi-line KindTree nodes use the same remembered visual-line offset,
 // scroll-off padding, scrollKey reset, and followStateless opt-out via
@@ -38,10 +51,19 @@ import (
 // containers are forgotten first.
 const maxScrollMemos = 256
 
+// DefaultScrollAnchorFact is the boolean fact that marks a scroll
+// container's current item when the container's "anchorFact" prop is unset.
+const DefaultScrollAnchorFact = "active"
+
 type scrollMemo struct {
 	offset int
 	key    string
 	frame  uint64
+
+	// anchorID is the item the offset is anchored to and anchorRel the row,
+	// relative to the window top, it was drawn on ("" = no anchor).
+	anchorID  string
+	anchorRel int
 }
 
 // peekScroll returns the remembered offset of id for content key without
@@ -65,22 +87,34 @@ func (r *Renderer) touchScroll(id string) {
 // recallScroll returns the remembered offset of id for content key, dropping
 // it when the key changed.
 func (r *Renderer) recallScroll(id, key string) (int, bool) {
+	m, ok := r.recallMemo(id, key)
+	return m.offset, ok
+}
+
+// recallMemo returns the remembered memo of id for content key, dropping it
+// when the key changed.
+func (r *Renderer) recallMemo(id, key string) (scrollMemo, bool) {
 	m, ok := r.scrollMemos[id]
 	if !ok {
-		return 0, false
+		return scrollMemo{}, false
 	}
 	if m.key != key {
 		delete(r.scrollMemos, id)
-		return 0, false
+		return scrollMemo{}, false
 	}
-	return m.offset, true
+	return m, true
 }
 
 func (r *Renderer) rememberScroll(id, key string, offset int) {
+	r.rememberMemo(id, scrollMemo{offset: offset, key: key})
+}
+
+func (r *Renderer) rememberMemo(id string, m scrollMemo) {
 	if r.scrollMemos == nil {
 		r.scrollMemos = map[string]scrollMemo{}
 	}
-	r.scrollMemos[id] = scrollMemo{offset: offset, key: key, frame: r.frame}
+	m.frame = r.frame
+	r.scrollMemos[id] = m
 	if len(r.scrollMemos) <= maxScrollMemos {
 		return
 	}
@@ -176,44 +210,177 @@ func (c *ctx) revealScroll(rn *rnode, total, vh, seed int, span traits.ItemSpan,
 }
 
 func (c *ctx) scrollOffset(rn *rnode, p *scrollPlan) int {
-	n := rn.n
-	offset := 0
 	if c.followStateless(rn) {
-		if o, ok := n.propInt("offset"); ok {
-			offset = o
-		} else if fr, ok := p.sub.Rects[c.b.focusID]; ok && c.b.focusID != "" {
-			if fr.Y+fr.H > p.vh {
-				offset = fr.Y + fr.H - p.vh
-			}
-			offset = min(offset, fr.Y)
-		}
-		if n.propBool("followTail") {
-			offset = p.maxOff
-		}
-		offset = min(max(offset, 0), p.maxOff)
-		if !IsSyntheticID(rn.id) {
-			c.r.rememberScroll(rn.id, n.propString("scrollKey"), offset)
-		}
-		return offset
+		return c.statelessOffset(rn, p)
 	}
-
+	n := rn.n
 	key := n.propString("scrollKey")
-	recalled, _ := c.r.recallScroll(rn.id, key)
-	offset = min(max(recalled, 0), p.maxOff)
+	anchored := n.propBoolDefault("scrollAnchor", true)
+	memo, _ := c.r.recallMemo(rn.id, key)
+	st := traits.ScrollState{OffsetY: memo.offset, ContentH: p.total, ViewH: p.vh}
+	cfg := traits.ScrollConfig{ScrollOff: c.scrollPad(n)}
+	if anchored {
+		st = anchoredState(st, cfg, p, memo)
+	}
+	st.OffsetY = min(max(st.OffsetY, 0), p.maxOff)
+	current := c.currentItem(rn)
 	switch o, ok := n.propInt("offset"); {
 	case n.propBool("followTail"):
-		offset = p.maxOff
+		st.OffsetY = p.maxOff
 	case ok:
-		offset = o
+		st.OffsetY = o
 	default:
-		if span, ok := c.focusSpan(p); ok {
-			st := traits.ScrollState{OffsetY: offset, ContentH: p.total, ViewH: p.vh}
-			offset = traits.ScrollReveal(st, traits.ScrollConfig{ScrollOff: c.scrollPad(n)}, span).OffsetY
+		if span, ok := c.followSpan(p, current); ok {
+			st = traits.ScrollReveal(st, cfg, span)
 		}
 	}
-	offset = min(max(offset, 0), p.maxOff)
-	c.r.rememberScroll(rn.id, key, offset)
+	offset := min(max(st.OffsetY, 0), p.maxOff)
+	m := scrollMemo{offset: offset, key: key}
+	if anchored {
+		m.anchorID = c.pickAnchor(p, offset, current)
+		m.anchorRel = p.sub.Rects[m.anchorID].Y - offset
+	}
+	c.r.rememberMemo(rn.id, m)
 	return offset
+}
+
+// statelessOffset is the original stateless follow: the "offset" prop, else
+// the focused descendant pinned flush to the bottom edge from 0, then
+// "followTail".
+func (c *ctx) statelessOffset(rn *rnode, p *scrollPlan) int {
+	n := rn.n
+	offset := 0
+	if o, ok := n.propInt("offset"); ok {
+		offset = o
+	} else if fr, ok := p.sub.Rects[c.b.focusID]; ok && c.b.focusID != "" {
+		if fr.Y+fr.H > p.vh {
+			offset = fr.Y + fr.H - p.vh
+		}
+		offset = min(offset, fr.Y)
+	}
+	if n.propBool("followTail") {
+		offset = p.maxOff
+	}
+	offset = min(max(offset, 0), p.maxOff)
+	if !IsSyntheticID(rn.id) {
+		c.r.rememberScroll(rn.id, n.propString("scrollKey"), offset)
+	}
+	return offset
+}
+
+// anchoredState moves st so memo's anchor item, found by ID in p, is drawn on
+// the row it was drawn on last frame. A memo without an anchor, or one whose
+// anchor is gone, keeps the remembered offset.
+func anchoredState(st traits.ScrollState, cfg traits.ScrollConfig, p *scrollPlan, memo scrollMemo) traits.ScrollState {
+	if memo.anchorID == "" {
+		return st
+	}
+	if r, ok := p.sub.Rects[memo.anchorID]; ok {
+		return traits.ScrollAnchor(st, cfg, r.Y, memo.anchorRel)
+	}
+	return st
+}
+
+// followSpan is the span a stateful container keeps in view: the focused
+// unit, else the current item.
+func (c *ctx) followSpan(p *scrollPlan, current string) (traits.ItemSpan, bool) {
+	if span, ok := c.focusSpan(p); ok {
+		return span, true
+	}
+	if current == "" {
+		return traits.ItemSpan{}, false
+	}
+	return c.idSpan(p, current)
+}
+
+// currentItem returns the ID of rn's current item: the last descendant, in
+// drawing order, whose anchor fact is true ("" when none or the fact name is
+// empty).
+func (c *ctx) currentItem(rn *rnode) string {
+	fact := DefaultScrollAnchorFact
+	if v, ok := rn.n.prop("anchorFact"); ok {
+		fact, _ = v.(string)
+	}
+	if fact == "" {
+		return ""
+	}
+	return lastWithFact(rn.n.Children, fact)
+}
+
+func lastWithFact(nodes []ViewNode, fact string) string {
+	found := ""
+	for i := range nodes {
+		if nodes[i].ID != "" && nodes[i].Facts[fact] == true {
+			found = nodes[i].ID
+		}
+		if id := lastWithFact(nodes[i].Children, fact); id != "" {
+			found = id
+		}
+	}
+	return found
+}
+
+// pickAnchor chooses the item p's offset is anchored to: the focus target,
+// else current, when laid out directly in p, else the first leaf drawn at or
+// below the window top ("" when none).
+func (c *ctx) pickAnchor(p *scrollPlan, offset int, current string) string {
+	for _, id := range []string{c.b.focusID, current} {
+		if _, ok := p.sub.Rects[id]; ok && id != "" && !IsSyntheticID(id) {
+			return id
+		}
+	}
+	id, _ := topLeaf(p, p.crn, offset, "", 0)
+	return id
+}
+
+// topLeaf returns the real-ID leaf below rn drawn highest inside p's window
+// starting at offset, given the best (id, y) found so far.
+func topLeaf(p *scrollPlan, rn *rnode, offset int, best string, bestY int) (string, int) {
+	for _, k := range rn.kids {
+		if len(k.kids) > 0 {
+			best, bestY = topLeaf(p, k, offset, best, bestY)
+			continue
+		}
+		r, ok := p.sub.Rects[k.id]
+		if !ok || k.n.ID == "" || IsSyntheticID(k.id) || r.Y < offset || r.Y >= offset+p.vh {
+			continue
+		}
+		if best == "" || r.Y < bestY {
+			best, bestY = k.id, r.Y
+		}
+	}
+	return best, bestY
+}
+
+// idSpan returns the vertical span of the descendant id in p's content
+// coordinates: its rect when it is laid out directly in p, or else the visible
+// part of it inside the nested scroll container that holds it.
+func (c *ctx) idSpan(p *scrollPlan, id string) (traits.ItemSpan, bool) {
+	if fr, ok := p.sub.Rects[id]; ok {
+		return traits.ItemSpan{Y: fr.Y, H: fr.H}, true
+	}
+	inner := scrollHolding(p.crn, id)
+	if inner == nil {
+		return traits.ItemSpan{}, false
+	}
+	return c.nestedSpan(p, inner, func(ip *scrollPlan) (traits.ItemSpan, bool) { return c.idSpan(ip, id) })
+}
+
+// scrollHolding finds the nearest scroll container below rn whose content
+// holds the node id.
+func scrollHolding(rn *rnode, id string) *rnode {
+	for _, k := range rn.kids {
+		if k.n.Kind == KindScroll {
+			if k.n.Find(id) != nil {
+				return k
+			}
+			continue
+		}
+		if f := scrollHolding(k, id); f != nil {
+			return f
+		}
+	}
+	return nil
 }
 
 // focusSpan returns the focused unit's vertical span in p's content
@@ -231,6 +398,13 @@ func (c *ctx) focusSpan(p *scrollPlan) (traits.ItemSpan, bool) {
 	if inner == nil {
 		return traits.ItemSpan{}, false
 	}
+	return c.nestedSpan(p, inner, c.focusSpan)
+}
+
+// nestedSpan maps the span that find reports inside the nested scroll
+// container inner to the visible part of it in p's content coordinates,
+// using inner's own chosen offset.
+func (c *ctx) nestedSpan(p *scrollPlan, inner *rnode, find func(*scrollPlan) (traits.ItemSpan, bool)) (traits.ItemSpan, bool) {
 	ir, ok := p.sub.InnerRects[inner.id]
 	if !ok {
 		return traits.ItemSpan{}, false
@@ -239,7 +413,7 @@ func (c *ctx) focusSpan(p *scrollPlan) (traits.ItemSpan, bool) {
 	if ip == nil {
 		return traits.ItemSpan{}, false
 	}
-	s, ok := c.focusSpan(ip)
+	s, ok := find(ip)
 	if !ok {
 		return traits.ItemSpan{}, false
 	}

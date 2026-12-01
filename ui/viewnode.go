@@ -32,9 +32,12 @@ const (
 	// Renderer.ScrollOff), "followStateless" (bool, the original stateless
 	// focus follow; default Renderer.StatelessScrollFollow) and "scrollKey"
 	// (string, content identity: a new key drops the remembered offset). A
-	// container with a real ID remembers its drawn offset across frames and
-	// moves only when the focused unit leaves the padded window; see
-	// scroll_follow.go for the precedence.
+	// container with a real ID remembers its drawn offset across frames,
+	// anchored to an item's identity ("scrollAnchor", bool, default true),
+	// and moves only when the focused unit, or with the focus elsewhere the
+	// current item (the last descendant whose "anchorFact" fact is true,
+	// default "active"), leaves the padded window; see scroll_follow.go for
+	// the precedence.
 	KindScroll   = "scroll"
 	KindOverlay  = "overlay"
 	KindCard     = "card"
