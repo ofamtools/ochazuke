@@ -280,3 +280,20 @@ func TestTraitScopeAndDefaultTraitBindings(t *testing.T) {
 		t.Error("DefaultTraitBindings should accept both raw and trait.-prefixed names")
 	}
 }
+
+func TestScrollAnchorKeepsItemRowAndClamps(t *testing.T) {
+	st := ScrollState{OffsetY: 3, ContentH: 30, ViewH: 7}
+	// The anchor was drawn 4 rows below the top; 5 rows were inserted above
+	// it, so it now starts at content row 12: the window follows it.
+	if got := ScrollAnchor(st, ScrollConfig{}, 12, 4).OffsetY; got != 8 {
+		t.Fatalf("anchored offset %d, want 8", got)
+	}
+	// Rows removed above an anchor near the top clamp at 0, and an anchor
+	// near the end clamps at the last full window.
+	if got := ScrollAnchor(st, ScrollConfig{}, 2, 4).OffsetY; got != 0 {
+		t.Fatalf("anchored offset %d, want 0", got)
+	}
+	if got := ScrollAnchor(st, ScrollConfig{}, 29, 0).OffsetY; got != 23 {
+		t.Fatalf("anchored offset %d, want 23", got)
+	}
+}

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -287,5 +288,104 @@ func TestTableScrollFollowWithoutExplicitOffset(t *testing.T) {
 	outUp := renderPlainRows(r, makeTable(8), "dyn.table", 24, 10)
 	if outUp[2] != prevFirst {
 		t.Fatalf("dynamic KindTable moved viewport on small upward move: %q -> %q", prevFirst, outUp[2])
+	}
+}
+
+// idColumn is a KindScroll "col" of one-row focusable items with the given IDs.
+func idColumn(ids []string, current string) ViewNode {
+	var kids []ViewNode
+	for _, id := range ids {
+		kid := ViewNode{ID: id, Kind: KindText, Focusable: true, Box: layout.Constraints{FixedH: 1}, Props: map[string]any{"text": id}}
+		if id == current {
+			kid.Facts = map[string]any{"active": true}
+		}
+		kids = append(kids, kid)
+	}
+	return ViewNode{ID: "col", Kind: KindScroll, Children: kids}
+}
+
+func seqIDs(prefix string, from, to int) []string {
+	var ids []string
+	for i := from; i <= to; i++ {
+		ids = append(ids, fmt.Sprintf("%s%02d", prefix, i))
+	}
+	return ids
+}
+
+// screenRow is where id is drawn in col's window (-1 when outside it).
+func screenRow(t *testing.T, r *Renderer, ids []string, current, focus, id string, vh int) int {
+	t.Helper()
+	off := scrollOff(t, r, idColumn(ids, current), focus, vh)
+	for i, x := range ids {
+		if x == id {
+			if i < off || i >= off+vh {
+				return -1
+			}
+			return i - off
+		}
+	}
+	return -1
+}
+
+func TestScrollFollowAnchorsToItemIdentity(t *testing.T) {
+	const vh = 7
+	base := seqIDs("r", 1, 20)
+	inserted := append(seqIDs("new", 1, 4), base...)
+	archived := slices.DeleteFunc(slices.Clone(base), func(id string) bool { return id == "r01" || id == "r03" || id == "r05" })
+
+	cases := []struct {
+		name, current, focus, watch string
+		walk                        []string // focus moves before the change
+	}{
+		// Focus inside the container: the focused row keeps its screen row.
+		{name: "focused", focus: "r10", watch: "r10", walk: seqIDs("r", 1, 10)},
+		// Focus elsewhere, a row marked current (fact "active"): that row.
+		{name: "current", current: "r10", focus: "elsewhere", watch: "r10", walk: seqIDs("r", 1, 10)},
+		// Neither: the first row drawn at the window top stays there.
+		{name: "top", focus: "elsewhere", watch: "r06", walk: seqIDs("r", 1, 10)},
+	}
+	for _, tc := range cases {
+		for _, change := range []struct {
+			name string
+			ids  []string
+		}{{"insert above", inserted}, {"archive above", archived}} {
+			t.Run(tc.name+"/"+change.name, func(t *testing.T) {
+				r := NewRenderer(0)
+				r.ScrollOff = 2
+				for _, f := range tc.walk {
+					scrollOff(t, r, idColumn(base, tc.current), f, vh)
+				}
+				before := screenRow(t, r, base, tc.current, tc.focus, tc.watch, vh)
+				if before < 0 {
+					t.Fatalf("%s not drawn before the change", tc.watch)
+				}
+				if after := screenRow(t, r, change.ids, tc.current, tc.focus, tc.watch, vh); after != before {
+					t.Fatalf("%s drawn on row %d after the change, want %d", tc.watch, after, before)
+				}
+			})
+		}
+	}
+
+	// A current row outside the window is scrolled into view while the focus
+	// is elsewhere.
+	r := NewRenderer(0)
+	scrollOff(t, r, idColumn(base, "r02"), "elsewhere", vh)
+	if row := screenRow(t, r, base, "r18", "elsewhere", "r18", vh); row < 0 {
+		t.Fatal("current row r18 is not drawn")
+	}
+}
+
+func TestTableExplicitOffsetKeepsSelectedRowDrawn(t *testing.T) {
+	rows := make([]any, 30)
+	for i := range rows {
+		rows[i] = []any{fmt.Sprintf("row-%02d", i)}
+	}
+	// The widget computed offset 0 against a page of 20 rows; only 8 are drawn.
+	tbl := ViewNode{ID: "t", Kind: KindTable, Focusable: true, Props: map[string]any{
+		"columns": []any{"Name"}, "rows": rows, "selected": 15, "offset": 0,
+	}}
+	out := renderPlainRows(NewRenderer(0), tbl, "t", 24, 10)
+	if lineIndexContaining(out, "row-15") < 0 {
+		t.Fatalf("selected row-15 is not drawn:\n%s", strings.Join(out, "\n"))
 	}
 }

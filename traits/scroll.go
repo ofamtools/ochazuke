@@ -81,6 +81,16 @@ func ScrollClamp(st ScrollState, cfg ScrollConfig) ScrollState {
 	return st
 }
 
+// ScrollAnchor places the window by item identity rather than by a stored
+// offset: an anchor item that now starts at content row y, and was drawn rel
+// rows below the window top on the previous frame, is put back at that same
+// screen row, so content inserted or removed above it does not move what the
+// viewer was looking at. The result is clamped like ScrollClamp.
+func ScrollAnchor(st ScrollState, cfg ScrollConfig, y, rel int) ScrollState {
+	st.OffsetY = y - rel
+	return ScrollClamp(st, cfg)
+}
+
 // ScrollHalfStep returns the vertical half-page step size for st under cfg.
 func ScrollHalfStep(st ScrollState, cfg ScrollConfig) int {
 	if cfg.HalfPageStep > 0 {

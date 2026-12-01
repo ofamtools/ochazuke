@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- Fix: a `KindScroll` container anchors its window to an item's identity, not
+  to a stored offset. Each frame remembers an anchor (the focus target, else
+  the current item, else the first row at the window top) and the screen row
+  it was drawn on; the next frame finds it by ID and keeps it there, so rows
+  added or removed above it no longer push it out of view. While the focus is
+  outside the container, the current item (the last descendant whose
+  `anchorFact` fact is true, default `active`) is kept in view. New props:
+  `scrollAnchor` (bool, default true; false keeps the plain remembered offset)
+  and `anchorFact` (string; "" turns the current-item follow off). New pure
+  helper `traits.ScrollAnchor`.
+- Fix: when the focused node leaves the view tree (archived, deleted,
+  filtered away), `tea.Shell` moves the focus to its nearest neighbour in the
+  previous frame's focus order (the next surviving node, else the previous
+  one) instead of keeping a focus that no longer exists. `Shell.KeepRemovedFocus`
+  restores the old behaviour.
+- Fix: a `KindTable` or single-line `KindTree` with an explicit `offset` prop
+  still draws its selected row: the offset moves the least it takes to keep
+  the selection inside the drawn window (a widget's page size can lag the
+  drawn height).
+
 - Breaking: remove `core.Binding.Hidden` (JSON `hidden`). Help and
   `binding list` now show every binding; `binding list --all` is gone. A
   footer shows a binding when its `Hint` is non-empty, so the secondary

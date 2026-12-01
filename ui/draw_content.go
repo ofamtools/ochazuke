@@ -175,12 +175,13 @@ func selectedOf(n *ViewNode) int {
 	return -1
 }
 
-// windowStart picks the first visible row: props.offset if set, else the least
-// scroll that keeps the selected row in view.
+// windowStart picks the first visible row: props.offset if set (moved only as
+// far as it takes to keep the selected row in view), else the least scroll
+// that keeps the selected row in view.
 func windowStart(n *ViewNode, total, h, sel int) int {
 	maxStart := max(0, total-h)
 	if o, ok := n.propInt("offset"); ok {
-		return min(max(o, 0), maxStart)
+		return keepSelectedInWindow(min(max(o, 0), maxStart), total, h, sel)
 	}
 	if sel < h {
 		return 0
@@ -194,7 +195,7 @@ func windowStart(n *ViewNode, total, h, sel int) int {
 func (c *ctx) windowStart(rn *rnode, total, h, sel int) int {
 	maxStart := max(0, total-h)
 	if o, ok := rn.n.propInt("offset"); ok {
-		start := min(max(o, 0), maxStart)
+		start := keepSelectedInWindow(min(max(o, 0), maxStart), total, h, sel)
 		if !IsSyntheticID(rn.id) {
 			c.r.rememberScroll(rn.id, rn.n.propString("scrollKey"), start)
 		}
@@ -208,6 +209,19 @@ func (c *ctx) windowStart(rn *rnode, total, h, sel int) int {
 		return start
 	}
 	return c.revealScroll(rn, total, h, 0, traits.ItemSpan{Y: sel, H: 1}, sel >= 0 && sel < total)
+}
+
+// keepSelectedInWindow moves start the least it takes to draw the selected
+// row inside [start, start+h). A widget's own offset is computed against its
+// own page size, which can lag the drawn height (a resize, a panel that grew
+// a header row); the drawn window still always holds the cursor. A negative
+// or out-of-range sel leaves start alone.
+func keepSelectedInWindow(start, total, h, sel int) int {
+	if sel < 0 || sel >= total || h <= 0 {
+		return start
+	}
+	view := traits.ViewportReveal(traits.ViewportState{Cursor: sel, Offset: start, Total: total, Height: h}, traits.ViewportConfig{Mode: traits.ViewportModeOffset}, sel)
+	return view.Offset
 }
 
 func (c *ctx) rowStyle(rn *rnode, selected bool) ToneStyle {
