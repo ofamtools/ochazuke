@@ -1,0 +1,66 @@
+{
+  "scroll": [
+    {"keys": ["ctrl+e"], "command": "motion.scroll.down", "hint": "Scroll down"},
+    {"keys": ["ctrl+y"], "command": "motion.scroll.up", "hint": "Scroll up"},
+    {"keys": ["ctrl+d"], "command": "motion.half.down", "hint": "Half page down"},
+    {"keys": ["ctrl+u"], "command": "motion.half.up", "hint": "Half page up"},
+    {"keys": ["ctrl+f"], "command": "motion.page.down", "hint": "Page down"},
+    {"keys": ["ctrl+b"], "command": "motion.page.up", "hint": "Page up"}
+  ],
+  "nav": [
+    {"keys": ["j"], "command": "motion.down", "hint": "Down"},
+    {"keys": ["down"], "command": "motion.down"},
+    {"keys": ["k"], "command": "motion.up", "hint": "Up"},
+    {"keys": ["up"], "command": "motion.up"},
+    {"keys": ["T"], "command": "motion.top", "hint": "Top"},
+    {"keys": ["home"], "command": "motion.top"},
+    {"keys": ["G"], "command": "motion.bottom", "hint": "Bottom"},
+    {"keys": ["end"], "command": "motion.bottom"}
+  ],
+  "motion": [
+    {"keys": ["}"], "command": "motion.object.next", "args": {"object": "block"}, "hint": "Next block"},
+    {"keys": ["{"], "command": "motion.object.prev", "args": {"object": "block"}, "hint": "Prev block"},
+    {"keys": ["]", "]"], "command": "motion.object.next", "args": {"object": "section"}, "hint": "Next section"},
+    {"keys": ["[", "["], "command": "motion.object.prev", "args": {"object": "section"}, "hint": "Prev section"},
+    {"keys": ["]", "s"], "command": "motion.same.next", "hint": "Next sibling/same"},
+    {"keys": ["[", "s"], "command": "motion.same.prev", "hint": "Prev sibling/same"},
+    {"keys": ["v", "i", "p"], "command": "motion.object.select", "args": {"object": "block"}, "hint": "Select block"},
+    {"keys": ["v", "i", "s"], "command": "motion.object.select", "args": {"object": "section"}, "hint": "Select section"}
+  ],
+  "fold": [
+    {"keys": ["space"], "command": "tree.fold.toggle", "hint": "Toggle fold"},
+    {"keys": ["h"], "command": "tree.fold.out", "hint": "Fold or step to parent"},
+    {"keys": ["l"], "command": "tree.fold.in", "hint": "Unfold or step into child"},
+    {"keys": ["z", "a"], "command": "tree.fold.toggle", "hint": "Toggle fold"},
+    {"keys": ["z", "o"], "command": "tree.fold.open", "hint": "Open fold"},
+    {"keys": ["z", "c"], "command": "tree.fold.close", "hint": "Close fold"},
+    {"keys": ["z", "M"], "command": "tree.fold.close.all", "hint": "Close all folds"},
+    {"keys": ["z", "R"], "command": "tree.fold.open.all", "hint": "Open all folds"}
+  ],
+  "select": [
+    {"keys": ["space"], "command": "select.mark.toggle", "hint": "Toggle mark"},
+    {"keys": ["v"], "command": "select.visual.toggle", "hint": "Toggle visual selection"},
+    {"keys": ["V"], "command": "select.visual.line", "hint": "Toggle visual line selection"}
+  ],
+  "filter": [
+    {"keys": ["/"], "command": "filter.start", "hint": "Filter",
+     "when": "settings.keys.slash != \"search\" && (settings.keys.slash == \"filter\" || facts.collection != false)"},
+    {"keys": ["\\"], "command": "filter.start", "hint": "Filter",
+     "when": "settings.keys.slash == \"search\" || (settings.keys.slash != \"filter\" && facts.collection == false)"},
+    {"keys": ["n"], "command": "motion.down", "hint": "Next filtered row", "when": "facts.hasFilter && !facts.hasSearch"},
+    {"keys": ["N"], "command": "motion.up", "hint": "Previous filtered row", "when": "facts.hasFilter && !facts.hasSearch"},
+    {"keys": ["ctrl+x"], "command": "filter.clear", "hint": "Clear filter", "when": "facts.hasFilter"},
+    {"mode": "filter", "keys": ["ctrl+l"], "command": "search.set", "hint": "Also search",
+     "args": {"query": "$facts.query", "mode": "$facts.matchMode"}}
+  ],
+  "search": [
+    {"keys": ["/"], "command": "search.start", "hint": "Search",
+     "when": "settings.keys.slash == \"search\" || (settings.keys.slash != \"filter\" && facts.collection != true)"},
+    {"keys": ["\\"], "command": "search.start", "hint": "Search",
+     "when": "settings.keys.slash != \"search\" && (settings.keys.slash == \"filter\" || facts.collection == true)"},
+    {"keys": ["n"], "command": "search.next", "args": {"steps": "$count"}, "hint": "Next match", "when": "facts.hasSearch"},
+    {"keys": ["N"], "command": "search.prev", "args": {"steps": "$count"}, "hint": "Previous match", "when": "facts.hasSearch"},
+    {"mode": "search", "keys": ["ctrl+l"], "command": "filter.set", "hint": "Keep as filter",
+     "args": {"query": "$facts.searchQuery", "mode": "$facts.searchMode"}}
+  ]
+}

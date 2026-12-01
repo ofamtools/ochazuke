@@ -155,17 +155,15 @@ func (m *Model) filteredRoots() []Node {
 // narrowed reports whether the text query or RowFilter narrows the nodes.
 func (m *Model) narrowed() bool { return m.IsFiltered() || m.RowFilter.Active() }
 
+// filterNodeSlice keeps the nodes that pass keep plus their ancestors, through
+// the generic traits.FilterForest walk.
 func filterNodeSlice(ns []Node, keep func(Node) bool) []Node {
-	var out []Node
-	for _, nd := range ns {
-		visKids := filterNodeSlice(nd.Children, keep)
-		if !keep(nd) && len(visKids) == 0 {
-			continue
-		}
-		nd.Children = visKids
-		out = append(out, nd)
-	}
-	return out
+	return traits.FilterForest(ns, keep,
+		func(nd Node) []Node { return nd.Children },
+		func(nd Node, kids []Node, _ traits.ForestMark) Node {
+			nd.Children = kids
+			return nd
+		})
 }
 
 func flatMatches(ns []Node, keep func(Node) bool, out []Node) []Node {

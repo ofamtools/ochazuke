@@ -36,18 +36,51 @@ func (n *ViewNode) ContextFrames() []core.ContextFrame {
 		return frames
 	}
 	seen := make(map[string]bool, len(n.Traits)+1)
+	facts := n.traitFacts()
 	for _, tr := range n.Traits {
 		scope := normalizeTraitScope(tr)
 		if scope == "" || seen[scope] {
 			continue
 		}
 		seen[scope] = true
-		frames = append(frames, n.contextFrame(scope))
+		frames = append(frames, n.traitFrame(scope, facts))
 	}
 	if n.Filter != nil && !seen["trait.filter"] {
-		frames = append(frames, n.contextFrame("trait.filter"))
+		frames = append(frames, n.traitFrame("trait.filter", facts))
 	}
 	return frames
+}
+
+// IsCollectionKind reports whether kind draws a collection of rows or
+// items (a table, tree or picker).
+func IsCollectionKind(kind string) bool {
+	switch kind {
+	case KindTable, KindTree, KindPicker:
+		return true
+	default:
+		return false
+	}
+}
+
+// traitFacts returns the node's facts plus the derived fact "collection"
+// (IsCollectionKind of its kind), which trait rows read to choose between
+// filter and search. A fact the node sets itself wins.
+func (n *ViewNode) traitFacts() map[string]any {
+	if _, ok := n.Facts["collection"]; ok {
+		return n.Facts
+	}
+	out := make(map[string]any, len(n.Facts)+1)
+	for k, v := range n.Facts {
+		out[k] = v
+	}
+	out["collection"] = IsCollectionKind(n.Kind)
+	return out
+}
+
+func (n *ViewNode) traitFrame(scope string, facts map[string]any) core.ContextFrame {
+	f := n.contextFrame(scope)
+	f.Facts = facts
+	return f
 }
 
 // ContextChain derives the modal context chain for the focused node: for each

@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+- Search trait (`traits/search.go`): `TraitSearch`, `SearchState` (query,
+  mode, scope, direction, matches, index, wrapped), `SearchStep(state,
+  steps, wrap)`, `SearchFrom(matches, cursor, dir)` (first match at or after
+  the cursor) and `SearchFacts` (`searching`, `hasSearch`, `searchQuery`,
+  `searchMode`, `searchScope`, `searchError`, `matchCount`, `matchIndex`,
+  `searchWrapped`).
+- `Matcher.MatchRanges` and `MultiMatcher.MatchRanges` return every
+  occurrence as rune ranges, per match mode; `MatchRunes` is unchanged.
+  `traits.MergeRanges` merges overlapping ranges.
+- `traits.FilterForest`: one generic keep-ancestors walk over any node type,
+  marking ancestors kept for context. The tree widget's filter uses it.
+- Trait rows are data: `traits/bindings.json` (embedded). New
+  `TraitBindingRows`, `ParseTraitBindingRows` and `AllTraitBindings`;
+  `DefaultTraitBindings` reads the file. New rows: `/` and `\` choose filter
+  or search by the setting `keys.slash` (`component` default when unset:
+  collections filter on `/`, text searches; `search`; `filter`); `n`/`N`
+  step search matches (`search.next/prev {steps: $count}`) or, with only a
+  filter, the filtered rows; `ctrl+x` clears a kept filter; `ctrl+l` in the
+  `search` line keeps the search as a filter (`filter.set`) and in the
+  `filter` line also searches it (`search.set`).
+- When guards read settings: `core.Keymap.Settings` (a `SettingsSource`)
+  exposes `settings.<dotted.key>`; `core.NestSettings` nests dotted keys.
+- `ui.IsCollectionKind`; trait frames carry the fact `collection` (from the
+  node kind, unless the node sets it).
+- Theme tokens `filter.match`, `filter.context`, `search.match`,
+  `search.current`, `badge.filter`, `badge.search`.
+
 ## v1.28.0
 
 - Drawn items: `layout.Solved.Items` (`map[string]layout.ItemSet`, each with

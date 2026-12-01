@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -35,7 +36,7 @@ type Binding struct {
 	Mode    string         `json:"mode"`              // matches Mode.Name ("" = any mode)
 	Keys    []string       `json:"keys,omitempty"`    // exact sequence: ["g", "g"]
 	Class   string         `json:"class,omitempty"`   // key class when Keys is empty
-	When    string         `json:"when,omitempty"`    // expr over {mode, layer, scope, facts, frame, subject, modal, count}
+	When    string         `json:"when,omitempty"`    // expr over {mode, layer, scope, facts, settings, frame, subject, modal, count}
 	Phase   string         `json:"phase,omitempty"`   // "capture" (outer->inner) or "bubble" (default)
 	Command string         `json:"command,omitempty"` // command ID to emit
 	Args    map[string]any `json:"args,omitempty"`    // "$count", "$key", "$text", "$register", "$subject.id", "$facts.<k>"
@@ -98,8 +99,9 @@ type rule struct {
 
 // Keymap is an immutable compiled set of modes and bindings.
 type Keymap struct {
-	CancelKey string   // defaults to DefaultCancelKey
-	Commands  Registry // command specs consulted for Layer.ExcludeTags
+	CancelKey string         // defaults to DefaultCancelKey
+	Commands  Registry       // command specs consulted for Layer.ExcludeTags
+	Settings  SettingsSource // settings read by "settings.<key>" in when guards; nil = none
 
 	modes   map[string]Mode
 	byScope map[string][]*rule
@@ -430,6 +432,7 @@ func (km *Keymap) collect(q KeyQuery, modes, exclude []string, pass bool, tr *Ke
 	bubble = append(bubble, anyLevel)
 
 	var out []*cand
+	settings := sync.OnceValue(km.settingsEnv) // built only when a guard is evaluated
 	walk := func(levels []level, capturePhase bool) {
 		for _, lv := range levels {
 			var env map[string]any
@@ -439,7 +442,7 @@ func (km *Keymap) collect(q KeyQuery, modes, exclude []string, pass bool, tr *Ke
 					continue
 				}
 				if env == nil {
-					env = whenEnv(q, lv)
+					env = whenEnv(q, lv, settings())
 				}
 				c := Candidate{Binding: r.Binding, Level: lv.scope, WhenOK: r.when.Eval(env)}
 				c.Excluded = r.Command != "" && km.Commands.HasAnyTag(r.Command, exclude)
@@ -495,15 +498,16 @@ func mergeFacts(outer, inner map[string]any) map[string]any {
 	return out
 }
 
-func whenEnv(q KeyQuery, lv level) map[string]any {
+func whenEnv(q KeyQuery, lv level, settings map[string]any) map[string]any {
 	env := map[string]any{
-		"mode":  q.Mode,
-		"scope": lv.frame.Scope,
-		"facts": lv.facts,
-		"frame": map[string]any{"scope": lv.frame.Scope, "nodeId": lv.frame.NodeID},
-		"modal": map[string]any{"open": q.Modal != "", "id": q.Modal},
-		"count": nil,
-		"layer": nil,
+		"mode":     q.Mode,
+		"scope":    lv.frame.Scope,
+		"facts":    lv.facts,
+		"settings": settings,
+		"frame":    map[string]any{"scope": lv.frame.Scope, "nodeId": lv.frame.NodeID},
+		"modal":    map[string]any{"open": q.Modal != "", "id": q.Modal},
+		"count":    nil,
+		"layer":    nil,
 	}
 	if s := lv.frame.Subject; s != nil {
 		env["subject"] = map[string]any{"kind": s.Kind, "id": s.ID}

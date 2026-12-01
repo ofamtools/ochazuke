@@ -1,6 +1,10 @@
 package traits
 
 import (
+	_ "embed"
+	"encoding/json"
+	"slices"
+	"sort"
 	"strings"
 
 	"ofam.dev/ochazuke/core"
@@ -16,6 +20,7 @@ const (
 	TraitSelect  = "select"
 	TraitSpill   = "spill"
 	TraitDismiss = "dismiss"
+	TraitSearch  = "search"
 )
 
 // TraitScope returns the canonical scope name for a trait ("trait.<name>").
@@ -31,83 +36,77 @@ func TraitScope(name string) string {
 	return "trait." + name
 }
 
-// DefaultTraitBindings returns the default zero-g-prefix bindings for the
-// named trait in mode, scoped to TraitScope(traitName). Unknown trait names
-// return nil.
+//go:embed bindings.json
+var traitBindingsJSON []byte
+
+// TraitBindingRows returns the default rows of every trait, keyed by trait
+// name, as loaded from the embedded bindings.json. Rows carry no scope; a
+// row with no mode applies in whatever mode it is installed for. The result
+// is a fresh copy each call.
+func TraitBindingRows() map[string][]core.Binding {
+	rows, err := ParseTraitBindingRows(traitBindingsJSON)
+	if err != nil {
+		panic("traits: embedded bindings.json: " + err.Error())
+	}
+	return rows
+}
+
+// ParseTraitBindingRows parses trait rows in the bindings.json shape
+// ({"<trait>": [binding, ...]}), so an app can load its own trait rows
+// through the same reader as the library's.
+func ParseTraitBindingRows(data []byte) (map[string][]core.Binding, error) {
+	var rows map[string][]core.Binding
+	if err := json.Unmarshal(data, &rows); err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// DefaultTraitBindings returns the default rows for the named trait in
+// mode, scoped to TraitScope(traitName). A row with no mode is given mode;
+// a row that names a mode (a query-line row) is returned only when it names
+// this one. Unknown trait names return nil.
 func DefaultTraitBindings(mode, traitName string) []core.Binding {
 	name := strings.TrimPrefix(traitName, "trait.")
-	scope := TraitScope(name)
-	if scope == "" {
+	rows, ok := TraitBindingRows()[name]
+	if !ok || name == "" {
 		return nil
 	}
-	bind := func(keys, cmd, hint string) core.Binding {
-		return core.Binding{
-			Scope:   scope,
-			Mode:    mode,
-			Keys:    strings.Fields(keys),
-			Command: cmd,
-			Hint:    hint,
+	return scopeTraitRows(rows, TraitScope(name), mode)
+}
+
+// AllTraitBindings returns every trait's rows, scoped to their trait, with
+// rows that name no mode installed in defaultMode. Traits come in name
+// order, rows in file order.
+func AllTraitBindings(defaultMode string) []core.Binding {
+	rows := TraitBindingRows()
+	names := make([]string, 0, len(rows))
+	for name := range rows {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var out []core.Binding
+	for _, name := range names {
+		for _, b := range rows[name] {
+			b.Scope = TraitScope(name)
+			if b.Mode == "" {
+				b.Mode = defaultMode
+			}
+			out = append(out, b)
 		}
 	}
-	bindArgs := func(keys, cmd string, args map[string]any, hint string) core.Binding {
-		b := bind(keys, cmd, hint)
-		b.Args = args
-		return b
+	return out
+}
+
+func scopeTraitRows(rows []core.Binding, scope, mode string) []core.Binding {
+	out := make([]core.Binding, 0, len(rows))
+	for _, b := range rows {
+		if b.Mode != "" && b.Mode != mode {
+			continue
+		}
+		b.Scope, b.Mode = scope, mode
+		b.Keys = slices.Clone(b.Keys)
+		out = append(out, b)
 	}
-	switch name {
-	case TraitScroll:
-		return []core.Binding{
-			bind("ctrl+e", "motion.scroll.down", "Scroll down"),
-			bind("ctrl+y", "motion.scroll.up", "Scroll up"),
-			bind("ctrl+d", "motion.half.down", "Half page down"),
-			bind("ctrl+u", "motion.half.up", "Half page up"),
-			bind("ctrl+f", "motion.page.down", "Page down"),
-			bind("ctrl+b", "motion.page.up", "Page up"),
-		}
-	case TraitNav:
-		return []core.Binding{
-			bind("j", "motion.down", "Down"),
-			bind("down", "motion.down", ""),
-			bind("k", "motion.up", "Up"),
-			bind("up", "motion.up", ""),
-			bind("T", "motion.top", "Top"),
-			bind("home", "motion.top", ""),
-			bind("G", "motion.bottom", "Bottom"),
-			bind("end", "motion.bottom", ""),
-		}
-	case TraitMotion:
-		return []core.Binding{
-			bindArgs("}", CmdMotionObjectNext, map[string]any{"object": ObjectBlock}, "Next block"),
-			bindArgs("{", CmdMotionObjectPrev, map[string]any{"object": ObjectBlock}, "Prev block"),
-			bindArgs("] ]", CmdMotionObjectNext, map[string]any{"object": ObjectSection}, "Next section"),
-			bindArgs("[ [", CmdMotionObjectPrev, map[string]any{"object": ObjectSection}, "Prev section"),
-			bind("] s", CmdMotionSameNext, "Next sibling/same"),
-			bind("[ s", CmdMotionSamePrev, "Prev sibling/same"),
-			bindArgs("v i p", CmdMotionObjectSelect, map[string]any{"object": ObjectBlock}, "Select block"),
-			bindArgs("v i s", CmdMotionObjectSelect, map[string]any{"object": ObjectSection}, "Select section"),
-		}
-	case TraitFold:
-		return []core.Binding{
-			bind("space", "tree.fold.toggle", "Toggle fold"),
-			bind("h", "tree.fold.out", "Fold or step to parent"),
-			bind("l", "tree.fold.in", "Unfold or step into child"),
-			bind("z a", "tree.fold.toggle", "Toggle fold"),
-			bind("z o", "tree.fold.open", "Open fold"),
-			bind("z c", "tree.fold.close", "Close fold"),
-			bind("z M", "tree.fold.close.all", "Close all folds"),
-			bind("z R", "tree.fold.open.all", "Open all folds"),
-		}
-	case TraitSelect:
-		return []core.Binding{
-			bind("space", SelectCmdMarkToggle, "Toggle mark"),
-			bind("v", SelectCmdVisualToggle, "Toggle visual selection"),
-			bind("V", SelectCmdVisualLine, "Toggle visual line selection"),
-		}
-	case TraitFilter:
-		return []core.Binding{
-			bind("/", "filter.start", "Filter"),
-		}
-	default:
-		return nil
-	}
+	return out
 }
