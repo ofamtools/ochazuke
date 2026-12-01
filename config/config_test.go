@@ -76,18 +76,27 @@ func TestCheckBindings(t *testing.T) {
 		{Mode: "ghost", Keys: []string{"d"}, Command: "app.quit"},
 		{Mode: "normal", Command: "app.quit"},
 		{Mode: "normal", Keys: []string{"e"}, Command: "custom.cmd"},
+		{Keys: []string{"f"}, As: "x", Command: "app.quit"},
+		{Keys: []string{"g", "h"}, As: "e"},
+		{Keys: []string{"i"}, As: "i"},
+		{Keys: []string{"j"}, Widget: true},
+		{Keys: []string{"k"}, As: "m"},
+		{Keys: []string{"m"}, As: "n"},
+		{Mode: "normal", Keys: []string{"e"}, As: "a"},
 	}
 	diags := CheckBindings(modes, bs, core.CommandSpec{ID: "custom.cmd"})
 	got := map[int]string{}
 	for _, d := range diags {
 		got[d.Index] += d.Severity + ":" + d.Message + ";"
 	}
-	for i, frag := range map[int]string{1: "shadowed", 2: "unknown command", 3: "bad when", 4: "unknown mode", 5: "needs keys"} {
+	for i, frag := range map[int]string{1: "shadowed", 2: "unknown command", 3: "bad when", 4: "unknown mode", 5: "needs keys",
+		7: "alias: as excludes", 8: "alias: as needs exactly one key", 9: "alias: as names the key itself", 10: "alias: widget needs as",
+		11: "warning:alias target m", 13: "warning:explicit row for e"} {
 		if !strings.Contains(got[i], frag) {
 			t.Errorf("binding %d: %q lacks %q", i, got[i], frag)
 		}
 	}
-	if got[0] != "" || got[6] != "" {
+	if got[0] != "" || got[6] != "" || got[12] != "" {
 		t.Fatalf("unexpected diagnostics %v", got)
 	}
 }
@@ -157,5 +166,15 @@ func TestLoadView(t *testing.T) {
 	}
 	if _, err := LoadView([]byte(`{"kind":"vstack","children":[{"id":"x"}]}`)); err == nil {
 		t.Fatal("want missing kind error")
+	}
+}
+
+func TestDefaultAliases(t *testing.T) {
+	rows := DefaultAliases()
+	if len(rows) != 8 {
+		t.Fatalf("default aliases = %d rows", len(rows))
+	}
+	if d := CheckBindings(nil, rows); len(d) != 0 {
+		t.Fatalf("default aliases diagnostics: %v", d)
 	}
 }

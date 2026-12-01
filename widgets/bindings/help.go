@@ -23,6 +23,12 @@ func (m *Model) HelpView(id string, q core.KeyQuery) ui.ViewNode {
 			continue
 		}
 		var hit *core.Binding
+		if b.As != "" {
+			if aliasApplies(m.km, q, b) {
+				rows = append(rows, m.rows[i])
+			}
+			continue
+		}
 		if b.Class == "" {
 			hit = winner(m.km, q, b.Keys)
 		} else if len(q.Input.Prefix) == 0 {
@@ -46,6 +52,18 @@ func (m *Model) HelpView(id string, q core.KeyQuery) ui.ViewNode {
 		}
 	}
 	return table.New(columns(), rows).View(id)
+}
+
+// aliasApplies reports whether alias row b is the alias that resolves its
+// key under q (an explicit row or another alias row did not win, and the
+// target does something here).
+func aliasApplies(km *core.Keymap, q core.KeyQuery, b core.Binding) bool {
+	if len(b.Keys) != 1 {
+		return false
+	}
+	q.Key, q.Text = b.Keys[0], core.KeyText(b.Keys[0])
+	res := km.Resolve(q)
+	return res.Trace.AliasOf != "" && reflect.DeepEqual(res.Trace.Alias, &b)
 }
 
 // Exact first strokes may mask a class. For the remaining keys, resolution

@@ -42,6 +42,8 @@ type Binding struct {
 	Layer   *Layer         `json:"layer,omitempty"`   // push a Layer instead of running a command
 	Unbind  bool           `json:"unbind,omitempty"`  // suppress later/outer bindings on the same key or class
 	Hint    string         `json:"hint,omitempty"`    // footer/which-key label
+	As      string         `json:"as,omitempty"`      // alias row: Keys[0] acts as this key (see keyalias.go)
+	Widget  bool           `json:"widget,omitempty"`  // alias row: a widget that receives the key gets As, not Keys[0]
 }
 
 // Binding phases.
@@ -133,10 +135,13 @@ func compileBinding(b Binding) (*rule, error) {
 		return nil, fmt.Errorf("unknown class %q", b.Class)
 	case slices.Contains(b.Keys, ""):
 		return nil, errors.New("empty key in sequence")
-	case !b.Unbind && b.Command == "" && b.Layer == nil:
-		return nil, errors.New("needs command, layer or unbind")
+	case b.As == "" && !b.Widget && !b.Unbind && b.Command == "" && b.Layer == nil:
+		return nil, errors.New("needs command, layer, unbind or as")
 	case b.Phase != "" && b.Phase != PhaseCapture && b.Phase != PhaseBubble:
 		return nil, fmt.Errorf("unknown phase %q", b.Phase)
+	}
+	if err := AliasRowError(b); err != nil {
+		return nil, err
 	}
 	w, err := expr.Parse(b.When)
 	if err != nil {
@@ -216,6 +221,8 @@ type KeyTrace struct {
 	Outcome     Outcome     `json:"outcome"`
 	Winner      *Binding    `json:"winner,omitempty"`
 	Note        string      `json:"note,omitempty"`
+	AliasOf     string      `json:"aliasOf,omitempty"` // key pressed when an alias row resolved it as Key
+	Alias       *Binding    `json:"alias,omitempty"`   // the alias row that applied
 }
 
 // Resolution is the result of Resolve.
@@ -226,6 +233,8 @@ type Resolution struct {
 	NextKeys map[string]Binding // continuations for Pending (zero Binding = deeper prefix)
 	Input    InputState         // next input state
 	Trace    KeyTrace
+	Key      string // key forwarded to the focused widget on PassThrough
+	Text     string // text forwarded with Key
 }
 
 type cand struct {
@@ -235,11 +244,13 @@ type cand struct {
 	level string
 }
 
-// Resolve applies one key to the input state (spec section 3.3). It is pure.
-func (km *Keymap) Resolve(q KeyQuery) Resolution {
+// resolve applies one key without alias rows (Resolve adds them). explicit
+// reports whether a keyed row, or an unbind row, claimed the key at the
+// current prefix; an alias row never overrides those.
+func (km *Keymap) resolve(q KeyQuery) (res Resolution, cands []*cand, explicit bool) {
 	in := q.Input
 	in.Prefix = slices.Clone(in.Prefix)
-	res := Resolution{Trace: KeyTrace{Key: q.Key, Prefix: slices.Clone(in.Prefix)}}
+	res = Resolution{Trace: KeyTrace{Key: q.Key, Prefix: slices.Clone(in.Prefix)}, Key: q.Key, Text: q.Text}
 	finish := func(o Outcome) Resolution {
 		res.Outcome, res.Trace.Outcome, res.Input = o, o, in
 		return res
@@ -247,7 +258,7 @@ func (km *Keymap) Resolve(q KeyQuery) Resolution {
 
 	if q.Key == km.cancelKey() && !in.Idle() {
 		in.Prefix, in.Fallback, in.Layer, in.Count, in.Operator = nil, nil, nil, nil, nil
-		return finish(Cancelled)
+		return finish(Cancelled), nil, true
 	}
 
 	modes, exclude := km.activeModes(q.Mode, in.Layer)
@@ -256,11 +267,11 @@ func (km *Keymap) Resolve(q KeyQuery) Resolution {
 	if in.Layer != nil {
 		res.Trace.Layer = in.Layer.Name
 	}
-	cands := km.collect(q, modes, exclude, pass, &res.Trace)
+	cands = km.collect(q, modes, exclude, pass, &res.Trace)
 
 	var entries []trie.Entry[*cand]
 	for _, c := range cands {
-		if len(c.Keys) > 0 {
+		if len(c.Keys) > 0 && c.As == "" {
 			entries = append(entries, trie.Entry[*cand]{Keys: c.Keys, Value: c})
 		}
 	}
@@ -269,7 +280,7 @@ func (km *Keymap) Resolve(q KeyQuery) Resolution {
 	var hit *cand
 	if m.Value != nil {
 		if hit = *m.Value; hit.Unbind {
-			res.Trace.Note, hit = "unbound", nil
+			res.Trace.Note, hit, explicit = "unbound", nil, true
 			if kind == trie.Exact {
 				kind = trie.None
 			} else {
@@ -279,10 +290,11 @@ func (km *Keymap) Resolve(q KeyQuery) Resolution {
 	}
 	res.Trace.Match = kind.String()
 	seq := append(slices.Clone(in.Prefix), q.Key)
+	explicit = explicit || kind != trie.None
 
 	switch kind {
 	case trie.Exact:
-		return km.fire(q, in, hit, seq, &res)
+		return km.fire(q, in, hit, seq, &res), cands, explicit
 	case trie.Prefix, trie.Ambiguous:
 		in.Fallback = nil
 		if hit != nil {
@@ -299,7 +311,7 @@ func (km *Keymap) Resolve(q KeyQuery) Resolution {
 				res.NextKeys[k] = v.Binding
 			}
 		}
-		return finish(Pending)
+		return finish(Pending), cands, explicit
 	}
 
 	if len(in.Prefix) > 0 {
@@ -309,22 +321,22 @@ func (km *Keymap) Resolve(q KeyQuery) Resolution {
 		in.Count = nil
 		if fb != nil {
 			res.Command, res.Replay, res.Trace.Note = fb, true, "fallback"
-			return finish(Matched)
+			return finish(Matched), cands, explicit
 		}
 		res.Trace.Note = "broken prefix"
-		return finish(Unmatched)
+		return finish(Unmatched), cands, explicit
 	}
 
 	if c := classHit(cands, q.Key); c != nil {
 		res.Trace.Match = "class"
-		return km.fire(q, in, c, seq, &res)
+		return km.fire(q, in, c, seq, &res), cands, explicit
 	}
 	in.Count = nil
 	if pass {
-		return finish(PassThrough)
+		return finish(PassThrough), cands, explicit
 	}
 	in.popLayer()
-	return finish(Unmatched)
+	return finish(Unmatched), cands, explicit
 }
 
 func (km *Keymap) fire(q KeyQuery, in InputState, c *cand, seq []string, res *Resolution) Resolution {

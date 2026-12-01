@@ -53,7 +53,13 @@ func analyze(modes []core.Mode, km *core.Keymap, bindings []core.Binding, reserv
 				break
 			}
 		}
+		if err := core.AliasRowError(b); err != nil {
+			add(i, "bad-alias", -1, err.Error())
+		}
 		for j, a := range bindings[:i] {
+			if (a.As == "") != (b.As == "") {
+				continue // an explicit row overriding an alias is the alias design
+			}
 			same := len(a.Keys) > 0 && slices.Equal(a.Keys, b.Keys) || a.Class != "" && a.Class == b.Class
 			prefix := !same && (startsWith(a.Keys, b.Keys) || startsWith(b.Keys, a.Keys))
 			if !same && !prefix {
@@ -97,6 +103,9 @@ func analyze(modes []core.Mode, km *core.Keymap, bindings []core.Binding, reserv
 			}
 			add(loser, "shadowed", winner, "")
 		}
+	}
+	for _, w := range core.AliasWarnings(bindings) {
+		add(w.Index, w.Kind, w.Other, w.Message)
 	}
 	analyzeLeaders(modes, km, bindings, out)
 	return out

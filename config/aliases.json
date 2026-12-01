@@ -1,0 +1,14 @@
+// Default key aliases: each row makes its key act as the "as" key in every
+// scope and mode (see core/keyalias.go). An app appends these rows to its
+// base rows with config.DefaultAliases(). A user removes one with an unbind
+// row on the alias key, or replaces it with an own alias row.
+[
+  {"keys": ["ctrl+["], "as": "esc",       "widget": true},
+  {"keys": ["left"],   "as": "h"},
+  {"keys": ["down"],   "as": "j"},
+  {"keys": ["up"],     "as": "k"},
+  {"keys": ["right"],  "as": "l"},
+  {"keys": ["ctrl+h"], "as": "backspace"},
+  {"keys": ["ctrl+i"], "as": "tab",       "widget": true},
+  {"keys": ["ctrl+m"], "as": "enter",     "widget": true}
+]

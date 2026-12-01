@@ -137,7 +137,7 @@ func newApp(o options) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &app{fixed: slices.Concat(fixedBindings(), keyboard), themes: ui.ThemePresets()}
+	a := &app{fixed: slices.Concat(fixedBindings(), keyboard, config.DefaultAliases()), themes: ui.ThemePresets()}
 	a.specs = specsFor(slices.Concat(editable, a.fixed))
 	a.keys = bindings.New(modes, editable, a.specs...)
 	a.table = newTable()

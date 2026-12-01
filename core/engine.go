@@ -333,7 +333,7 @@ func (e *Engine) key(r *StepResult, chain []ContextFrame, key, text string) {
 			r.Effects = append(r.Effects, TimeoutEffect{Token: res.Input.Seq, After: e.PrefixTimeout})
 		}
 	case PassThrough:
-		r.Effects = append(r.Effects, PassToWidgetEffect{NodeID: r.State.ActiveFrame().FocusID, Key: key, Text: text})
+		r.Effects = append(r.Effects, PassToWidgetEffect{NodeID: r.State.ActiveFrame().FocusID, Key: res.Key, Text: res.Text})
 	case Matched, PushedLayer:
 		e.dispatch(r, chain, *res.Command)
 		if res.Replay {

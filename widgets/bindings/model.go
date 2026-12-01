@@ -126,7 +126,7 @@ func (m *Model) Rebind(idx int, keys []string) bool {
 	}
 	b := m.current[idx]
 	b.Keys, b.Class = slices.Clone(keys), ""
-	if b.Command != "" || b.Layer != nil {
+	if b.Command != "" || b.Layer != nil || b.As != "" {
 		b.Unbind = false
 	}
 	if reflect.DeepEqual(b, m.current[idx]) {
@@ -217,7 +217,7 @@ func row(i int, b core.Binding, analysis Analysis) table.Row {
 	}
 	id := strconv.Itoa(i)
 	r := table.Row{ID: id, Scope: "binding", Ref: &core.Ref{Kind: "binding", ID: id}, Cells: map[string]any{
-		"key": key, "scope": scope, "mode": mode, "verb": bindingTarget(b), "hint": b.Hint, "when": b.When,
+		"key": key, "scope": scope, "mode": mode, "verb": bindingTarget(b), "hint": b.Hint, "when": b.When, "as": b.As,
 		"conflict": strings.Join(conflicts, " "), "status": strings.Join(status, " "),
 	}}
 	for _, s := range status {
@@ -229,6 +229,9 @@ func row(i int, b core.Binding, analysis Analysis) table.Row {
 func bindingTarget(b core.Binding) string {
 	if b.Layer != nil {
 		return "layer.push " + b.Layer.Name
+	}
+	if b.As != "" {
+		return "= " + b.As
 	}
 	return b.Command
 }
@@ -275,7 +278,7 @@ func (m *Model) IsFiltered() bool { return strings.TrimSpace(m.query) != "" }
 
 var queryTokens = regexp.MustCompile(`[^[:space:]:]+:"[^"]*"|[^[:space:]]+`)
 
-var filterFields = []string{"key", "scope", "mode", "verb", "hint", "status", "when"}
+var filterFields = []string{"key", "scope", "mode", "verb", "hint", "status", "when", "as"}
 
 func (m *Model) filter() {
 	type term struct{ field, value string }
@@ -283,7 +286,7 @@ func (m *Model) filter() {
 	var words []string
 	for _, token := range queryTokens.FindAllString(m.query, -1) {
 		field, value, ok := strings.Cut(token, ":")
-		if ok && slices.Contains([]string{"key", "verb", "mode", "scope", "when", "conflict"}, field) {
+		if ok && slices.Contains([]string{"key", "verb", "mode", "scope", "when", "conflict", "as"}, field) {
 			if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
 				value = value[1 : len(value)-1]
 			}

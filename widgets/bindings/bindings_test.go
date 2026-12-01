@@ -89,6 +89,8 @@ func TestAnalyzeBindings(t *testing.T) {
 		bind("", "normal", "F12", "missing"),
 		bind("app", "normal", "z", "ok"),
 		bind("card", "visual", "z", "ok"),
+		{Keys: []string{"z"}, As: "x"},
+		{Keys: []string{"q"}, As: "q"},
 	}
 	bs[1].Phase = core.PhaseBubble
 	bs[3].When = "("
@@ -116,6 +118,8 @@ func TestAnalyzeBindings(t *testing.T) {
 	check(5, "reserved", "unknown-command")
 	check(6)
 	check(7, "shadowed")
+	check(8)
+	check(9, "bad-alias")
 }
 
 func TestLeaderOutcomes(t *testing.T) {

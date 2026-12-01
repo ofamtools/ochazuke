@@ -150,10 +150,13 @@ func CheckBindings(modes []core.Mode, bindings []core.Binding, specs ...core.Com
 			if _, ok := reg.Lookup(b.Command); !ok {
 				add(i, SevError, "unknown command %q", b.Command)
 			}
-		} else if !b.Unbind && b.Layer == nil {
-			add(i, SevError, "needs command, layer or unbind")
+		} else if !b.Unbind && b.Layer == nil && b.As == "" && !b.Widget {
+			add(i, SevError, "needs command, layer, unbind or as")
 		}
-		sig := strings.Join([]string{b.Scope, b.Mode, strings.Join(b.Keys, " "), b.Class, b.When, b.Phase}, "\x00")
+		if err := core.AliasRowError(b); err != nil {
+			add(i, SevError, "alias: %v", err)
+		}
+		sig := strings.Join([]string{b.Scope, b.Mode, strings.Join(b.Keys, " "), b.Class, b.When, b.Phase, b.As}, "\x00")
 		if len(b.Keys) > 0 || b.Class != "" {
 			if first, dup := seen[sig]; dup {
 				add(i, SevWarning, "shadowed by identical binding %d", first)
@@ -161,6 +164,9 @@ func CheckBindings(modes []core.Mode, bindings []core.Binding, specs ...core.Com
 				seen[sig] = i
 			}
 		}
+	}
+	for _, d := range core.AliasWarnings(bindings) {
+		add(d.Index, SevWarning, "%s", d.Message)
 	}
 	return out
 }

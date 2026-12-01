@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Key aliases: a binding row `{"keys": [K], "as": T}` makes K act as T
+  (`core.Binding.As`, `Widget`; `core/keyalias.go`). An explicit row for K
+  wins; T resolves from the start (cancel key, layers, prefixes); when T
+  reaches no keyed row, K resolves unchanged; one hop. Traces carry
+  `AliasOf` and `Alias`. `core.Resolution` gains `Key`/`Text`, the key a
+  passthrough widget receives. `config.CheckBindings` and
+  `bindings.AnalyzeBindings` report bad alias rows (errors) and
+  `alias-chain` / `alias-shadowed` (warnings); `binding list`, the binding
+  editor and the bindings help show alias rows as `= T`.
+- `config.DefaultAliases()` (data in `config/aliases.json`): `ctrl+[` = esc,
+  left/down/up/right = h/j/k/l, `ctrl+h` = backspace, `ctrl+i` = tab,
+  `ctrl+m` = enter. The CLI picker and the widgets example append them; apps
+  append them to their base rows.
+
 ## v1.26.0
 
 - Fix: a `KindScroll` container anchors its window to an item's identity, not

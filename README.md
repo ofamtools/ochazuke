@@ -97,6 +97,27 @@ machine responsive. Plain `go run` works the same where neither matters.
   prefix of a longer one, the shorter one fires after the prefix timeout
   (one second by default) or when the next key breaks the sequence. Digits
   build a count.
+- An alias row, `{"keys": ["ctrl+["], "as": "esc"}`, makes one key act as
+  another wherever the row is eligible (its `scope`, `mode` and `when` work
+  as on any row). A keyed or unbind row for the alias key always wins. The
+  target then resolves from the start, so an alias of `esc` cancels a
+  pending prefix, and `g` then `right` does what `g l` does. When the target
+  reaches no keyed row there, the original key resolves unchanged; a
+  passthrough widget gets the target only when the row sets `widget: true`.
+  One hop only. `config.DefaultAliases()` holds the default rows: `ctrl+[`
+  as `esc`, the arrows as `h j k l`, `ctrl+h` as `backspace`, `ctrl+i` as
+  `tab`, `ctrl+m` as `enter`.
+
+  Compared with Vim:
+
+  | Vim | `:help` | ochazuke |
+  |---|---|---|
+  | `<C-[>` is `<Esc>` | `i_CTRL-[` | similar: under the Kitty keyboard protocol `ctrl+[` arrives as its own key; the default alias row makes it `esc` |
+  | `:noremap <Right> l` | `:noremap` | similar: one hop; the alias is skipped where `l` reaches no keyed row (text inputs keep the arrow) |
+  | `:nmap`, `:imap` | `map-modes` | same: the row's `mode` |
+  | `:map <buffer>` | `:map-local` | same: the row's `scope` |
+  | `:unmap` | `:unmap` | same: an `unbind` row on the alias key |
+  | `:map Y y$` | `:map` | not applicable: `as` is one key, not a sequence |
 - `core.Engine.Step` is pure and never mutates the state it is given.
   Handlers return the next state plus effects (async work, processes,
   timers, quit, custom effects) and the shell performs them. A newer async

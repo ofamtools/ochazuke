@@ -4,6 +4,7 @@ package cli
 
 import (
 	"context"
+	"ofam.dev/ochazuke/config"
 	"os"
 
 	tea "charm.land/bubbletea/v2"
@@ -87,6 +88,7 @@ func NewPickerModel(title, query string, items []oden.Candidate, theme ui.Theme)
 		core.Binding{Mode: "picker", Scope: "picker", Class: core.ClassPrintable, Command: input.CmdInsert, Args: map[string]any{"text": "$text"}},
 		core.Binding{Mode: "picker", Scope: "picker", Class: core.ClassPaste, Command: input.CmdInsert, Args: map[string]any{"text": "$text"}},
 	)
+	binds = append(binds, config.DefaultAliases()...)
 
 	specs := append([]core.CommandSpec{}, input.ReadlineSpecs()...)
 	specs = append(specs,

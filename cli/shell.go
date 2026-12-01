@@ -402,6 +402,8 @@ func writeBindingsTable(c *oden.Ctx, bs []core.Binding) error {
 		cmd := b.Command
 		if cmd == "" && b.Layer != nil {
 			cmd = "layer:" + b.Layer.Name
+		} else if b.As != "" {
+			cmd = "= " + b.As
 		} else if b.Unbind {
 			cmd = "<unbind>"
 		}
@@ -419,7 +421,7 @@ func writeBindingsTable(c *oden.Ctx, bs []core.Binding) error {
 
 func conflictSeverity(kind string) string {
 	switch kind {
-	case "bad-when", "unknown-command", "duplicate", "prefix-collision":
+	case "bad-when", "unknown-command", "duplicate", "prefix-collision", "bad-alias":
 		return "error"
 	default:
 		return "warning"
