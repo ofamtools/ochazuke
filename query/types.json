@@ -1,0 +1,16 @@
+{
+  "string":   {"ops": ["in", "all", "eq", "contains", "prefix", "regex", "fuzzy", "empty", "notEmpty", "gt", "lt", "between"], "defaultOp": "in", "match": "substring", "groupable": false, "sortable": true},
+  "text":     {"ops": ["contains", "regex", "fuzzy", "prefix", "empty", "notEmpty"], "defaultOp": "contains", "match": "substring", "groupable": false, "sortable": true},
+  "enum":     {"ops": ["in", "all", "eq", "empty", "notEmpty"], "defaultOp": "in", "match": "equal", "groupable": true, "sortable": true},
+  "bool":     {"ops": ["in", "eq", "empty", "notEmpty"], "defaultOp": "in", "match": "equal", "groupable": true, "sortable": true,
+               "chips": [{"value": "true"}, {"value": "false"}]},
+  "ref":      {"ops": ["in", "eq", "empty", "notEmpty"], "defaultOp": "in", "match": "equal", "groupable": true, "sortable": true},
+  "refs":     {"ops": ["in", "all", "empty", "notEmpty"], "defaultOp": "in", "match": "equal", "groupable": true, "sortable": false},
+  "list":     {"ops": ["in", "all", "contains", "empty", "notEmpty"], "defaultOp": "in", "match": "equal", "groupable": true, "sortable": false},
+  "int":      {"ops": ["in", "eq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"], "defaultOp": "in", "match": "equal", "groupable": true, "sortable": true},
+  "float":    {"ops": ["eq", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"], "defaultOp": "gte", "match": "equal", "groupable": false, "sortable": true},
+  "duration": {"ops": ["gt", "gte", "lt", "lte", "between", "empty", "notEmpty"], "defaultOp": "gte", "match": "equal", "groupable": false, "sortable": true},
+  "time":     {"ops": ["within", "in", "gt", "gte", "lt", "lte", "between", "empty", "notEmpty"], "defaultOp": "within", "match": "substring", "groupable": true, "sortable": true,
+               "chips": [{"value": "today", "label": "today"}, {"value": "this-week", "label": "this week"}, {"value": "overdue", "label": "overdue", "tone": "warning"}]},
+  "path":     {"ops": ["in", "contains", "prefix", "regex", "fuzzy", "empty", "notEmpty"], "defaultOp": "contains", "match": "substring", "groupable": true, "sortable": true}
+}

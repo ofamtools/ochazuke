@@ -28,6 +28,20 @@
   node kind, unless the node sets it).
 - Theme tokens `filter.match`, `filter.context`, `search.match`,
   `search.current`, `badge.filter`, `badge.search`.
+- New package `query`: the field-addressable query model, moved from
+  matomeru `data/query_expr.go`, `query_draft.go`, `query_labels.go` and
+  `preset.go` with no app words. `query.Spec` (text clause, clause tokens,
+  multi-key `Sort`, multi-level `Group`; old `groupBy`/`sortBy`/`sortDir`/
+  `groupSortDir` JSON still reads), clause operators `in`, `all`, `eq`,
+  `contains`, `prefix`, `regex`, `fuzzy`, `empty`, `notEmpty`, `gt`, `gte`,
+  `lt`, `lte`, `between`, `within`; `Compile`/`CompileAt` give one
+  `Compiled` with `Match`, `Less`, `Order`, `GroupKeys`, `Run` over a
+  `Getter` or `FieldProvider`; `ParseText`/`FormatText` (one text form for
+  the `/` line, CLI, MCP and chips); `Draft` (multi-key sort, nested
+  groups, a clause operator for the next clause); `FieldDef`, `FieldSet`
+  and its registry and JSON loader; field types as data in embedded
+  `query/types.json` (`RegisterTypes` adds an app's own); `Labeler`,
+  `ClauseLabel`, `Summary`; `Preset` and a file-backed `PresetStore`.
 
 ## v1.28.0
 

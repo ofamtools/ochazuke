@@ -1,0 +1,340 @@
+package query
+
+import (
+	"strings"
+	"time"
+	"unicode"
+
+	"ofam.dev/ochazuke/traits"
+)
+
+// The text form of a Spec, one syntax for the "/" line, the CLI, MCP and
+// the chip:
+//
+//	status:todo,doing      in (any of)          tags:all(a,b)   all of
+//	priority:              empty                !priority:      not empty
+//	title~auth             contains             title~/^fix/    regex
+//	title~~ath             fuzzy                path^src/       prefix
+//	priority=P1            equals               due:2026-12-01..2026-12-31  between
+//	due<2026-12-10         less (also <=, >, >=)
+//	due:overdue            within (time fields: today, this-week, overdue, 7d, +7d)
+//	!status:done           NOT on a clause      ! ( a | b )     NOT on a group
+//	( a | b ) c            OR, groups, AND by adjacency (& also works)
+//	any( a b )  all( a b ) a group whose members join by OR / AND
+//	@sort:priority,-updatedAt   @group:project,+status,-due
+//	@mode:fuzzy  @field:title   the text clause's match mode and field
+//
+// Bare words (and "quoted phrases") are the text clause. A word shaped like
+// a clause whose field is not declared stays text, so free text with
+// colons still works; with no declared fields every such word is a clause.
+
+// ParseText parses s against fields (nil: any field name is accepted).
+func ParseText(s string, fields []FieldDef) Spec {
+	p := textParser{fields: Fields(fields), open: fields == nil}
+	for _, w := range lexText(s) {
+		p.word(w)
+	}
+	p.spec.Text.Query = strings.Join(p.text, " ")
+	p.spec.Tokens = withJoins(p.spec.Tokens)
+	return p.spec
+}
+
+type textParser struct {
+	fields map[string]FieldDef
+	open   bool
+	spec   Spec
+	text   []string
+}
+
+var structuralWords = map[string]Token{
+	"(":    {Kind: TokenLParen},
+	"any(": {Kind: TokenLParen, Op: OpOr},
+	"all(": {Kind: TokenLParen, Op: OpAnd},
+	")":    {Kind: TokenRParen},
+	"|":    {Kind: TokenOp, Op: OpOr},
+	"&":    {Kind: TokenOp, Op: OpAnd},
+	"!":    {Kind: TokenOp, Op: OpNot},
+}
+
+func (p *textParser) word(w string) {
+	if tok, ok := structuralWords[strings.ToLower(w)]; ok {
+		p.spec.Tokens = append(p.spec.Tokens, tok)
+		return
+	}
+	if p.setting(w) {
+		return
+	}
+	if tok, ok := p.clause(w); ok {
+		p.spec.Tokens = append(p.spec.Tokens, tok)
+		return
+	}
+	if rest, ok := strings.CutPrefix(w, "!"); ok && p.negatesStructure(rest) {
+		return
+	}
+	p.text = append(p.text, w)
+}
+
+// negatesStructure handles "!(" and "!any(" written as one word.
+func (p *textParser) negatesStructure(rest string) bool {
+	tok, ok := structuralWords[strings.ToLower(rest)]
+	if !ok || tok.Kind != TokenLParen {
+		return false
+	}
+	p.spec.Tokens = append(p.spec.Tokens, Token{Kind: TokenOp, Op: OpNot}, tok)
+	return true
+}
+
+// setting reads @sort:, @group:, @mode: and @field: words.
+func (p *textParser) setting(w string) bool {
+	name, val, ok := strings.Cut(strings.TrimPrefix(w, "@"), ":")
+	if !strings.HasPrefix(w, "@") || !ok {
+		return false
+	}
+	switch strings.ToLower(name) {
+	case "sort":
+		p.spec.Sort = parseKeys(val, DirAsc)
+	case "group":
+		p.spec.Group = parseKeys(val, "")
+	case "mode":
+		p.spec.Text.Mode = traits.MatchMode(val)
+	case "field":
+		p.spec.Text.Field = val
+	default:
+		return false
+	}
+	return true
+}
+
+// parseKeys reads "a,-b,+c": "-" is descending, "+" ascending, none def.
+func parseKeys(s, def string) []Key {
+	var out []Key
+	for _, part := range splitValues(s) {
+		k := Key{Field: part, Dir: def}
+		if f, ok := strings.CutPrefix(part, "-"); ok {
+			k = Key{Field: f, Dir: DirDesc}
+		} else if f, ok := strings.CutPrefix(part, "+"); ok {
+			k = Key{Field: f, Dir: DirAsc}
+		}
+		if k.Field != "" {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// clauseOperators, longest first, with how each reads its value.
+var clauseOperators = []struct {
+	sym, op string
+}{
+	{"~~", ClauseFuzzy}, {"<=", ClauseLte}, {">=", ClauseGte},
+	{"~", ClauseContains}, {"^", ClausePrefix}, {"<", ClauseLt}, {">", ClauseGt},
+	{"=", ClauseEq}, {":", ClauseIn},
+}
+
+func (p *textParser) clause(w string) (Token, bool) {
+	invert := false
+	if rest, ok := strings.CutPrefix(w, "!"); ok {
+		w, invert = rest, true
+	}
+	field, sym, op, val, ok := splitClause(w)
+	if !ok || !p.knows(field) {
+		return Token{}, false
+	}
+	tok := Token{Kind: TokenClause, Field: p.fieldName(field), Op: op, Invert: invert}
+	if sym == ":" {
+		p.colonValue(&tok, val)
+	} else {
+		tok.Values = operatorValues(op, val, &tok)
+	}
+	return tok, true
+}
+
+func splitClause(w string) (field, sym, op, val string, ok bool) {
+	end := strings.IndexFunc(w, func(r rune) bool { return !isFieldRune(r) })
+	if end <= 0 {
+		return "", "", "", "", false
+	}
+	rest := w[end:]
+	for _, o := range clauseOperators {
+		if v, found := strings.CutPrefix(rest, o.sym); found {
+			return w[:end], o.sym, o.op, v, true
+		}
+	}
+	return "", "", "", "", false
+}
+
+func isFieldRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '.' || r == '-'
+}
+
+func (p *textParser) knows(field string) bool {
+	if p.open {
+		return true
+	}
+	_, ok := p.lookup(field)
+	return ok
+}
+
+func (p *textParser) lookup(field string) (FieldDef, bool) {
+	if fd, ok := p.fields[field]; ok {
+		return fd, true
+	}
+	for _, fd := range p.fields {
+		if strings.EqualFold(fd.Name, field) || strings.EqualFold(fd.Label, field) {
+			return fd, true
+		}
+	}
+	return FieldDef{}, false
+}
+
+func (p *textParser) fieldName(field string) string {
+	if fd, ok := p.lookup(field); ok {
+		return fd.Name
+	}
+	return field
+}
+
+// colonValue reads the value after ":": empty, all(...), a..b, a relative
+// date on a time field, or a list of values.
+func (p *textParser) colonValue(tok *Token, val string) {
+	switch {
+	case val == "":
+		tok.Op = ClauseEmpty
+		if tok.Invert {
+			tok.Op, tok.Invert = ClauseNotEmpty, false
+		}
+	case strings.HasPrefix(strings.ToLower(val), "all(") && strings.HasSuffix(val, ")"):
+		tok.Op, tok.Values = ClauseAll, splitValues(val[4:len(val)-1])
+	case strings.HasPrefix(strings.ToLower(val), "any(") && strings.HasSuffix(val, ")"):
+		tok.Op, tok.Values = ClauseIn, splitValues(val[4:len(val)-1])
+	case strings.Contains(val, ".."):
+		lo, hi, _ := strings.Cut(val, "..")
+		tok.Op, tok.Values = ClauseBetween, []string{unquote(lo), unquote(hi)}
+	default:
+		tok.Values = splitValues(val)
+		if p.isWithin(tok.Field, tok.Values) {
+			tok.Op = ClauseWithin
+		}
+	}
+	if tok.Op == ClauseIn {
+		tok.Op = "" // the default operator stays implicit, as the draft writes it
+	}
+}
+
+func (p *textParser) isWithin(field string, values []string) bool {
+	fd, known := p.lookup(field)
+	if known && fd.Type != "time" {
+		return false
+	}
+	for _, v := range values {
+		if _, ok := Window(v, time.Time{}); !ok {
+			return false
+		}
+	}
+	return len(values) > 0
+}
+
+func operatorValues(op, val string, tok *Token) []string {
+	if op == ClauseContains && len(val) >= 2 && strings.HasPrefix(val, "/") && strings.HasSuffix(val, "/") {
+		tok.Op = ClauseRegex
+		return []string{val[1 : len(val)-1]}
+	}
+	return splitValues(val)
+}
+
+// withJoins inserts AND between adjacent operands, the way the draft
+// writes them, so a parsed spec reads like an edited one.
+func withJoins(toks []Token) []Token {
+	var out []Token
+	for _, tok := range toks {
+		if len(out) > 0 && endsOperand(out[len(out)-1]) && startsOperand(tok) {
+			out = append(out, Token{Kind: TokenOp, Op: OpAnd})
+		}
+		out = append(out, tok)
+	}
+	return out
+}
+
+func endsOperand(t Token) bool { return t.Kind == TokenClause || t.Kind == TokenRParen }
+
+func startsOperand(t Token) bool {
+	return t.Kind == TokenClause || t.Kind == TokenLParen || (t.Kind == TokenOp && t.Op == OpNot)
+}
+
+// lexText splits s into words at spaces outside quotes; "(" at a word's
+// start and ")" outside a word's own parentheses are words of their own.
+func lexText(s string) []string {
+	var lx lexer
+	for _, r := range s {
+		lx.rune(r)
+	}
+	lx.flush()
+	return lx.words
+}
+
+type lexer struct {
+	words   []string
+	cur     strings.Builder
+	inQuote bool
+	depth   int
+}
+
+func (lx *lexer) flush() {
+	if lx.cur.Len() > 0 {
+		lx.words = append(lx.words, lx.cur.String())
+		lx.cur.Reset()
+	}
+	lx.depth = 0
+}
+
+func (lx *lexer) rune(r rune) {
+	switch {
+	case r == '"':
+		lx.inQuote = !lx.inQuote
+		lx.cur.WriteRune(r)
+	case lx.inQuote:
+		lx.cur.WriteRune(r)
+	case unicode.IsSpace(r):
+		lx.flush()
+	case r == '(' && lx.cur.Len() == 0:
+		lx.words = append(lx.words, "(")
+	case r == '(':
+		lx.depth++
+		lx.cur.WriteRune(r)
+	case r == ')' && lx.depth > 0:
+		lx.depth--
+		lx.cur.WriteRune(r)
+	case r == ')':
+		lx.flush()
+		lx.words = append(lx.words, ")")
+	default:
+		lx.cur.WriteRune(r)
+	}
+}
+
+// splitValues splits a comma list, keeping "quoted, values" whole.
+func splitValues(s string) []string {
+	var out []string
+	var cur strings.Builder
+	inQuote := false
+	flush := func() {
+		if v := strings.TrimSpace(cur.String()); v != "" {
+			out = append(out, v)
+		}
+		cur.Reset()
+	}
+	for _, r := range s {
+		switch {
+		case r == '"':
+			inQuote = !inQuote
+		case r == ',' && !inQuote:
+			flush()
+		default:
+			cur.WriteRune(r)
+		}
+	}
+	flush()
+	return out
+}
+
+func unquote(s string) string { return strings.Trim(strings.TrimSpace(s), `"`) }
