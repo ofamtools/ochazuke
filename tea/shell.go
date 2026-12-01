@@ -55,6 +55,11 @@ type Shell struct {
 	OnCustom      func(core.CustomEffect) tea.Cmd
 	// DisableMouse turns off mouse reporting in the view.
 	DisableMouse bool
+	// KeepRemovedFocus keeps the focus on a node that left the view tree. By
+	// default the focus moves to the nearest neighbour of that node in the
+	// previous frame's focus order (the next surviving one, else the previous
+	// one); see focus_repair.go.
+	KeepRemovedFocus bool
 
 	// Observability: the last step, and how many real renders have run.
 	LastTrace   core.StepTrace
@@ -347,7 +352,14 @@ func (sh *Shell) render() {
 		if sh.Renderer == nil {
 			sh.Renderer = ui.NewRenderer(ui.DefaultCacheEntries)
 		}
+		prevOrder := sh.State.Layout.FocusOrder
 		fr, solved := sh.Renderer.Render(tree, sh.Theme, sh.State.ActiveFrame().FocusID, sh.W, sh.H)
+		if next, ok := sh.removedFocusNeighbor(tree, prevOrder, solved.FocusOrder); ok {
+			f := sh.State.ActiveFrame()
+			f.FocusID = next
+			sh.State = sh.State.WithActiveFrame(f)
+			fr, solved = sh.Renderer.Render(tree, sh.Theme, next, sh.W, sh.H)
+		}
 		frame, sh.State.Layout = fr, solved
 		sh.Stats.CacheHits, sh.Stats.CacheMisses = sh.Renderer.Stats.CacheHits, sh.Renderer.Stats.CacheMisses
 		sh.lastFrame = recorder.FrameSnapshot{W: sh.W, H: sh.H, ANSI: frame.ANSI}
