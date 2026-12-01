@@ -236,3 +236,65 @@ func TestRender(t *testing.T) {
 		t.Error("cache key not deterministic")
 	}
 }
+
+const tableDoc = `# Flags
+
+Intro.
+
+| Flag | Bytes |
+| :--- | ---: |
+| alpha | 1 |
+| beta | 22 |
+| gamma | 333 |
+
+Outro.
+`
+
+func TestTableKeepsRenderingWhenScrolledInside(t *testing.T) {
+	m := New("Doc", tableDoc)
+	if len(m.Tables) != 1 || m.Tables[0] != (Table{StartLine: 4, EndLine: 8}) {
+		t.Fatalf("tables %+v", m.Tables)
+	}
+	// offset -> body rows that must still be visible, and ones scrolled away.
+	cases := []struct {
+		offset     int
+		want, gone []string
+	}{
+		{0, []string{"Intro.", "alpha │     1", "gamma │   333"}, nil},
+		{4, []string{"alpha │     1", "gamma │   333"}, []string{"Intro."}},
+		{5, []string{"alpha │     1", "gamma │   333"}, []string{"Intro."}}, // delimiter row
+		{6, []string{"alpha │     1", "gamma │   333"}, []string{"Intro."}},
+		{7, []string{"beta  │    22", "gamma │   333"}, []string{"alpha"}},
+		{8, []string{"gamma │   333"}, []string{"alpha", "beta"}},
+	}
+	for _, c := range cases {
+		m.Offset = c.offset
+		out := render(t, m.View("md"), 40, 16)
+		if strings.Contains(out, "|") || strings.Contains(out, "---") {
+			t.Errorf("offset %d: raw table syntax leaked:\n%s", c.offset, out)
+		}
+		for _, want := range append([]string{"Flag  │ Bytes", "──────┼──────", "Outro."}, c.want...) {
+			if !strings.Contains(out, want) {
+				t.Errorf("offset %d: missing %q in:\n%s", c.offset, want, out)
+			}
+		}
+		for _, gone := range c.gone {
+			if strings.Contains(out, gone) {
+				t.Errorf("offset %d: %q should have scrolled away:\n%s", c.offset, gone, out)
+			}
+		}
+	}
+	m.Offset = 9 // past the table: nothing is prepended
+	if got := m.View("md").Children[0].Props["markdown"].(string); got != "\nOutro." {
+		t.Errorf("past-table source %q", got)
+	}
+}
+
+func TestTableNotCutAtWindowEnd(t *testing.T) {
+	m := New("Doc", tableDoc)
+	m.PageSize = 2 // the 6-line window ends on the first body row
+	got := m.View("md").Children[0].Props["markdown"].(string)
+	if !strings.HasSuffix(got, "| gamma | 333 |") {
+		t.Errorf("window cut the table: %q", got)
+	}
+}

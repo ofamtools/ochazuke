@@ -68,6 +68,12 @@ type CodeBlock struct {
 	StartLine, EndLine int
 }
 
+// Table is one GFM table. StartLine is the 0-based source line of its header
+// row (the delimiter row is StartLine+1) and EndLine the line of its last row.
+type Table struct {
+	StartLine, EndLine int
+}
+
 // Action is what the host should do after a command: Kind "open" with
 // Target (route through file handlers) or "yank" with Text.
 type Action struct {
@@ -84,6 +90,7 @@ type Model struct {
 	Headings   []ui.Heading
 	Links      []Link
 	CodeBlocks []CodeBlock
+	Tables     []Table
 
 	Offset          int // first visible source line
 	PageSize        int // lines per page (default 20 when <= 0)
@@ -104,7 +111,7 @@ func New(title, source string) *Model {
 	return m
 }
 
-// SetSource replaces the source, re-derives headings, links and code blocks,
+// SetSource replaces the source, re-derives headings, links, code blocks and tables,
 // and keeps the position within the new bounds.
 func (m *Model) SetSource(src string) {
 	m.Source = src
@@ -120,11 +127,14 @@ func sourceLines(src string) []string {
 	return strings.Split(strings.TrimSuffix(strings.ReplaceAll(src, "\r\n", "\n"), "\n"), "\n")
 }
 
-// Reparse re-derives Headings, Links and CodeBlocks from Source.
+// Reparse re-derives Headings, Links, CodeBlocks and Tables from Source.
 func (m *Model) Reparse() {
 	m.Headings = ui.MarkdownHeadings(m.Source)
-	m.Links, m.CodeBlocks = nil, nil
+	m.Links, m.CodeBlocks, m.Tables = nil, nil, nil
 	lines := sourceLines(m.Source)
+	for _, t := range ui.MarkdownTableSpans(strings.Join(lines, "\n")) {
+		m.Tables = append(m.Tables, Table{StartLine: t.StartLine, EndLine: t.EndLine})
+	}
 	inCode := false
 	var blk CodeBlock
 	var body []string
@@ -317,12 +327,28 @@ func (m *Model) CurrentHeading() (ui.Heading, bool) {
 }
 
 // visibleSource returns the source from Offset onward, enough for a few
-// pages. A viewport that starts inside a code block gets its opening fence.
+// pages. A viewport that starts inside a code block gets its opening fence;
+// one that starts inside a table gets the table's header and delimiter rows,
+// so the remaining rows still render as a table under a sticky header. A
+// window that would end inside a table runs to the table's last row.
 func (m *Model) visibleSource() string {
 	lines := sourceLines(m.Source)
 	start := max(0, min(m.Offset, len(lines)-1))
 	end := min(len(lines), start+m.pageSize()*3)
-	text := strings.Join(lines[start:end], "\n")
+	head := ""
+	for _, t := range m.Tables {
+		if t.EndLine >= len(lines) { // Source changed without Reparse
+			break
+		}
+		if t.StartLine < start && start <= t.EndLine {
+			head = lines[t.StartLine] + "\n" + lines[t.StartLine+1] + "\n"
+			start = max(start, t.StartLine+2)
+		}
+		if t.StartLine < end && end <= t.EndLine {
+			end = t.EndLine + 1
+		}
+	}
+	text := head + strings.Join(lines[start:end], "\n")
 	for _, b := range m.CodeBlocks {
 		if b.StartLine < start && start <= b.EndLine {
 			text = "```" + b.Lang + "\n" + text

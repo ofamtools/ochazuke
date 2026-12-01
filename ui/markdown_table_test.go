@@ -166,3 +166,36 @@ func TestMarkdownNestedInlineInHeadingsBoldAndLists(t *testing.T) {
 		t.Errorf("heading inline code missing md.code fg: %q", ansiRows[0])
 	}
 }
+
+func TestMarkdownTableSpans(t *testing.T) {
+	src := strings.Join([]string{
+		"Intro paragraph.",
+		"| A | B |",
+		"| --- | --- |",
+		"| 1 | 2 |",
+		"|  | 4 |",
+		"",
+		"```",
+		"| not | a table |",
+		"| --- | --- |",
+		"```",
+		"> | quoted | row |",
+		"| --- | --- |",
+		"| X |",
+		"| - |",
+		"# Heading",
+	}, "\n")
+	got := MarkdownTableSpans(src)
+	want := []MarkdownTableSpan{{StartLine: 1, EndLine: 4}, {StartLine: 12, EndLine: 13}}
+	if len(got) != len(want) {
+		t.Fatalf("spans %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("span %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	if spans := MarkdownTableSpans("no table here\n\n| lonely | header |"); len(spans) != 0 {
+		t.Errorf("unexpected spans %+v", spans)
+	}
+}

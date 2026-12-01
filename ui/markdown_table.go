@@ -61,6 +61,39 @@ func parseMarkdownTable(lines []string, start int) (mdTable, int, bool) {
 	return tbl, consumed, true
 }
 
+// MarkdownTableSpan is the source extent of one GFM table. StartLine is the
+// 0-based line of its header row (the delimiter row is StartLine+1) and
+// EndLine the line of its last row.
+type MarkdownTableSpan struct {
+	StartLine, EndLine int
+}
+
+// MarkdownTableSpans returns the GFM tables in src, in source order, found
+// with the same block rules and table parser the Markdown renderer uses.
+func MarkdownTableSpans(src string) []MarkdownTableSpan {
+	var out []MarkdownTableSpan
+	lines := strings.Split(src, "\n")
+	inCode := false
+	for i := 0; i < len(lines); i++ {
+		trim := strings.TrimLeft(strings.TrimRight(lines[i], " \t\r"), " ")
+		if strings.HasPrefix(trim, "```") {
+			inCode = !inCode
+			continue
+		}
+		if inCode || trim == "" || strings.Trim(trim, "-*_") == "" && len(trim) >= 3 || strings.HasPrefix(trim, "> ") {
+			continue
+		}
+		if _, _, isHeading := headingOf(trim); isHeading {
+			continue
+		}
+		if _, consumed, ok := parseMarkdownTable(lines, i); ok {
+			out = append(out, MarkdownTableSpan{StartLine: i, EndLine: i + consumed - 1})
+			i += consumed - 1
+		}
+	}
+	return out
+}
+
 // hasTablePipe reports whether line contains at least one unescaped '|' outside
 // inline code spans.
 func hasTablePipe(line string) bool {
