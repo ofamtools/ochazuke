@@ -366,78 +366,39 @@ func mdInlineWithBase(st *styler, text string, w int, first, rest string, state 
 	return out
 }
 
-// parseMdInline parses inline Markdown (`code`, **bold**, *em*, _em_, and
-// [label](href)), supporting nested inline formatting inside bold/emphasis
-// and preserving exact MarkdownLinks ordering via state.
+// parseMdInline paints inline Markdown (`code`, **bold**, *em*, _em_, and
+// [label](href)) from the shared scan (scanMdInline), merging nested tones
+// over base and preserving exact MarkdownLinks ordering via state.
 func parseMdInline(st *styler, text string, base ToneStyle, state *mdRenderState) mdParsedInline {
-	var rs []rune
-	var rsp []rspan
-	parseMdInlineInto(st, []rune(text), base, state, &rs, &rsp)
-	return mdParsedInline{rs: rs, base: base, rsp: rsp}
-}
-
-func parseMdInlineInto(st *styler, src []rune, cur ToneStyle, state *mdRenderState, rs *[]rune, rsp *[]rspan) {
-	for i := 0; i < len(src); {
-		switch {
-		case src[i] == '`':
-			if end := findClosingBacktick(src, i+1); end > i+1 {
-				from := len(*rs)
-				*rs = append(*rs, src[i+1:end]...)
-				*rsp = append(*rsp, rspan{from: from, to: len(*rs), ts: mergeTone(cur, st.tone("md.code"))})
-				i = end + 1
-				continue
-			}
-		case src[i] == '*' && i+1 < len(src) && src[i+1] == '*':
-			if end := findClosingBold(src, i+2); end > i+2 {
-				boldTS := mergeTone(cur, st.tone("md.bold"))
-				from := len(*rs)
-				spanIdx := len(*rsp)
-				*rsp = append(*rsp, rspan{from: from, to: from, ts: boldTS})
-				parseMdInlineInto(st, src[i+2:end], boldTS, state, rs, rsp)
-				(*rsp)[spanIdx].to = len(*rs)
-				i = end + 2
-				continue
-			}
-		case (src[i] == '*' || src[i] == '_') && i+1 < len(src) && src[i+1] != ' ':
-			if src[i] == '_' && i > 0 && isWordRune(src[i-1]) {
-				break
-			}
-			if end := findClosingDelim(src, i+1, src[i]); end > i+1 {
-				emTS := mergeTone(cur, st.tone("md.em"))
-				from := len(*rs)
-				spanIdx := len(*rsp)
-				*rsp = append(*rsp, rspan{from: from, to: from, ts: emTS})
-				parseMdInlineInto(st, src[i+1:end], emTS, state, rs, rsp)
-				(*rsp)[spanIdx].to = len(*rs)
-				i = end + 1
-				continue
-			}
-		case src[i] == '[':
-			if j, k, ok := matchInlineLink(src, i); ok {
-				from := len(*rs)
-				*rs = append(*rs, src[i+1:j]...)
-				linkTS := mergeTone(cur, st.tone("link"))
-				if state != nil {
-					curIdx := state.linkIdx
-					state.linkIdx++
-					if state.opts.activeLink >= 0 && curIdx == state.opts.activeLink {
-						sel := st.tone("selected")
-						if sel == (ToneStyle{}) {
-							sel = mergeTone(st.tone("focus.fg"), st.tone("focus.bg"))
-						}
-						sel.Underline = true
-						sel.Bold = true
-						linkTS = sel
-					}
+	rs, segs := scanMdInline([]rune(text))
+	rsp := make([]rspan, 0, len(segs))
+	first, links := 0, 0
+	if state != nil {
+		first = state.linkIdx
+	}
+	for _, g := range segs {
+		ts := base
+		for _, name := range g.tones {
+			ts = mergeTone(ts, st.tone(name))
+		}
+		if g.link >= 0 {
+			links++
+			if state != nil && state.opts.activeLink >= 0 && first+g.link == state.opts.activeLink {
+				sel := st.tone("selected")
+				if sel == (ToneStyle{}) {
+					sel = mergeTone(st.tone("focus.fg"), st.tone("focus.bg"))
 				}
-				*rsp = append(*rsp, rspan{from: from, to: len(*rs), ts: linkTS})
-				i = k + 1
-				continue
+				sel.Underline = true
+				sel.Bold = true
+				ts = sel
 			}
 		}
-		*rs = append(*rs, src[i])
-		i++
+		rsp = append(rsp, rspan{from: g.from, to: g.to, ts: ts})
 	}
+	if state != nil {
+		state.linkIdx += links
+	}
+	return mdParsedInline{rs: rs, base: base, rsp: rsp}
 }
 
 func findClosingBacktick(src []rune, from int) int {

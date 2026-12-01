@@ -15,6 +15,17 @@
   left/down/up/right = h/j/k/l, `ctrl+h` = backspace, `ctrl+i` = tab,
   `ctrl+m` = enter. The CLI picker and the widgets example append them; apps
   append them to their base rows.
+- Tree labels as Markdown: `ui.KindTree` props `labelFormat` (`plain`
+  default, `markdown`) and `labelFormatCursor` (`rendered` default, `raw`:
+  the selected row shows its raw text, Vim 'concealcursor' without n). A
+  row with no `LabelRuns` of its own renders its label's inline Markdown
+  (bold, italics, code, links, with markers dropped); the row being edited
+  always shows its raw `EditValue`; `NodeLinks` returns the row's Markdown
+  links. `widgets/tree.Model.LabelFormat` / `LabelFormatCursor` set the
+  props. New `ui.MarkdownInlineRuns`; Markdown pages and tree labels share
+  one inline scanner (`ui/markdown_runs.go`).
+- Theme: `md.em` is italic as well as `info` coloured; `md.bold` no longer
+  sets a foreground, so bold text in a dimmed (done) row stays dim.
 
 ## v1.26.0
 

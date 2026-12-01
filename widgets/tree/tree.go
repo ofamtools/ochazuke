@@ -111,15 +111,20 @@ type Model struct {
 	ShowGutter    bool
 	GutterCols    int // minimum gutter column count; the longest Node.Gutters widens it
 	Wrap          bool
-	Folded        map[string]bool
-	Marked        map[string]bool
-	VisualActive  bool
-	VisualAnchor  int
-	HoistStack    []string
-	DefaultFolded bool
-	Query         string
-	MatchMode     traits.MatchMode
-	FilterErr     string
+	// LabelFormat and LabelFormatCursor become the ui.KindTree props
+	// "labelFormat" ("plain" or "markdown") and "labelFormatCursor"
+	// ("rendered" or "raw"); "" leaves the prop out (plain, rendered).
+	LabelFormat       string
+	LabelFormatCursor string
+	Folded            map[string]bool
+	Marked            map[string]bool
+	VisualActive      bool
+	VisualAnchor      int
+	HoistStack        []string
+	DefaultFolded     bool
+	Query             string
+	MatchMode         traits.MatchMode
+	FilterErr         string
 
 	// MotionSelection is the range the last motion.object.select reported, in
 	// MotionNodes indices (nil when the focused row has no such object).
@@ -840,6 +845,12 @@ func (m *Model) View(id string) ui.ViewNode {
 		"wrap":        m.Wrap,
 		"selected":    selIdx,
 		"offset":      offset,
+	}
+	if m.LabelFormat != "" {
+		props["labelFormat"] = m.LabelFormat
+	}
+	if m.LabelFormatCursor != "" {
+		props["labelFormatCursor"] = m.LabelFormatCursor
 	}
 	gutterCols := 0
 	if m.ShowGutter {
