@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.27.0 (2026-12-01)
 
 - Key aliases: a binding row `{"keys": [K], "as": T}` makes K act as T
   (`core.Binding.As`, `Widget`; `core/keyalias.go`). An explicit row for K
