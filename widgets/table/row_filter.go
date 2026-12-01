@@ -15,14 +15,14 @@ func (m *Model) SetRowFilter(f traits.RowFilter) {
 func (m *Model) ActiveRowFilter() traits.RowFilter { return m.RowFilter }
 
 // RowSubject returns what a row predicate sees of r: its ID, Ref, Scope,
-// Cells, Facts and its column text as "key:value" lines.
+// cells (as Fields), Facts and its column text as "key:value" lines.
 func (m *Model) RowSubject(r Row) traits.RowSubject {
 	pairs := make([]string, 0, 2*len(m.Columns))
 	for _, c := range m.Columns {
 		pairs = append(pairs, c.Key, Text(r.Cells[c.Key]))
 	}
 	return traits.RowSubject{
-		ID: r.ID, Ref: r.Ref, Scope: r.Scope, Cells: r.Cells, Facts: r.Facts,
+		ID: r.ID, Ref: r.Ref, Scope: r.Scope, Fields: r.Cells, Facts: r.Facts,
 		Text: traits.FormatFilterableText(pairs...),
 	}
 }

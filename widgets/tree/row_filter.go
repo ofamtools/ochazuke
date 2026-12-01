@@ -30,9 +30,7 @@ func (m *Model) rowFilterFacts() map[string]any {
 		roots := m.activeRoots()
 		matches, total = countKept(roots, m.RowFilter), countDescendants(roots)
 	}
-	f := traits.RowFilterFacts(m.RowFilter, matches, total)
-	f["rowFilterFlat"] = m.RowFilterFlat
-	return f
+	return traits.RowFilterFacts(m.RowFilter, matches, total)
 }
 
 func countKept(ns []Node, f traits.RowFilter) int {

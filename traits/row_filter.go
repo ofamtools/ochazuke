@@ -7,16 +7,18 @@ import (
 )
 
 // RowSubject is what a RowFilter predicate sees of one row of a list model
-// (a table row, a tree node or a picker item). Fields a model does not have
-// stay zero: a tree node has no Cells, a picker item has no Facts.
+// (a table row, a tree node or a picker item), in one shape for every model
+// so one predicate works on any of them. Parts a model does not have stay
+// zero: today only a table row has Fields (its cells), and a picker item has
+// no Facts. Ref is the dependable join key to an app's records.
 type RowSubject struct {
-	ID    string
-	Ref   *core.Ref
-	Scope string
-	Cells map[string]any // table cells by column key
-	Facts map[string]any // row or node facts
-	Data  any            // picker item data
-	Text  string         // the row's searchable text ("key:value" lines when the model has them)
+	ID     string
+	Ref    *core.Ref
+	Scope  string
+	Fields map[string]any // field values by key (table: the row's cells)
+	Facts  map[string]any // row or node facts
+	Data   any            // picker item data
+	Text   string         // the row's searchable text ("key:value" lines when the model has them)
 }
 
 // RowFilter is an optional row predicate an app sets on a list model to

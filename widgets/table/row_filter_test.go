@@ -22,7 +22,7 @@ func rowIDs(rows []Row) string {
 func TestRowFilterNarrowsAndComposesWithQuery(t *testing.T) {
 	m := sample()
 	m.SetRowFilter(traits.RowFilter{Key: "kind=go", Label: "kind: go", Match: func(s traits.RowSubject) bool {
-		return s.Cells["kind"] == "go"
+		return s.Fields["kind"] == "go"
 	}})
 	if got := rowIDs(m.Filtered()); got != "1,2,5" {
 		t.Fatalf("row filter: got %q", got)

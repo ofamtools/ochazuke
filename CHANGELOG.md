@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- Row-filter hook: `traits.RowFilter` (`Key`, `Label`, `Match func(RowSubject) bool`)
+  and `traits.RowFilterable`, implemented by `table.Model`, `tree.Model` and
+  `picker.Model` (`RowFilter` field, `SetRowFilter`, `ActiveRowFilter`). An app
+  narrows any of them by its own predicate (for example a compiled Zero-Field
+  query) without rebuilding rows; it ANDs with the text query. `RowSubject`
+  has one shape for every model (`ID`, `Ref`, `Scope`, `Fields`, `Facts`,
+  `Data`, `Text`). A tree keeps the ancestors of matches. Facts:
+  `rowFilterActive`, `rowFilterKey`, `rowFilterLabel`, and while active
+  `rowFilterMatches` / `rowFilterTotal`. `FilterRegistry.SetRowFilter` /
+  `RowFilterOf` reach a registered list; `FilterRegistry.Facts` adds
+  `rowFilterable` / `rowFilterActive`. No change when no row filter is set.
+- `tree.Model.FlatMatches` (fact `flatMatches`, default off) lists the nodes
+  that pass the text query and the row filter as flat roots instead of the
+  tree shape.
+
 ## v1.27.0 (2026-12-01)
 
 - Key aliases: a binding row `{"keys": [K], "as": T}` makes K act as T

@@ -134,9 +134,10 @@ type Model struct {
 	// the text query: a node shows when it passes both or has a descendant
 	// that does, so matches keep their ancestors. See traits.RowFilter.
 	RowFilter traits.RowFilter
-	// RowFilterFlat, when true, shows the nodes that pass RowFilter (and the
-	// text query) as a flat list of roots instead of keeping the tree shape.
-	RowFilterFlat bool
+	// FlatMatches, when true, shows the nodes that pass the text query and
+	// RowFilter as a flat list of roots, in drawing order, instead of keeping
+	// the tree shape. It applies whenever either one narrows the nodes.
+	FlatMatches bool
 
 	foldInitialized bool
 	filter          compiledFilter
@@ -640,13 +641,14 @@ func (m *Model) facts(rows []VisibleRow, row VisibleRow, ok bool, curIdx, offset
 		selVis = row.VisualRow
 	}
 	f := traits.MergeFacts(traits.ViewportFacts(m.visualViewportAt(selVis, offset, totalVisualRows(rows)), m.viewportConfig()), map[string]any{
-		"isTree":     true,
-		"rowCount":   rowCount,
-		"rootCount":  len(m.Nodes),
-		"editing":    m.Editing(),
-		"hoisted":    m.Hoisted(),
-		"hoistDepth": len(m.HoistStack),
-		"hoistLabel": m.hoistLabel(),
+		"isTree":      true,
+		"rowCount":    rowCount,
+		"rootCount":   len(m.Nodes),
+		"editing":     m.Editing(),
+		"hoisted":     m.Hoisted(),
+		"hoistDepth":  len(m.HoistStack),
+		"hoistLabel":  m.hoistLabel(),
+		"flatMatches": m.FlatMatches,
 	})
 	f = traits.MergeFacts(f, traits.FilterFacts(traits.FilterState{
 		Query: m.Query,

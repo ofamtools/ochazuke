@@ -135,8 +135,8 @@ func (m *Model) activeMatcher() (traits.MultiMatcher, string) {
 // visible if it passes both (its FilterableText matches the query and
 // RowFilter keeps it) OR any descendant does, and its projected Children
 // contain only visible descendants (never leaking non-matching children of a
-// matched parent). With RowFilterFlat and an active RowFilter, the passing
-// nodes are returned as childless roots in drawing order.
+// matched parent). With FlatMatches, the passing nodes are returned as
+// childless roots in drawing order.
 func (m *Model) filteredRoots() []Node {
 	roots := m.activeRoots()
 	if !m.narrowed() {
@@ -146,7 +146,7 @@ func (m *Model) filteredRoots() []Node {
 	keep := func(nd Node) bool {
 		return mm.Match(nd.FilterableText()) && m.RowFilter.Keep(nodeSubject(nd))
 	}
-	if m.RowFilterFlat && m.RowFilter.Active() {
+	if m.FlatMatches {
 		return flatMatches(roots, keep, nil)
 	}
 	return filterNodeSlice(roots, keep)
