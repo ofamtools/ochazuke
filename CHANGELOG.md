@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.26.0
 
 - Fix: a `KindScroll` container anchors its window to an item's identity, not
   to a stored offset. Each frame remembers an anchor (the focus target, else
