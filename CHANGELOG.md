@@ -26,6 +26,11 @@
   one inline scanner (`ui/markdown_runs.go`).
 - Theme: `md.em` is italic as well as `info` coloured; `md.bold` no longer
   sets a foreground, so bold text in a dimmed (done) row stays dim.
+- `ui.ExportMarkdown(ViewNode)`: any page as Markdown. Titles become
+  headings, tree rows with children become `<details>` blocks (open when
+  expanded, closed when folded), tables become GFM tables, text runs and
+  Markdown nodes keep their inline Markdown. `ui.InlineRunsMarkdown` writes
+  runs back as inline Markdown.
 
 ## v1.26.0
 
