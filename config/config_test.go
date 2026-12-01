@@ -90,7 +90,7 @@ func TestCheckBindings(t *testing.T) {
 		got[d.Index] += d.Severity + ":" + d.Message + ";"
 	}
 	for i, frag := range map[int]string{1: "shadowed", 2: "unknown command", 3: "bad when", 4: "unknown mode", 5: "needs keys",
-		7: "alias: as excludes", 8: "alias: as needs exactly one key", 9: "alias: as names the key itself", 10: "alias: widget needs as",
+		7: "as excludes", 8: "as needs exactly one key", 9: "as names the key itself", 10: "widget needs as",
 		11: "warning:alias target m", 13: "warning:explicit row for e"} {
 		if !strings.Contains(got[i], frag) {
 			t.Errorf("binding %d: %q lacks %q", i, got[i], frag)

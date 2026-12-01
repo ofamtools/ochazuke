@@ -79,11 +79,7 @@ func treeRows(n *ViewNode) []treeRow {
 	guides := n.propBoolDefault("guides", true)
 	gapTop := n.propBool("gapTopLevel")
 	gutterCols := treeGutterCols(n, nodes)
-	markdown := n.propString("labelFormat") == LabelFormatMarkdown
-	rawItem := -1
-	if n.propString("labelFormatCursor") == LabelCursorRaw {
-		rawItem = selectedOf(n)
-	}
+	rowRuns := treeLabelRuns(n)
 	var out []treeRow
 	itemIdx := 0
 	var walk func(ns []TreeNode, depth int, cont string)
@@ -115,10 +111,7 @@ func treeRows(n *ViewNode) []treeRow {
 					marker = "▾ "
 				}
 			}
-			runs := nd.LabelRuns
-			if markdown && len(runs) == 0 && !nd.Editing && itemIdx != rawItem {
-				runs = markdownLabelRuns(nd.Label)
-			}
+			runs := rowRuns(&nd, itemIdx)
 			label := nd.Label
 			if len(runs) > 0 {
 				label, _, _ = CompileInlineRuns(runs, -1)

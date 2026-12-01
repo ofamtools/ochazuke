@@ -27,61 +27,95 @@ type mdSeg struct {
 // scanMdInline parses inline Markdown into its shown text and its spans,
 // outer spans before the spans nested in them. Unclosed markers stay literal.
 func scanMdInline(src []rune) ([]rune, []mdSeg) {
-	var rs []rune
-	var segs []mdSeg
-	links := 0
-	scanMdInlineInto(src, nil, &rs, &segs, &links)
-	return rs, segs
+	sc := &mdScanner{}
+	sc.scan(src, nil)
+	return sc.rs, sc.segs
 }
 
-func scanMdInlineInto(src []rune, tones []string, rs *[]rune, segs *[]mdSeg, links *int) {
-	with := func(name string) []string {
-		return append(append(make([]string, 0, len(tones)+1), tones...), name)
-	}
-	nested := func(name string, inner []rune) {
-		idx := len(*segs)
-		*segs = append(*segs, mdSeg{from: len(*rs), tones: with(name), link: -1})
-		scanMdInlineInto(inner, with(name), rs, segs, links)
-		(*segs)[idx].to = len(*rs)
-	}
+type mdScanner struct {
+	rs    []rune
+	segs  []mdSeg
+	links int
+}
+
+func (sc *mdScanner) scan(src []rune, tones []string) {
 	for i := 0; i < len(src); {
-		switch {
-		case src[i] == '`':
-			if end := findClosingBacktick(src, i+1); end > i+1 {
-				from := len(*rs)
-				*rs = append(*rs, src[i+1:end]...)
-				*segs = append(*segs, mdSeg{from: from, to: len(*rs), tones: with(ToneMdCode), link: -1})
-				i = end + 1
-				continue
-			}
-		case src[i] == '*' && i+1 < len(src) && src[i+1] == '*':
-			if end := findClosingBold(src, i+2); end > i+2 {
-				nested(ToneMdBold, src[i+2:end])
-				i = end + 2
-				continue
-			}
-		case (src[i] == '*' || src[i] == '_') && i+1 < len(src) && src[i+1] != ' ':
-			if src[i] == '_' && i > 0 && isWordRune(src[i-1]) {
-				break
-			}
-			if end := findClosingDelim(src, i+1, src[i]); end > i+1 {
-				nested(ToneMdEm, src[i+1:end])
-				i = end + 1
-				continue
-			}
-		case src[i] == '[':
-			if j, k, ok := matchInlineLink(src, i); ok {
-				from := len(*rs)
-				*rs = append(*rs, src[i+1:j]...)
-				*segs = append(*segs, mdSeg{from: from, to: len(*rs), tones: with(ToneLink), link: *links, href: strings.TrimSpace(string(src[j+2 : k]))})
-				*links++
-				i = k + 1
-				continue
-			}
+		if n := sc.span(src, i, tones); n > 0 {
+			i += n
+			continue
 		}
-		*rs = append(*rs, src[i])
+		sc.rs = append(sc.rs, src[i])
 		i++
 	}
+}
+
+// span scans one inline span starting at src[i] and returns the runes it
+// consumed, or 0 when src[i] opens none.
+func (sc *mdScanner) span(src []rune, i int, tones []string) int {
+	switch {
+	case src[i] == '`':
+		return sc.code(src, i, tones)
+	case src[i] == '*' && i+1 < len(src) && src[i+1] == '*':
+		end := findClosingBold(src, i+2)
+		if end <= i+2 {
+			return 0
+		}
+		sc.nested(ToneMdBold, src[i+2:end], tones)
+		return end + 2 - i
+	case src[i] == '[':
+		return sc.link(src, i, tones)
+	}
+	return sc.em(src, i, tones)
+}
+
+func (sc *mdScanner) code(src []rune, i int, tones []string) int {
+	end := findClosingBacktick(src, i+1)
+	if end <= i+1 {
+		return 0
+	}
+	from := len(sc.rs)
+	sc.rs = append(sc.rs, src[i+1:end]...)
+	sc.segs = append(sc.segs, mdSeg{from: from, to: len(sc.rs), tones: withTone(tones, ToneMdCode), link: -1})
+	return end + 1 - i
+}
+
+func (sc *mdScanner) em(src []rune, i int, tones []string) int {
+	if (src[i] != '*' && src[i] != '_') || i+1 >= len(src) || src[i+1] == ' ' {
+		return 0
+	}
+	if src[i] == '_' && i > 0 && isWordRune(src[i-1]) {
+		return 0
+	}
+	end := findClosingDelim(src, i+1, src[i])
+	if end <= i+1 {
+		return 0
+	}
+	sc.nested(ToneMdEm, src[i+1:end], tones)
+	return end + 1 - i
+}
+
+func (sc *mdScanner) link(src []rune, i int, tones []string) int {
+	j, k, ok := matchInlineLink(src, i)
+	if !ok {
+		return 0
+	}
+	from := len(sc.rs)
+	sc.rs = append(sc.rs, src[i+1:j]...)
+	sc.segs = append(sc.segs, mdSeg{from: from, to: len(sc.rs), tones: withTone(tones, ToneLink), link: sc.links, href: strings.TrimSpace(string(src[j+2 : k]))})
+	sc.links++
+	return k + 1 - i
+}
+
+func (sc *mdScanner) nested(tone string, inner []rune, tones []string) {
+	tones = withTone(tones, tone)
+	idx := len(sc.segs)
+	sc.segs = append(sc.segs, mdSeg{from: len(sc.rs), tones: tones, link: -1})
+	sc.scan(inner, tones)
+	sc.segs[idx].to = len(sc.rs)
+}
+
+func withTone(tones []string, name string) []string {
+	return append(append(make([]string, 0, len(tones)+1), tones...), name)
 }
 
 // MarkdownInlineRuns turns inline Markdown (`code`, **bold**, *em*, _em_,
@@ -130,6 +164,24 @@ const (
 	LabelCursorRendered = "rendered"
 	LabelCursorRaw      = "raw"
 )
+
+// treeLabelRuns returns, for tree n, the function that gives a row's label
+// runs: its own LabelRuns, else its Markdown runs when labelFormat is
+// "markdown" (not for the edited row, nor the selected row with
+// labelFormatCursor "raw").
+func treeLabelRuns(n *ViewNode) func(nd *TreeNode, itemIdx int) []InlineRun {
+	markdown := n.propString("labelFormat") == LabelFormatMarkdown
+	rawItem := -1
+	if n.propString("labelFormatCursor") == LabelCursorRaw {
+		rawItem = selectedOf(n)
+	}
+	return func(nd *TreeNode, itemIdx int) []InlineRun {
+		if !markdown || len(nd.LabelRuns) > 0 || nd.Editing || itemIdx == rawItem {
+			return nd.LabelRuns
+		}
+		return markdownLabelRuns(nd.Label)
+	}
+}
 
 // markdownLabelRuns returns the Markdown runs of label, or nil when label
 // has no inline Markdown (so the row keeps its plain label path).

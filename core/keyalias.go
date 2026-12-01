@@ -42,6 +42,15 @@ func AliasRowError(b Binding) error {
 	return nil
 }
 
+// BindingActionError reports a row that does nothing (no command, layer,
+// unbind or as) or a bad alias row (AliasRowError), or nil.
+func BindingActionError(b Binding) error {
+	if b.As == "" && !b.Widget && !b.Unbind && b.Command == "" && b.Layer == nil {
+		return errors.New("needs command, layer, unbind or as")
+	}
+	return AliasRowError(b)
+}
+
 // Resolve applies one key to the input state (spec section 3.3), applying
 // alias rows as described above. It is pure.
 func (km *Keymap) Resolve(q KeyQuery) Resolution {
@@ -122,18 +131,25 @@ func AliasWarnings(rows []Binding) []AliasWarning {
 			continue
 		}
 		for j, b := range rows {
-			if i == j || len(b.Keys) != 1 || !aliasOverlap(a, b) {
-				continue
-			}
-			switch {
-			case b.As != "" && b.Keys[0] == a.As:
-				out = append(out, AliasWarning{i, "alias-chain", j, "alias target " + a.As + " is itself an alias (one hop only)"})
-			case b.As == "" && !b.Unbind && b.Keys[0] == a.Keys[0] && covers(b, a):
-				out = append(out, AliasWarning{i, "alias-shadowed", j, "explicit row for " + a.Keys[0] + " always wins over this alias"})
+			if w, ok := aliasWarning(i, a, j, b); ok {
+				out = append(out, w)
 			}
 		}
 	}
 	return out
+}
+
+func aliasWarning(i int, a Binding, j int, b Binding) (AliasWarning, bool) {
+	if i == j || len(b.Keys) != 1 || !aliasOverlap(a, b) {
+		return AliasWarning{}, false
+	}
+	switch {
+	case b.As != "" && b.Keys[0] == a.As:
+		return AliasWarning{i, "alias-chain", j, "alias target " + a.As + " is itself an alias (one hop only)"}, true
+	case b.As == "" && !b.Unbind && b.Keys[0] == a.Keys[0] && covers(b, a):
+		return AliasWarning{i, "alias-shadowed", j, "explicit row for " + a.Keys[0] + " always wins over this alias"}, true
+	}
+	return AliasWarning{}, false
 }
 
 func aliasOverlap(a, b Binding) bool {

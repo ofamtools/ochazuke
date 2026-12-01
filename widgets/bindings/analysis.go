@@ -53,15 +53,8 @@ func analyze(modes []core.Mode, km *core.Keymap, bindings []core.Binding, reserv
 				break
 			}
 		}
-		if err := core.AliasRowError(b); err != nil {
-			add(i, "bad-alias", -1, err.Error())
-		}
 		for j, a := range bindings[:i] {
-			if (a.As == "") != (b.As == "") {
-				continue // an explicit row overriding an alias is the alias design
-			}
-			same := len(a.Keys) > 0 && slices.Equal(a.Keys, b.Keys) || a.Class != "" && a.Class == b.Class
-			prefix := !same && (startsWith(a.Keys, b.Keys) || startsWith(b.Keys, a.Keys))
+			same, prefix := keyRelation(a, b)
 			if !same && !prefix {
 				continue
 			}
@@ -104,11 +97,34 @@ func analyze(modes []core.Mode, km *core.Keymap, bindings []core.Binding, reserv
 			add(loser, "shadowed", winner, "")
 		}
 	}
+	analyzeAliases(bindings, add)
+	analyzeLeaders(modes, km, bindings, out)
+	return out
+}
+
+// keyRelation reports whether rows a and b bind the same key or class, or
+// one's keys are a prefix of the other's. An alias row and an explicit row
+// never relate: the explicit row overriding the alias is the alias design.
+func keyRelation(a, b core.Binding) (same, prefix bool) {
+	if (a.As == "") != (b.As == "") {
+		return false, false
+	}
+	same = len(a.Keys) > 0 && slices.Equal(a.Keys, b.Keys) || a.Class != "" && a.Class == b.Class
+	prefix = !same && (startsWith(a.Keys, b.Keys) || startsWith(b.Keys, a.Keys))
+	return same, prefix
+}
+
+// analyzeAliases adds bad-alias errors and the alias-chain and
+// alias-shadowed warnings (core.AliasWarnings).
+func analyzeAliases(bindings []core.Binding, add func(index int, kind string, other int, message string)) {
+	for i, b := range bindings {
+		if err := core.AliasRowError(b); err != nil {
+			add(i, "bad-alias", -1, err.Error())
+		}
+	}
 	for _, w := range core.AliasWarnings(bindings) {
 		add(w.Index, w.Kind, w.Other, w.Message)
 	}
-	analyzeLeaders(modes, km, bindings, out)
-	return out
 }
 
 func scopeRank(scope string) int {

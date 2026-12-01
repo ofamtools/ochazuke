@@ -22,36 +22,42 @@ func (m *Model) HelpView(id string, q core.KeyQuery) ui.ViewNode {
 		if b.Unbind {
 			continue
 		}
-		var hit *core.Binding
 		if b.As != "" {
 			if aliasApplies(m.km, q, b) {
 				rows = append(rows, m.rows[i])
 			}
 			continue
 		}
-		if b.Class == "" {
-			hit = winner(m.km, q, b.Keys)
-		} else if len(q.Input.Prefix) == 0 {
-			if samples == nil {
-				samples = classSamples(m.current)
-			}
-			for _, key := range samples {
-				if !core.ClassMatches(b.Class, key) {
-					continue
-				}
-				found := winner(m.km, q, []string{key})
-				if reflect.DeepEqual(found, &b) {
-					hit = found
-					break
-				}
-			}
-		}
+		hit := m.helpHit(q, b, &samples)
 		if hit != nil && !seen[hit] && reflect.DeepEqual(hit, &b) {
 			seen[hit] = true
 			rows = append(rows, m.rows[i])
 		}
 	}
 	return table.New(columns(), rows).View(id)
+}
+
+// helpHit returns the binding that wins b's keys under q (for a class row,
+// the first sample key of the class that b wins), or nil.
+func (m *Model) helpHit(q core.KeyQuery, b core.Binding, samples *[]string) *core.Binding {
+	if b.Class == "" {
+		return winner(m.km, q, b.Keys)
+	}
+	if len(q.Input.Prefix) > 0 {
+		return nil
+	}
+	if *samples == nil {
+		*samples = classSamples(m.current)
+	}
+	for _, key := range *samples {
+		if !core.ClassMatches(b.Class, key) {
+			continue
+		}
+		if found := winner(m.km, q, []string{key}); reflect.DeepEqual(found, &b) {
+			return found
+		}
+	}
+	return nil
 }
 
 // aliasApplies reports whether alias row b is the alias that resolves its

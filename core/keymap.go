@@ -135,12 +135,10 @@ func compileBinding(b Binding) (*rule, error) {
 		return nil, fmt.Errorf("unknown class %q", b.Class)
 	case slices.Contains(b.Keys, ""):
 		return nil, errors.New("empty key in sequence")
-	case b.As == "" && !b.Widget && !b.Unbind && b.Command == "" && b.Layer == nil:
-		return nil, errors.New("needs command, layer, unbind or as")
 	case b.Phase != "" && b.Phase != PhaseCapture && b.Phase != PhaseBubble:
 		return nil, fmt.Errorf("unknown phase %q", b.Phase)
 	}
-	if err := AliasRowError(b); err != nil {
+	if err := BindingActionError(b); err != nil {
 		return nil, err
 	}
 	w, err := expr.Parse(b.When)
@@ -251,14 +249,9 @@ func (km *Keymap) resolve(q KeyQuery) (res Resolution, cands []*cand, explicit b
 	in := q.Input
 	in.Prefix = slices.Clone(in.Prefix)
 	res = Resolution{Trace: KeyTrace{Key: q.Key, Prefix: slices.Clone(in.Prefix)}, Key: q.Key, Text: q.Text}
-	finish := func(o Outcome) Resolution {
-		res.Outcome, res.Trace.Outcome, res.Input = o, o, in
-		return res
-	}
-
 	if q.Key == km.cancelKey() && !in.Idle() {
 		in.Prefix, in.Fallback, in.Layer, in.Count, in.Operator = nil, nil, nil, nil, nil
-		return finish(Cancelled), nil, true
+		return finish(&res, in, Cancelled), nil, true
 	}
 
 	modes, exclude := km.activeModes(q.Mode, in.Layer)
@@ -268,52 +261,60 @@ func (km *Keymap) resolve(q KeyQuery) (res Resolution, cands []*cand, explicit b
 		res.Trace.Layer = in.Layer.Name
 	}
 	cands = km.collect(q, modes, exclude, pass, &res.Trace)
+	st := keyedStep(cands, in.Prefix, q.Key)
+	if st.unbound {
+		res.Trace.Note = "unbound"
+	}
+	res.Trace.Match = st.kind.String()
+	return km.afterStep(q, in, &res, cands, st, pass), cands, st.unbound || st.kind != trie.None
+}
 
+// keyStep is the keyed-row (trie) part of one key: the match kind, the
+// winning row (nil after an unbind row), and the continuations.
+type keyStep struct {
+	kind    trie.MatchKind
+	hit     *cand
+	next    map[string]*cand
+	unbound bool
+}
+
+func keyedStep(cands []*cand, prefix []string, key string) keyStep {
 	var entries []trie.Entry[*cand]
 	for _, c := range cands {
 		if len(c.Keys) > 0 && c.As == "" {
 			entries = append(entries, trie.Entry[*cand]{Keys: c.Keys, Value: c})
 		}
 	}
-	m := trie.Build(entries).Step(in.Prefix, q.Key)
-	kind := m.Kind
-	var hit *cand
-	if m.Value != nil {
-		if hit = *m.Value; hit.Unbind {
-			res.Trace.Note, hit, explicit = "unbound", nil, true
-			if kind == trie.Exact {
-				kind = trie.None
-			} else {
-				kind = trie.Prefix // continuations stay reachable
-			}
-		}
+	m := trie.Build(entries).Step(prefix, key)
+	st := keyStep{kind: m.Kind, next: m.NextKeys}
+	if m.Value == nil {
+		return st
 	}
-	res.Trace.Match = kind.String()
+	if st.hit = *m.Value; !st.hit.Unbind {
+		return st
+	}
+	st.hit, st.unbound = nil, true
+	if st.kind == trie.Exact {
+		st.kind = trie.None
+	} else {
+		st.kind = trie.Prefix // continuations stay reachable
+	}
+	return st
+}
+
+func finish(res *Resolution, in InputState, o Outcome) Resolution {
+	res.Outcome, res.Trace.Outcome, res.Input = o, o, in
+	return *res
+}
+
+func (km *Keymap) afterStep(q KeyQuery, in InputState, res *Resolution, cands []*cand, st keyStep, pass bool) Resolution {
 	seq := append(slices.Clone(in.Prefix), q.Key)
-	explicit = explicit || kind != trie.None
-
-	switch kind {
+	switch st.kind {
 	case trie.Exact:
-		return km.fire(q, in, hit, seq, &res), cands, explicit
+		return km.fire(q, in, st.hit, seq, res)
 	case trie.Prefix, trie.Ambiguous:
-		in.Fallback = nil
-		if hit != nil {
-			cmd := km.command(q, in, hit, seq)
-			in.Fallback, res.Trace.Winner = &cmd, &hit.Binding
-		}
-		in.Prefix = seq
-		in.Seq++
-		res.NextKeys = map[string]Binding{}
-		for k, v := range m.NextKeys {
-			if v == nil {
-				res.NextKeys[k] = Binding{}
-			} else if !v.Unbind {
-				res.NextKeys[k] = v.Binding
-			}
-		}
-		return finish(Pending), cands, explicit
+		return km.pending(q, in, res, st, seq)
 	}
-
 	if len(in.Prefix) > 0 {
 		fb := in.Fallback
 		in.Prefix, in.Fallback = nil, nil
@@ -321,22 +322,40 @@ func (km *Keymap) resolve(q KeyQuery) (res Resolution, cands []*cand, explicit b
 		in.Count = nil
 		if fb != nil {
 			res.Command, res.Replay, res.Trace.Note = fb, true, "fallback"
-			return finish(Matched), cands, explicit
+			return finish(res, in, Matched)
 		}
 		res.Trace.Note = "broken prefix"
-		return finish(Unmatched), cands, explicit
+		return finish(res, in, Unmatched)
 	}
-
 	if c := classHit(cands, q.Key); c != nil {
 		res.Trace.Match = "class"
-		return km.fire(q, in, c, seq, &res), cands, explicit
+		return km.fire(q, in, c, seq, res)
 	}
 	in.Count = nil
 	if pass {
-		return finish(PassThrough), cands, explicit
+		return finish(res, in, PassThrough)
 	}
 	in.popLayer()
-	return finish(Unmatched), cands, explicit
+	return finish(res, in, Unmatched)
+}
+
+func (km *Keymap) pending(q KeyQuery, in InputState, res *Resolution, st keyStep, seq []string) Resolution {
+	in.Fallback = nil
+	if st.hit != nil {
+		cmd := km.command(q, in, st.hit, seq)
+		in.Fallback, res.Trace.Winner = &cmd, &st.hit.Binding
+	}
+	in.Prefix = seq
+	in.Seq++
+	res.NextKeys = map[string]Binding{}
+	for k, v := range st.next {
+		if v == nil {
+			res.NextKeys[k] = Binding{}
+		} else if !v.Unbind {
+			res.NextKeys[k] = v.Binding
+		}
+	}
+	return finish(res, in, Pending)
 }
 
 func (km *Keymap) fire(q KeyQuery, in InputState, c *cand, seq []string, res *Resolution) Resolution {
