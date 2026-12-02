@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.29.0
 
 - Search trait (`traits/search.go`): `TraitSearch`, `SearchState` (query,
   mode, scope, direction, matches, index, wrapped), `SearchStep(state,
