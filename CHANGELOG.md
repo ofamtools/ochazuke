@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.28.0
 
 - Drawn items: `layout.Solved.Items` (`map[string]layout.ItemSet`, each with
   `Cursor` and `[]layout.Item{Index, Rect, Text}`) lists the rows, entries and
