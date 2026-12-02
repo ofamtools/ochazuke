@@ -1,0 +1,324 @@
+{
+  "scroll": {
+    "description": "Scrollable viewport over content taller or wider than the view: line, half-page and page steps with scroll-off, overscroll and the half-page long-jump policy. Facts are the scroll window geometry.",
+    "facts": [
+      {
+        "name": "atTop",
+        "type": "bool",
+        "description": "The vertical offset is at the start, or the content is empty."
+      },
+      {
+        "name": "atBottom",
+        "type": "bool",
+        "description": "The vertical offset is at the last scroll position, or the content is empty."
+      },
+      {
+        "name": "atLeft",
+        "type": "bool",
+        "description": "The horizontal offset is at the start."
+      },
+      {
+        "name": "atRight",
+        "type": "bool",
+        "description": "The horizontal offset is at the end, or the content fits the width."
+      },
+      {
+        "name": "scrollable",
+        "type": "bool",
+        "description": "The content is taller than the view."
+      },
+      {
+        "name": "offsetY",
+        "type": "int",
+        "description": "Vertical scroll offset in rows."
+      },
+      {
+        "name": "offsetX",
+        "type": "int",
+        "description": "Horizontal scroll offset in columns."
+      },
+      {
+        "name": "contentH",
+        "type": "int",
+        "description": "Content height in rows."
+      },
+      {
+        "name": "viewH",
+        "type": "int",
+        "description": "View height in rows."
+      },
+      {
+        "name": "maxOffsetY",
+        "type": "int",
+        "description": "Largest vertical offset the window can take."
+      },
+      {
+        "name": "halfStep",
+        "type": "int",
+        "description": "Rows a half-page step moves."
+      }
+    ]
+  },
+  "nav": {
+    "description": "Line and edge motion over a list of rows: down, up, top, bottom, and the page and half-page steps, in cursor or offset mode. Its facts are the viewport facts, and the spill trait reads the edge facts to move focus across components.",
+    "facts": [
+      {
+        "name": "atTop",
+        "type": "bool",
+        "description": "The cursor or offset is at the first row, or the list is empty."
+      },
+      {
+        "name": "atBottom",
+        "type": "bool",
+        "description": "The cursor or offset is at the last row, or the list is empty."
+      },
+      {
+        "name": "atLeft",
+        "type": "bool",
+        "description": "The horizontal scroll is at the start."
+      },
+      {
+        "name": "atRight",
+        "type": "bool",
+        "description": "The horizontal scroll is at the end, or the content fits the width."
+      },
+      {
+        "name": "empty",
+        "type": "bool",
+        "description": "The list has no rows."
+      },
+      {
+        "name": "scrollable",
+        "type": "bool",
+        "description": "There are more rows than fit the height."
+      },
+      {
+        "name": "offset",
+        "type": "int",
+        "description": "First visible row."
+      },
+      {
+        "name": "cursor",
+        "type": "int",
+        "description": "Cursor row."
+      },
+      {
+        "name": "total",
+        "type": "int",
+        "description": "Total rows."
+      },
+      {
+        "name": "height",
+        "type": "int",
+        "description": "Visible rows."
+      }
+    ]
+  },
+  "motion": {
+    "description": "Object motions over nodes that carry object memberships (section, block, item, row, col, parent, cell): next and previous object, next and previous of the same object, and select object. Facts say where the current node sits among its objects.",
+    "facts": [
+      {
+        "name": "index",
+        "type": "int",
+        "description": "Index of the current node."
+      },
+      {
+        "name": "total",
+        "type": "int",
+        "description": "Number of motion nodes."
+      },
+      {
+        "name": "empty",
+        "type": "bool",
+        "description": "There are no nodes."
+      },
+      {
+        "name": "currentBlock",
+        "type": "string",
+        "description": "Id of the current node's block object."
+      },
+      {
+        "name": "currentSection",
+        "type": "string",
+        "description": "Id of the current node's section object."
+      },
+      {
+        "name": "currentRelative",
+        "type": "string",
+        "description": "Id of the current node's relative object, as configured."
+      },
+      {
+        "name": "objects",
+        "type": "map",
+        "description": "All of the current node's object memberships by kind."
+      },
+      {
+        "name": "atFirstBlock",
+        "type": "bool",
+        "description": "No distinct block precedes the current node."
+      },
+      {
+        "name": "atLastBlock",
+        "type": "bool",
+        "description": "No distinct block follows the current node."
+      },
+      {
+        "name": "atFirstSection",
+        "type": "bool",
+        "description": "No distinct section precedes the current node."
+      },
+      {
+        "name": "atLastSection",
+        "type": "bool",
+        "description": "No distinct section follows the current node."
+      }
+    ]
+  },
+  "filter": {
+    "description": "Narrows a collection to the rows matching a typed query, by substring, fuzzy or regex match. The query line opens with a start verb and can be kept after closing; a kept filter is cleared with its own verb.",
+    "facts": [
+      {
+        "name": "filtering",
+        "type": "bool",
+        "description": "The filter line is open for typing."
+      },
+      {
+        "name": "query",
+        "type": "string",
+        "description": "The current query text."
+      },
+      {
+        "name": "queryEmpty",
+        "type": "bool",
+        "description": "The query is empty."
+      },
+      {
+        "name": "hasFilter",
+        "type": "bool",
+        "description": "A non-empty query is kept."
+      },
+      {
+        "name": "matchMode",
+        "type": "string",
+        "description": "Active match mode: substring, fuzzy or regex."
+      },
+      {
+        "name": "filterError",
+        "type": "string",
+        "description": "Why the query is invalid (a bad regex), or empty."
+      }
+    ]
+  },
+  "fold": {
+    "description": "Collapses and expands the children of an outline or tree row: toggle, open, close, open all and close all.",
+    "facts": [
+      {
+        "name": "folded",
+        "type": "bool",
+        "description": "The focused row has children and is collapsed."
+      },
+      {
+        "name": "hasChildren",
+        "type": "bool",
+        "description": "The focused row has children."
+      },
+      {
+        "name": "foldCount",
+        "type": "int",
+        "description": "Number of collapsed rows."
+      }
+    ]
+  },
+  "select": {
+    "description": "Marks rows and selects ranges: toggle a mark, visual and line-wise visual ranges, mark all, invert and clear.",
+    "facts": [
+      {
+        "name": "marked",
+        "type": "bool",
+        "description": "The focused row is marked."
+      },
+      {
+        "name": "markedCount",
+        "type": "int",
+        "description": "Number of marked rows."
+      },
+      {
+        "name": "visualActive",
+        "type": "bool",
+        "description": "A visual range is open."
+      },
+      {
+        "name": "visualCount",
+        "type": "int",
+        "description": "Rows in the visual range."
+      },
+      {
+        "name": "hasSelection",
+        "type": "bool",
+        "description": "A visual range is open or at least one row is marked."
+      }
+    ]
+  },
+  "spill": {
+    "description": "Turns a directional motion at a viewport edge into the matching focus move, so j and k leave a list at its top or bottom. Which edges spill is per-node configuration. It has no facts of its own: it reads atTop, atBottom, atLeft and atRight from the nav or scroll facts.",
+    "facts": []
+  },
+  "dismiss": {
+    "description": "Escape resolution: an ordered list of steps (stop edit, stop filter, clear query, clear visual, focus primary, close) where the first step whose condition holds in the node's facts runs its verb. It has no facts of its own: it reads editing, filtering, queryEmpty or hasFilter, visualActive and focusSecondary.",
+    "facts": []
+  },
+  "search": {
+    "description": "Finds matches in a component, the page or the whole store without hiding rows: the query line, next and previous match with wrap and direction, and keeping a search as a filter.",
+    "facts": [
+      {
+        "name": "searching",
+        "type": "bool",
+        "description": "The search line is open for typing."
+      },
+      {
+        "name": "hasSearch",
+        "type": "bool",
+        "description": "A search is kept."
+      },
+      {
+        "name": "searchQuery",
+        "type": "string",
+        "description": "The search text."
+      },
+      {
+        "name": "searchMode",
+        "type": "string",
+        "description": "Match mode: substring, fuzzy or regex."
+      },
+      {
+        "name": "searchScope",
+        "type": "string",
+        "description": "Scope: component, page or global."
+      },
+      {
+        "name": "searchError",
+        "type": "string",
+        "description": "Why the query is invalid, or empty."
+      },
+      {
+        "name": "matchCount",
+        "type": "int",
+        "description": "Number of matches."
+      },
+      {
+        "name": "matchIndex",
+        "type": "int",
+        "description": "Current match, 1-based; 0 when none."
+      },
+      {
+        "name": "searchWrapped",
+        "type": "bool",
+        "description": "The last step wrapped past an end."
+      }
+    ]
+  },
+  "cycle": {
+    "description": "Steps through an ordered set of items (views, choices, tabs, records) from the current one, forward or backward, wrapping or clamping at the ends. Items come from a collectible value object.",
+    "facts": []
+  }
+}
