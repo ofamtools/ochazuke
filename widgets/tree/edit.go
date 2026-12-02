@@ -141,7 +141,7 @@ func (m *Model) StartAdd(kind EditKind, prefix string) bool {
 		}
 	case EditAddAbove:
 		if onHoistRoot {
-			delete(m.Folded, row.ID)
+			m.unfoldIDs(row.ID)
 			beforeID := ""
 			if len(row.Node.Children) > 0 {
 				beforeID = row.Node.Children[0].ID
@@ -169,7 +169,7 @@ func (m *Model) StartAdd(kind EditKind, prefix string) bool {
 			}
 		}
 	case EditAddChild:
-		delete(m.Folded, row.ID)
+		m.unfoldIDs(row.ID)
 		afterID := ""
 		if len(row.Node.Children) > 0 {
 			afterID = row.Node.Children[len(row.Node.Children)-1].ID
@@ -214,7 +214,7 @@ func (m *Model) EditIndent() bool {
 	if !ok {
 		return false
 	}
-	delete(m.Folded, prev.ID)
+	m.unfoldIDs(prev.ID)
 	m.edit.ParentID = prev.ID
 	m.edit.Depth++
 	m.edit.BeforeID = ""

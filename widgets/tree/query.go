@@ -144,9 +144,15 @@ func (m *Model) queryFacts(row VisibleRow, ok bool) map[string]any {
 	}
 }
 
-// groupNodeIDs returns the IDs of the virtual group nodes the current
+// unfilteredRoots retains the base group's IDs even when narrowing excludes
+// those groups from the current projection.
+func (m *Model) unfilteredRoots() []Node {
+	return m.shapeRoots(m.activeRoots(), nil)
+}
+
+// projectedGroupIDs returns the IDs of the virtual group nodes the current
 // projection draws, so folds on them survive SetNodes and close-all.
-func (m *Model) groupNodeIDs() []string {
+func (m *Model) projectedGroupIDs(project func() []Node) []string {
 	if len(m.Spec.Group) == 0 {
 		return nil
 	}
@@ -160,6 +166,6 @@ func (m *Model) groupNodeIDs() []string {
 			walk(ns[i].Children)
 		}
 	}
-	walk(m.filteredRoots())
+	walk(project())
 	return ids
 }

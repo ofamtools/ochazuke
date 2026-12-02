@@ -1,6 +1,8 @@
 package input
 
 import (
+	_ "embed"
+	"encoding/json"
 	"slices"
 	"strings"
 	"unicode"
@@ -11,19 +13,19 @@ import (
 // Readline command IDs understood by input.Model (in insert mode), input.Line,
 // form.Model, picker.Model, pathpicker.Model and commandline.Model.
 const (
-	CmdLineStart       = "input.line.start"        // ctrl+a, home
-	CmdLineEnd         = "input.line.end"          // ctrl+e, end
-	CmdCharLeft        = "input.char.left"         // ctrl+b, left
-	CmdCharRight       = "input.char.right"        // ctrl+f, right
-	CmdWordLeft        = "input.word.left"         // alt+b, ctrl+left
-	CmdWordRight       = "input.word.right"        // alt+f, ctrl+right
-	CmdDeleteChar      = "input.delete.char"       // ctrl+d, delete
-	CmdKillWordBack    = "input.kill.word.back"    // ctrl+w, alt+backspace
-	CmdKillWordForward = "input.kill.word.forward" // alt+d
-	CmdKillLineBack    = "input.kill.line.back"    // ctrl+u
-	CmdKillLineForward = "input.kill.line.forward" // ctrl+k
-	CmdTranspose       = "input.transpose"         // ctrl+t
-	CmdYankKill        = "input.yank.kill"         // ctrl+y
+	CmdLineStart       = "input.line.start"
+	CmdLineEnd         = "input.line.end"
+	CmdCharLeft        = "input.char.left"
+	CmdCharRight       = "input.char.right"
+	CmdWordLeft        = "input.word.left"
+	CmdWordRight       = "input.word.right"
+	CmdDeleteChar      = "input.delete.char"
+	CmdKillWordBack    = "input.kill.word.back"
+	CmdKillWordForward = "input.kill.word.forward"
+	CmdKillLineBack    = "input.kill.line.back"
+	CmdKillLineForward = "input.kill.line.forward"
+	CmdTranspose       = "input.transpose"
+	CmdYankKill        = "input.yank.kill"
 )
 
 var readlineCommandIDs = []string{
@@ -72,63 +74,39 @@ func ReadlineSpecs() []core.CommandSpec {
 	}
 }
 
+//go:embed readline_bindings.json
+var readlineBindingsJSON []byte
+
 // ReadlineBindings returns default Readline key bindings for mode and scope.
 // Secondary aliases (arrow keys, home/end, delete, ctrl+h) carry no Hint, so
 // footers list one key per command; help and binding lists show every one.
 func ReadlineBindings(mode, scope string) []core.Binding {
-	b := func(key, cmd, hint string) core.Binding {
-		return core.Binding{Mode: mode, Scope: scope, Keys: []string{key}, Command: cmd, Hint: hint}
+	rows := loadReadlineBindings()
+	for i := range rows {
+		rows[i].Mode, rows[i].Scope = mode, scope
 	}
-	return []core.Binding{
-		b("ctrl+a", CmdLineStart, "line start"),
-		b("home", CmdLineStart, ""),
-		b("ctrl+e", CmdLineEnd, "line end"),
-		b("end", CmdLineEnd, ""),
-		b("ctrl+b", CmdCharLeft, ""),
-		b("left", CmdCharLeft, ""),
-		b("ctrl+f", CmdCharRight, ""),
-		b("right", CmdCharRight, ""),
-		b("alt+b", CmdWordLeft, "word left"),
-		b("ctrl+left", CmdWordLeft, ""),
-		b("alt+f", CmdWordRight, "word right"),
-		b("ctrl+right", CmdWordRight, ""),
-		b("backspace", CmdBackspace, ""),
-		b("ctrl+h", CmdBackspace, ""),
-		b("ctrl+d", CmdDeleteChar, ""),
-		b("delete", CmdDeleteChar, ""),
-		b("ctrl+w", CmdKillWordBack, "delete word"),
-		b("alt+backspace", CmdKillWordBack, ""),
-		b("alt+d", CmdKillWordForward, ""),
-		b("ctrl+u", CmdKillLineBack, "clear to start"),
-		b("ctrl+k", CmdKillLineForward, "clear to end"),
-		b("ctrl+t", CmdTranspose, ""),
-		b("ctrl+y", CmdYankKill, ""),
-	}
+	return rows
 }
 
-var readlineKeyCommands = map[string]string{
-	"ctrl+a":        CmdLineStart,
-	"home":          CmdLineStart,
-	"ctrl+e":        CmdLineEnd,
-	"end":           CmdLineEnd,
-	"ctrl+b":        CmdCharLeft,
-	"left":          CmdCharLeft,
-	"ctrl+f":        CmdCharRight,
-	"right":         CmdCharRight,
-	"alt+b":         CmdWordLeft,
-	"ctrl+left":     CmdWordLeft,
-	"alt+f":         CmdWordRight,
-	"ctrl+right":    CmdWordRight,
-	"ctrl+h":        CmdBackspace,
-	"ctrl+d":        CmdDeleteChar,
-	"delete":        CmdDeleteChar,
-	"ctrl+w":        CmdKillWordBack,
-	"alt+backspace": CmdKillWordBack,
-	"alt+d":         CmdKillWordForward,
-	"ctrl+u":        CmdKillLineBack,
-	"ctrl+k":        CmdKillLineForward,
-	"ctrl+t":        CmdTranspose,
-	"ctrl+y":        CmdYankKill,
+func loadReadlineBindings() []core.Binding {
+	var rows []core.Binding
+	if err := json.Unmarshal(readlineBindingsJSON, &rows); err != nil {
+		panic("input: readline_bindings.json: " + err.Error())
+	}
+	return rows
+}
+
+var readlineKeyCommands = indexReadlineCommands()
+
+func indexReadlineCommands() map[string]string {
+	rows := loadReadlineBindings()
+	commands := make(map[string]string, len(rows))
+	for _, b := range rows {
+		if len(b.Keys) == 1 {
+			commands[b.Keys[0]] = b.Command
+		}
+	}
+	return commands
 }
 
 func readlineWordPrev(rs []rune, lo, pos int, scope string) int {
@@ -307,6 +285,10 @@ func (l *Line) HandleCommand(cmd core.Command) (changed, handled bool) {
 // handleReadline applies a Readline command while input.Model is in insert mode.
 // Line-bounded commands stay within the current line in multiline buffers.
 func (m *Model) handleReadline(id string) bool {
+	if id == CmdBackspace {
+		m.typeIn(insertion{backspace: true})
+		return true
+	}
 	lo := m.lineStart(m.cursor)
 	hi := m.lineEnd(m.cursor)
 	cut := func(from, to int, saveKill bool) {
@@ -337,8 +319,6 @@ func (m *Model) handleReadline(id string) bool {
 		m.cursor = readlineWordPrev(m.text, lo, m.cursor, m.WordScope)
 	case CmdWordRight:
 		m.cursor = readlineWordNext(m.text, m.cursor, hi, m.WordScope)
-	case CmdBackspace:
-		m.typeIn(insertion{backspace: true})
 	case CmdDeleteChar:
 		if m.cursor < len(m.text) {
 			cut(m.cursor, m.cursor+1, false)
