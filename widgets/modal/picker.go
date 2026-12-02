@@ -147,7 +147,7 @@ func (m *PickerModal) SetItems(items []picker.Item) {
 
 // View renders the picker inside an Overlay.
 func (m *PickerModal) View(w, h int) ui.ViewNode {
-	fallbackTitle := m.pm.Title
+	fallbackTitle := strings.Join(m.pm.Crumbs(), " › ")
 	if fallbackTitle == "" {
 		fallbackTitle = m.id
 	}
@@ -162,7 +162,7 @@ func (m *PickerModal) View(w, h int) ui.ViewNode {
 	frame := Frame{
 		ID:        m.id,
 		Scope:     m.scope,
-		Title:     m.opts.Title,
+		Title:     nestedFrameTitle(m.opts.Title, m.pm),
 		Tone:      m.opts.Tone,
 		WidthPct:  m.opts.WidthPct,
 		HeightPct: m.opts.HeightPct,
@@ -265,6 +265,15 @@ func (m *PickerModal) Handle(cmd core.Command) Result {
 	return Result{Handled: true, Close: true, CloseReason: CloseSubmit}
 }
 
+// nestedFrameTitle is title followed by the titles of the levels a nested
+// picker drilled into ("Link › Docs"), or title alone at the root.
+func nestedFrameTitle(title string, pm *picker.Model) string {
+	if title == "" || pm.Depth() == 0 {
+		return title
+	}
+	return strings.Join(append([]string{title}, pm.Crumbs()[1:]...), " › ")
+}
+
 // OnClose notifies the configured close hook.
 func (m *PickerModal) OnClose(reason CloseReason) {
 	if m.opts.OnClose != nil {
@@ -273,10 +282,10 @@ func (m *PickerModal) OnClose(reason CloseReason) {
 }
 
 func (m *PickerModal) syncCreateItem() {
-	hook := m.opts.Create
-	if hook == nil || m.pm == nil {
+	if !m.createActive() {
 		return
 	}
+	hook := m.opts.Create
 	q := strings.TrimSpace(m.pm.Query)
 	items := slices.Clone(m.baseItems)
 	if q != "" && !hasExactTitle(m.baseItems, q) {
@@ -320,6 +329,13 @@ func (m *PickerModal) syncCreateItem() {
 		items = append(items, row)
 	}
 	m.pm.SetItems(items)
+}
+
+// createActive reports whether the create row applies: a Create hook is
+// set and a nested picker is at its root level (the row belongs to the
+// root's items).
+func (m *PickerModal) createActive() bool {
+	return m.opts.Create != nil && m.pm != nil && m.pm.Depth() == 0
 }
 
 func hasExactTitle(items []picker.Item, q string) bool {

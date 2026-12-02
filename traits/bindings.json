@@ -62,5 +62,16 @@
     {"keys": ["N"], "command": "search.prev", "args": {"steps": "$count"}, "hint": "Previous match", "when": "facts.hasSearch"},
     {"mode": "search", "keys": ["ctrl+l"], "command": "filter.set", "hint": "Keep as filter",
      "args": {"query": "$facts.searchQuery", "mode": "$facts.searchMode"}}
+  ],
+  "nested": [
+    {"mode": "picker", "keys": ["l"], "command": "picker.drill", "hint": "Drill in", "when": "facts.canDrillDown"},
+    {"mode": "picker", "keys": ["right"], "command": "picker.drill", "when": "facts.canDrillDown"},
+    {"mode": "picker", "keys": ["h"], "command": "picker.back", "hint": "Step out", "when": "facts.canStepBack"},
+    {"mode": "picker", "keys": ["left"], "command": "picker.back", "when": "facts.canStepBack"},
+    {"mode": "picker", "keys": ["backspace"], "command": "picker.back", "when": "facts.canStepBack"},
+    {"mode": "picker", "keys": ["esc"], "command": "picker.back", "hint": "Step out", "when": "facts.canStepBack"},
+    {"mode": "picker-filter", "keys": ["right"], "command": "picker.drill", "when": "facts.canDrillDown"},
+    {"mode": "picker-filter", "keys": ["left"], "command": "picker.back", "when": "facts.canStepBack && facts.queryEmpty"},
+    {"mode": "picker-filter", "keys": ["backspace"], "command": "picker.back", "when": "facts.canStepBack && facts.queryEmpty"}
   ]
 }

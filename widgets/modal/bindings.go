@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/widgets/picker"
 )
 
 //go:embed bindings.json
@@ -22,11 +23,14 @@ func BindingRows() []core.Binding {
 }
 
 // CommandSpecs describes the commands the modal package's widgets handle
-// that an app registers in its command catalog: the ref picker's remove and
-// clear.
+// that an app registers in its command catalog: the nested picker's drill
+// and back, and the ref picker's remove and clear.
 func CommandSpecs() []core.CommandSpec {
 	tags := []string{"modal", "refpicker"}
+	nested := []string{"picker", "nested"}
 	return []core.CommandSpec{
+		{ID: picker.CmdDrill, Description: "Drill into the focused item's children (nested picker)", Tags: nested},
+		{ID: picker.CmdBack, Description: "Step out to the level above (nested picker)", Tags: nested},
 		{ID: CmdRefRemove, Description: "Remove the focused record from the reference field", Tags: tags},
 		{ID: CmdRefClear, Description: "Remove every record from the reference field", Tags: tags},
 	}

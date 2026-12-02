@@ -89,50 +89,60 @@ type RefPickerOptions struct {
 	Title       string
 	Field       string
 	Kinds       []string   // allowed kinds; empty means any
-	StartKind   string     // open on this kind's records; the kind level stays under it
+	StartKind   string     // open drilled into this kind's records (esc steps out to the kinds)
 	Multi       bool       // a many-valued field: picks add and remove; else a pick sets
 	Selected    []core.Ref // the field's current refs
 	Resolver    RefResolver
-	CloseOnPick bool   // a pick closes every level (default: stay open until esc)
-	Layout      string // NestedLayoutColumns or NestedLayoutStack
+	CloseOnPick bool // a pick closes the picker (default: stay open until esc)
 	WidthPct    int
 	HeightPct   int
 	OnChange    func(RefChange) Result
 	OnClose     func(reason CloseReason)
 }
 
-// refPicker is the state behind NewRefPicker's levels.
+// refPicker is the state behind NewRefPicker.
 type refPicker struct {
 	opts     RefPickerOptions
 	selected []core.Ref
 	titles   map[core.Ref]string
-	nested   *NestedModal
+	kind     string // the kind drilled into, "" at the kinds level
 }
 
-// NewRefPicker returns a two-level picker for a reference field: first the
-// kind (noun), then a record of that kind. A pick sets a single field or
-// adds/removes on a many-valued one, and refpicker.remove / refpicker.clear
-// drop refs. Every change goes to OnChange. Levels stay open until esc
-// walks out of them, unless CloseOnPick. The current refs show as chips
-// (badges with tone "ref", theme token badge.ref) on both levels.
-func NewRefPicker(opts RefPickerOptions) *NestedModal {
+// NewRefPicker returns a nested picker for a reference field: the kinds
+// (nouns) at the root, each drilling into its records (picker.Children,
+// DrillOnConfirm). A record pick sets a single field or adds/removes on a
+// many-valued one, and refpicker.remove / refpicker.clear drop refs. Every
+// change goes to OnChange. The picker stays open until esc steps out of
+// the records and closes it, unless CloseOnPick. The current refs show as
+// chips (badges with tone "ref", theme token badge.ref).
+func NewRefPicker(opts RefPickerOptions) *PickerModal {
 	if opts.ID == "" {
 		opts.ID = RefPickerScope
 	}
 	rp := &refPicker{opts: opts, selected: slices.Clone(opts.Selected), titles: map[core.Ref]string{}}
-	rp.nested = NewNested(rp.kindLevel(), NestedOptions{
-		ID:        opts.ID,
-		Scope:     RefPickerScope,
-		Title:     opts.Title,
-		Layout:    opts.Layout,
-		WidthPct:  opts.WidthPct,
-		HeightPct: opts.HeightPct,
-		OnClose:   opts.OnClose,
+	pm := picker.New("kind", rp.kindItems())
+	pm.Scope = RefPickerScope
+	pm.Children = rp.records
+	pm.DrillOnConfirm = true
+	mod := NewPickerModal(pm, PickerOptions{
+		ID:            opts.ID,
+		Scope:         RefPickerScope,
+		Title:         opts.Title,
+		StartInFilter: true,
+		WidthPct:      opts.WidthPct,
+		HeightPct:     opts.HeightPct,
+		Badges:        rp.chips,
+		Facts:         rp.facts,
+		OnCommand:     rp.command,
+		OnClose:       opts.OnClose,
 	})
+	mod.opts.OnConfirm = func(it picker.Item) Result { return rp.pick(pm, it) }
 	if opts.StartKind != "" {
-		rp.nested.Push(rp.recordLevel(opts.StartKind, opts.StartKind))
+		if i := slices.IndexFunc(pm.Items, func(it picker.Item) bool { return it.ID == opts.StartKind }); i >= 0 {
+			pm.DrillInto(pm.Items[i])
+		}
 	}
-	return rp.nested
+	return mod
 }
 
 // RefChips returns one chip per ref, labelled by title(ref) when it gives
@@ -168,74 +178,59 @@ func (rp *refPicker) title(r core.Ref) string {
 	return ""
 }
 
-func (rp *refPicker) facts(level, kind string) func(*picker.Model) map[string]any {
-	return func(*picker.Model) map[string]any {
-		return map[string]any{
-			"refLevel":    level,
-			"refKind":     kind,
-			"refField":    rp.opts.Field,
-			"refMulti":    rp.opts.Multi,
-			"refSelected": len(rp.selected),
-		}
+// facts are the ref picker's facts. It also turns the picker's
+// multi-select on at the records level only (a many-valued field), so the
+// kinds never show checkboxes; PickerModal reads Facts before drawing.
+func (rp *refPicker) facts(pm *picker.Model) map[string]any {
+	pm.MultiSelect = rp.opts.Multi && pm.Depth() > 0
+	level, kind := "kind", ""
+	if pm.Depth() > 0 {
+		level, kind = "record", rp.kind
+	}
+	return map[string]any{
+		"refLevel":    level,
+		"refKind":     kind,
+		"refField":    rp.opts.Field,
+		"refMulti":    rp.opts.Multi,
+		"refSelected": len(rp.selected),
 	}
 }
 
-func (rp *refPicker) kindLevel() *PickerModal {
-	var items []picker.Item
-	if rp.opts.Resolver != nil {
-		for _, k := range rp.opts.Resolver.RefKindChoices(rp.opts.Kinds) {
-			title := k.Title
-			if title == "" {
-				title = k.Kind
-			}
-			it := picker.Item{ID: k.Kind, Title: title, Subtitle: k.Subtitle, Keywords: []string{k.Kind}, Data: k.Kind}
-			if k.Count > 0 {
-				it.Badges = []ui.Badge{{Text: strconv.Itoa(k.Count)}}
-			}
-			items = append(items, it)
-		}
+// kindItems are the root level: one drillable item per kind.
+func (rp *refPicker) kindItems() []picker.Item {
+	if rp.opts.Resolver == nil {
+		return nil
 	}
-	pm := picker.New("kind", items)
-	pm.Scope = RefPickerScope
-	return NewPickerModal(pm, PickerOptions{
-		ID:            rp.opts.ID + ".kind",
-		Scope:         RefPickerScope,
-		StartInFilter: true,
-		Badges:        rp.chips,
-		Facts:         rp.facts("kind", ""),
-		OnCommand:     rp.command(""),
-		OnConfirm: func(it picker.Item) Result {
-			return Result{Handled: true, Push: rp.recordLevel(it.ID, it.Title)}
-		},
-	})
+	var items []picker.Item
+	for _, k := range rp.opts.Resolver.RefKindChoices(rp.opts.Kinds) {
+		title := k.Title
+		if title == "" {
+			title = k.Kind
+		}
+		it := picker.Item{ID: k.Kind, Title: title, Subtitle: k.Subtitle, Keywords: []string{k.Kind}, HasChildren: true}
+		if k.Count > 0 {
+			it.Badges = []ui.Badge{{Text: strconv.Itoa(k.Count)}}
+		}
+		items = append(items, it)
+	}
+	return items
 }
 
-func (rp *refPicker) recordLevel(kind, title string) *PickerModal {
-	var items []picker.Item
-	if rp.opts.Resolver != nil {
-		items = rp.opts.Resolver.RefItems(kind)
+// records is the level under a kind: its records, each carrying its ref,
+// marked when the field holds it.
+func (rp *refPicker) records(kindItem picker.Item) (picker.Level, bool) {
+	if rp.opts.Resolver == nil {
+		return picker.Level{}, false
 	}
+	kind := kindItem.ID
+	items := rp.opts.Resolver.RefItems(kind)
 	for i := range items {
 		r := itemRef(kind, items[i])
 		items[i].Ref = &r
 		rp.titles[r] = items[i].Title
 	}
-	pm := picker.New(title, items)
-	pm.Scope = RefPickerScope
-	pm.MultiSelect = rp.opts.Multi
-	var pmRef *picker.Model
-	mod := NewPickerModal(pm, PickerOptions{
-		ID:            rp.opts.ID + ".record." + kind,
-		Scope:         RefPickerScope,
-		StartInFilter: true,
-		Badges:        rp.chips,
-		Facts:         rp.facts("record", kind),
-		OnCommand:     rp.command(kind),
-		OnConfirm:     func(it picker.Item) Result { return rp.pick(pmRef, kind, it) },
-	})
-	pmRef = mod.Model()
-	rp.markSelected(pmRef, kind)
-	return mod
+	rp.kind = kind
+	return picker.Level{Title: kindItem.Title, Items: rp.marked(items)}, true
 }
 
 // currentRefBadge marks the records the field holds.
@@ -248,28 +243,40 @@ func itemRef(kind string, it picker.Item) core.Ref {
 	return core.Ref{Kind: kind, ID: it.ID}
 }
 
-// markSelected shows which items are the field's refs: marks on a
-// many-valued field, a "current" badge on a single one.
-func (rp *refPicker) markSelected(pm *picker.Model, kind string) {
-	pm.Marked = map[string]bool{}
-	items := slices.Clone(pm.Items)
-	for i, it := range items {
-		on := slices.Contains(rp.selected, itemRef(kind, it))
-		if rp.opts.Multi && on {
-			pm.Marked[it.ID] = true
-		}
-		items[i].Badges = slices.DeleteFunc(slices.Clone(it.Badges), func(b ui.Badge) bool { return b == currentRefBadge })
-		if on {
-			items[i].Badges = append(items[i].Badges, currentRefBadge)
+// marked returns items with a "current" badge on the field's refs.
+func (rp *refPicker) marked(items []picker.Item) []picker.Item {
+	out := slices.Clone(items)
+	for i, it := range out {
+		out[i].Badges = slices.DeleteFunc(slices.Clone(it.Badges), func(b ui.Badge) bool { return b == currentRefBadge })
+		if it.Ref != nil && slices.Contains(rp.selected, *it.Ref) {
+			out[i].Badges = append(out[i].Badges, currentRefBadge)
 		}
 	}
-	pm.SetItems(items)
+	return out
+}
+
+// sync redraws the record level's marks and badges after a change.
+func (rp *refPicker) sync(pm *picker.Model) {
+	if pm.Depth() == 0 {
+		return
+	}
+	pm.Marked = map[string]bool{}
+	for _, it := range pm.Items {
+		if rp.opts.Multi && it.Ref != nil && slices.Contains(rp.selected, *it.Ref) {
+			pm.Marked[it.ID] = true
+		}
+	}
+	pm.SetItems(rp.marked(pm.Items))
 }
 
 // pick applies a confirmed record: set a single field, or toggle the
-// record in a many-valued one.
-func (rp *refPicker) pick(pm *picker.Model, kind string, it picker.Item) Result {
-	r := itemRef(kind, it)
+// record in a many-valued one. A kind with no records reaches here
+// undrilled and changes nothing.
+func (rp *refPicker) pick(pm *picker.Model, it picker.Item) Result {
+	if it.Ref == nil {
+		return Result{Handled: true}
+	}
+	r := *it.Ref
 	op := RefOpSet
 	switch {
 	case !rp.opts.Multi:
@@ -281,39 +288,36 @@ func (rp *refPicker) pick(pm *picker.Model, kind string, it picker.Item) Result 
 		op = RefOpAdd
 		rp.selected = append(rp.selected, r)
 	}
+	res := rp.changed(pm, RefChange{Op: op, Ref: r})
 	if rp.opts.CloseOnPick {
-		rp.nested.CloseAll(CloseSubmit)
+		res.Close, res.CloseReason = true, CloseSubmit
 	}
-	return rp.changed(pm, kind, RefChange{Op: op, Ref: r})
+	return res
 }
 
 // command handles refpicker.remove, refpicker.clear and, on a many-valued
-// record level, the picker's mark toggle (space), which toggles the
-// focused record like a pick.
-func (rp *refPicker) command(kind string) func(*picker.Model, core.Command) (Result, bool) {
-	return func(m *picker.Model, cmd core.Command) (Result, bool) {
-		focused, hasFocus := m.Focused()
-		switch {
-		case cmd.ID == CmdRefClear:
-			rp.selected = nil
-			return rp.changed(m, kind, RefChange{Op: RefOpClear}), true
-		case cmd.ID == CmdRefRemove && hasFocus && focused.Ref != nil && slices.Contains(rp.selected, *focused.Ref):
-			r := *focused.Ref
-			rp.selected = slices.DeleteFunc(rp.selected, func(x core.Ref) bool { return x == r })
-			return rp.changed(m, kind, RefChange{Op: RefOpRemove, Ref: r}), true
-		case cmd.ID == CmdRefRemove:
-			return Result{Handled: true}, true
-		case cmd.ID == picker.CmdMarkToggle && rp.opts.Multi && hasFocus && focused.Ref != nil:
-			return rp.pick(m, kind, focused), true
-		}
-		return Result{}, false
+// field, the picker's mark toggle (space), which toggles the focused
+// record like a pick.
+func (rp *refPicker) command(m *picker.Model, cmd core.Command) (Result, bool) {
+	focused, hasFocus := m.Focused()
+	switch {
+	case cmd.ID == CmdRefClear:
+		rp.selected = nil
+		return rp.changed(m, RefChange{Op: RefOpClear}), true
+	case cmd.ID == CmdRefRemove && hasFocus && focused.Ref != nil && slices.Contains(rp.selected, *focused.Ref):
+		r := *focused.Ref
+		rp.selected = slices.DeleteFunc(rp.selected, func(x core.Ref) bool { return x == r })
+		return rp.changed(m, RefChange{Op: RefOpRemove, Ref: r}), true
+	case cmd.ID == CmdRefRemove:
+		return Result{Handled: true}, true
+	case cmd.ID == picker.CmdMarkToggle && rp.opts.Multi && hasFocus && focused.Ref != nil:
+		return rp.pick(m, focused), true
 	}
+	return Result{}, false
 }
 
-func (rp *refPicker) changed(pm *picker.Model, kind string, ch RefChange) Result {
-	if pm != nil && kind != "" {
-		rp.markSelected(pm, kind)
-	}
+func (rp *refPicker) changed(pm *picker.Model, ch RefChange) Result {
+	rp.sync(pm)
 	ch.Field = rp.opts.Field
 	ch.Refs = slices.Clone(rp.selected)
 	res := Result{Handled: true}

@@ -21,6 +21,7 @@ const (
 	TraitSpill   = "spill"
 	TraitDismiss = "dismiss"
 	TraitSearch  = "search"
+	TraitNested  = "nested"
 )
 
 // TraitScope returns the canonical scope name for a trait ("trait.<name>").

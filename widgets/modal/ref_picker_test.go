@@ -24,8 +24,9 @@ var testResolver = modal.RefResolverFuncs{
 	},
 }
 
-// TestRefPickerSingleAndMany covers the ref picker: noun first, then a
-// record; a single field is set and the levels stay open; a many-valued
+// TestRefPickerSingleAndMany covers the ref picker on the nested picker:
+// kinds first, drilling into records; a single field is set and the picker
+// stays open; a many-valued
 // field adds and removes (enter and space); remove and clear; chips; and
 // CloseOnPick plus StartKind.
 func TestRefPickerSingleAndMany(t *testing.T) {
@@ -36,15 +37,15 @@ func TestRefPickerSingleAndMany(t *testing.T) {
 	}
 	single := modal.NewRefPicker(modal.RefPickerOptions{Field: "parent", Resolver: testResolver, OnChange: onChange})
 	single.Handle(core.Command{ID: picker.CmdConfirm}) // kind: doc
-	if single.Depth() != 2 {
-		t.Fatalf("kind pick should open the record level, depth=%d", single.Depth())
+	if single.Model().Depth() != 1 {
+		t.Fatalf("kind pick should drill into the records, depth=%d", single.Model().Depth())
 	}
 	res := single.Handle(core.Command{ID: picker.CmdConfirm}) // record: doc1
-	if res.Close || single.Depth() != 2 || len(changes) != 1 || changes[0].Op != modal.RefOpSet || changes[0].Ref != (core.Ref{Kind: "doc", ID: "doc1"}) {
+	if res.Close || single.Model().Depth() != 1 || len(changes) != 1 || changes[0].Op != modal.RefOpSet || changes[0].Ref != (core.Ref{Kind: "doc", ID: "doc1"}) {
 		t.Fatalf("single pick: res=%+v changes=%+v", res, changes)
 	}
-	if b := single.View(100, 30).Children[0].Children[1].Badges; len(b) != 1 || b[0].Text != "doc one" || b[0].Tone != "ref" {
-		t.Fatalf("chips = %+v", b)
+	if v := single.View(100, 30); len(v.Badges) != 1 || v.Badges[0].Text != "doc one" || v.Badges[0].Tone != "ref" || v.Facts["refLevel"] != "record" {
+		t.Fatalf("chips = %+v facts=%v", v.Badges, v.Facts)
 	}
 	single.Handle(core.Command{ID: modal.CmdRefRemove})
 	if last := changes[len(changes)-1]; last.Op != modal.RefOpRemove || len(last.Refs) != 0 {
@@ -54,8 +55,8 @@ func TestRefPickerSingleAndMany(t *testing.T) {
 	changes = nil
 	many := modal.NewRefPicker(modal.RefPickerOptions{Field: "links", Multi: true, StartKind: "note",
 		Selected: []core.Ref{{Kind: "doc", ID: "doc2"}}, Resolver: testResolver, OnChange: onChange})
-	if many.Depth() != 2 {
-		t.Fatalf("StartKind should open on the records, depth=%d", many.Depth())
+	if many.Model().Depth() != 1 || many.Model().Title != "note" {
+		t.Fatalf("StartKind should open drilled into the records, depth=%d", many.Model().Depth())
 	}
 	many.Handle(core.Command{ID: picker.CmdConfirm})    // add note1
 	many.Handle(core.Command{ID: picker.CmdMarkToggle}) // remove note1 again
@@ -73,7 +74,7 @@ func TestRefPickerSingleAndMany(t *testing.T) {
 	}
 
 	quick := modal.NewRefPicker(modal.RefPickerOptions{Kinds: []string{"doc"}, StartKind: "doc", CloseOnPick: true, Resolver: testResolver, OnChange: onChange})
-	if res := quick.Handle(core.Command{ID: picker.CmdConfirm}); !res.Close || quick.Depth() != 0 {
-		t.Fatalf("CloseOnPick: res=%+v depth=%d", res, quick.Depth())
+	if res := quick.Handle(core.Command{ID: picker.CmdConfirm}); !res.Close {
+		t.Fatalf("CloseOnPick: res=%+v", res)
 	}
 }

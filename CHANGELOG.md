@@ -20,22 +20,37 @@
   `form.pick`, guarded by `settings.form.enumAutocomplete != false`;
   `form.cycle`/`form.toggle` still cycle. `form.Model.EnumStyle = "value"`
   draws only the chosen value with a `▾`.
-- Nested picker stack: `modal.NestedModal` (`modal.NewNested`) holds
-  levels; a level's `Result.Push` opens inside it, a level's `Close` closes
-  only that level, so esc walks out one level at a time and picks never
-  close the levels under them. Layouts `columns` (default; the focus border
-  sits on the innermost column and moves outward as levels close) and
-  `stack` (innermost only, breadcrumb title). `CloseAll` finishes the whole
-  stack. A nested level that is itself a `NestedModal` draws in line.
-- Ref picker: `modal.NewRefPicker(RefPickerOptions)`: kind first, then a
-  record of that kind (`StartKind` opens on the records); single fields are
-  set, many-valued fields add/remove (enter or space); `refpicker.remove`
-  (`x`) and `refpicker.clear` (`X`) from `modal.BindingRows()`, specs from
-  `modal.CommandSpecs()`. Data comes from the app's `modal.RefResolver`
-  (`RefKindChoices`, `RefItems`; optional `RefTitler`); every change is a
-  `modal.RefChange` to `OnChange`. Current refs show as chips
-  (`modal.RefChips`, tone `ref`). `CloseOnPick` closes all levels on a pick
-  (default: stay open).
+- Nested picker (a prop on the existing picker): `picker.Model.Children`
+  (`func(Item) (picker.Level, bool)`) makes any picker nested; items with
+  `Item.HasChildren` drill in place (`picker.drill`, or confirm when
+  `DrillOnConfirm`), `picker.back` steps out one level and refocuses the
+  item. `Depth`, `Crumbs`, `DrillInto`, `DrillFocused`, `StepOut`. The node
+  title becomes a breadcrumb (`PickerModal` frame too), drillable rows end
+  in `›`, and the node declares trait `nested` with facts `nestedPicker`,
+  `pickerDepth`, `pickerPath`, `canDrillDown`, `canStepBack`, `queryEmpty`.
+  Trait rows (`traits/bindings.json`, `nested`): `l`/`right` drill, `h`/
+  `left`/`backspace`/`esc` step out (picker mode); `right` drill and
+  `left`/`backspace` step out on an empty query (picker-filter mode). A
+  flat picker is unchanged. A `PickerModal` create row applies at the root
+  only.
+- Modal stack display: `modal.Stack.Views(w, h, under)` returns every
+  modal's overlay with the levels under the top drawn as `overlap` (default,
+  as an app drawing each modal gets today), `hidden` (top only) or
+  `visible` (each lower level a step larger, framed with the
+  `unfocused.border` token, so levels nest outward around the focused
+  top). Picker-in-picker and picker-from-form use the existing
+  `Result.Push`; a pick inside the top level never closes the ones under
+  it and esc closes one level.
+- Ref picker: `modal.NewRefPicker(RefPickerOptions) *PickerModal`, a nested
+  picker: the kinds (nouns) at the root drill into their records
+  (`StartKind` opens drilled in); single fields are set, many-valued fields
+  add/remove (enter or space); `refpicker.remove` (`x`) and
+  `refpicker.clear` (`X`) from `modal.BindingRows()`; `modal.CommandSpecs()`
+  describes them and `picker.drill`/`picker.back`. Data comes from the
+  app's `modal.RefResolver` (`RefKindChoices`, `RefItems`; optional
+  `RefTitler`); every change is a `modal.RefChange` to `OnChange`. Current
+  refs show as chips (`modal.RefChips`, tone `ref`). `CloseOnPick` closes
+  the picker on a pick (default: stay open until esc).
 
 ## v1.29.0
 

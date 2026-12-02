@@ -54,6 +54,9 @@ type Item struct {
 	Scope    string
 	Data     any
 	Keywords []string
+	// HasChildren marks an item a nested picker can drill into (see
+	// Model.Children).
+	HasChildren bool
 }
 
 // Model is the picker state.
@@ -93,7 +96,17 @@ type Model struct {
 	// See traits.RowFilter.
 	RowFilter traits.RowFilter
 
-	line input.Line
+	// Children makes the picker nested: it returns the level under an item
+	// whose HasChildren is set. picker.drill (and confirm, with
+	// DrillOnConfirm) replaces the list with that level in place;
+	// picker.back steps out one level and refocuses the item. Nil = flat.
+	Children func(it Item) (Level, bool)
+	// DrillOnConfirm makes confirm on a drillable item drill instead of
+	// picking it.
+	DrillOnConfirm bool
+
+	levels []savedLevel
+	line   input.Line
 }
 
 // New returns a Model over items with substring matching.
@@ -353,20 +366,12 @@ func (m *Model) stepTraits(cmd core.Command) bool {
 // focused item (or the first marked item in MultiSelect mode when no item is
 // focused).
 func (m *Model) HandleCommand(cmd core.Command) (picked *Item, handled bool) {
-	if m.stepTraits(cmd) {
+	if m.stepTraits(cmd) || m.handleNested(cmd) {
 		return nil, true
 	}
 	switch cmd.ID {
 	case CmdConfirm:
-		if it, ok := m.Focused(); ok {
-			return &it, true
-		}
-		if m.MultiSelect {
-			if marked := m.MarkedItems(); len(marked) > 0 {
-				it := marked[0]
-				return &it, true
-			}
-		}
+		return m.confirmed(), true
 	case CmdMarkToggle:
 		m.ToggleMark()
 	case CmdModeCycle:
@@ -394,6 +399,18 @@ func (m *Model) HandleCommand(cmd core.Command) (picked *Item, handled bool) {
 	return nil, true
 }
 
+// confirmed is the item a confirm picks: the focused one, else the first
+// marked one of a multi-select picker, else nil.
+func (m *Model) confirmed() *Item {
+	if it, ok := m.Focused(); ok {
+		return &it
+	}
+	if marked := m.MarkedItems(); m.MultiSelect && len(marked) > 0 {
+		return &marked[0]
+	}
+	return nil
+}
+
 func itoa(i int) string { return strconv.Itoa(i) }
 
 // Hash returns a deterministic key over everything that affects the list
@@ -411,6 +428,7 @@ func (m *Model) hash(f []Item) uint64 {
 	w(itoa(m.Offset))
 	w(m.Placeholder)
 	w(strconv.FormatBool(m.MultiSelect))
+	w(m.viewTitle())
 	for _, b := range m.Badges {
 		w(b.Text + "|" + b.Tone)
 	}
@@ -434,7 +452,7 @@ func (m *Model) hash(f []Item) uint64 {
 func (m *Model) props(f []Item, sel int) map[string]any {
 	items := make([]any, len(f))
 	for i, it := range f {
-		label := it.Title
+		label := m.drillLabel(it, it.Title)
 		if it.Unread {
 			label = "● " + label
 		}
@@ -518,6 +536,7 @@ func (m *Model) View(id string) ui.ViewNode {
 	facts["pinned"] = m.Pinned != nil
 	facts = traits.MergeFacts(facts, m.rowFilterFacts())
 	facts["selected"] = sel
+	facts = traits.MergeFacts(facts, m.nestedFacts())
 	facts["multiSelect"] = m.MultiSelect
 	facts["marked"] = len(m.MarkedItems())
 	if focused != nil {
@@ -525,9 +544,9 @@ func (m *Model) View(id string) ui.ViewNode {
 	}
 	list := ui.ViewNode{
 		ID: id, Kind: ui.KindPicker, Scope: scope,
-		Traits: []string{traits.TraitNav, traits.TraitScroll, traits.TraitFilter, traits.TraitSelect},
+		Traits: append([]string{traits.TraitNav, traits.TraitScroll, traits.TraitFilter, traits.TraitSelect}, m.nestedTraits()...),
 		Ref:    ref, Facts: facts,
-		Focusable: true, Title: m.Title, Badges: m.Badges,
+		Focusable: true, Title: m.viewTitle(), Badges: m.Badges,
 		CacheKey: m.hash(f), Props: m.props(f, sel),
 	}
 	if focused != nil && m.PreviewFn != nil {
