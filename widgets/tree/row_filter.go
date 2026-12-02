@@ -17,9 +17,9 @@ func (m *Model) SetRowFilter(f traits.RowFilter) {
 func (m *Model) ActiveRowFilter() traits.RowFilter { return m.RowFilter }
 
 // nodeSubject returns what a row predicate sees of nd: its ID, Ref, Scope,
-// Facts and FilterableText.
+// Fields, Facts and FilterableText.
 func nodeSubject(nd Node) traits.RowSubject {
-	return traits.RowSubject{ID: nd.ID, Ref: nd.Ref, Scope: nd.Scope, Facts: nd.Facts, Text: nd.FilterableText()}
+	return traits.RowSubject{ID: nd.ID, Ref: nd.Ref, Scope: nd.Scope, Fields: nd.Fields, Facts: nd.Facts, Text: nd.FilterableText()}
 }
 
 // rowFilterFacts reports RowFilter facts over the active (hoisted) forest:

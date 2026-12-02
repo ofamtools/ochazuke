@@ -79,7 +79,8 @@ type Node struct {
 	Meta       []ui.TreeMeta
 	Unread     bool
 	Facts      map[string]any
-	SearchText string // optional preformatted FilterableText (e.g. "key:value\n...")
+	SearchText string         // optional preformatted FilterableText (e.g. "key:value\n...")
+	Fields     map[string]any // field values a query reads (see NodeGetter)
 	Children   []Node
 }
 
@@ -139,6 +140,10 @@ type Model struct {
 	// the tree shape. It applies whenever either one narrows the nodes.
 	FlatMatches bool
 
+	// QueryState is the applied field query: clauses, sibling sort and
+	// virtual group nodes (see query.go and group.go).
+	QueryState
+
 	foldInitialized bool
 	filter          compiledFilter
 	edit            *EditState
@@ -194,7 +199,7 @@ func (m Model) Copy() Model {
 // re-clamps selection and viewport offset.
 func (m *Model) SetNodes(nodes []Node) {
 	m.Nodes = nodes
-	allIDs := collectNodeIDs(nodes, false)
+	allIDs := append(collectNodeIDs(nodes, false), m.groupNodeIDs()...)
 	if m.DefaultFolded && !m.foldInitialized && len(nodes) > 0 {
 		m.Folded = traits.FoldInitial(
 			traits.FoldConfig{DefaultFolded: true},
@@ -459,7 +464,7 @@ func (m *Model) applyFold(cmdID string) bool {
 	}
 	var all []string
 	if cmdID == traits.FoldCmdCloseAll {
-		for _, id := range collectNodeIDs(m.activeRoots(), true) {
+		for _, id := range append(collectNodeIDs(m.activeRoots(), true), m.groupNodeIDs()...) {
 			if id != hoistID {
 				all = append(all, id)
 			}
@@ -657,6 +662,7 @@ func (m *Model) facts(rows []VisibleRow, row VisibleRow, ok bool, curIdx, offset
 	}, traits.FilterConfig{}))
 	f = traits.MergeFacts(f, traits.SelectFacts(m.selectState(), rowVisibleIDs(rows), curIdx))
 	f = traits.MergeFacts(f, m.rowFilterFacts())
+	f = traits.MergeFacts(f, m.queryFacts(row, ok))
 	if ok && !row.Draft {
 		f = traits.MergeFacts(f, traits.FoldFacts(traits.FoldState{Collapsed: m.Folded}, traits.FoldTarget{
 			ID: row.ID, ParentID: row.ParentID, HasChildren: row.HasChildren,
@@ -765,6 +771,7 @@ func (m *Model) buildUINodes(ns []Node, parentID string) []ui.TreeNode {
 			Badges:     slices.Clone(nd.Badges),
 			Meta:       meta,
 			Unread:     nd.Unread,
+			Fields:     nd.Fields,
 		}
 		if m.Marked[nd.ID] {
 			const markPrefix = "● "

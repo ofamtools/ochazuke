@@ -45,6 +45,8 @@ type TreeNode struct {
 	EditPrefix string       `json:"editPrefix,omitempty"`
 	EditValue  string       `json:"editValue,omitempty"`
 	EditCursor int          `json:"editCursor,omitempty"`
+	// Fields are the node's field values a query reads (filter, sort, group).
+	Fields map[string]any `json:"fields,omitempty"`
 }
 
 type treeRow struct {

@@ -174,6 +174,7 @@ func defaultTones() map[string]ToneStyle {
 		"search.current":    {Fg: "surface", Bg: "accent", Bold: true},
 		"badge.filter":      {Fg: "surface", Bg: "info", Bold: true},
 		"badge.search":      {Fg: "surface", Bg: "warning", Bold: true},
+		"query.group":       {Fg: "info", Bold: true},
 		"heading.1":         {Fg: "accent", Bold: true},
 		"heading.2":         {Fg: "info", Bold: true},
 		"heading.3":         {Fg: "success", Bold: true},

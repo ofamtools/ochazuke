@@ -3,7 +3,7 @@
 // derives the modal context chain from a ViewNode tree, and renders trees to
 // terminal frames with a semantic theme and a subtree buffer cache.
 //
-// ui imports only the standard library, core, layout, buffer and lipgloss.
+// ui imports only the standard library, core, layout, buffer, query and lipgloss.
 package ui
 
 import (
@@ -16,6 +16,7 @@ import (
 
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/layout"
+	"ofam.dev/ochazuke/query"
 )
 
 // Supported ViewNode.Kind values.
@@ -82,6 +83,48 @@ type FilterSpec struct {
 	ID     string   `json:"id,omitempty"`     // registry key; defaults to ViewNode.ID when empty
 	Prefix string   `json:"prefix,omitempty"` // display prefix in the filter bar (e.g. "nav ", "pages ")
 	Fields []string `json:"fields,omitempty"` // optional filterable field names
+
+	// FieldSet names a registered query.FieldSet the component's items
+	// answer; FieldDefs declares the fields inline. With neither, a table
+	// offers its columns and a tree its "label" plus its nodes' Fields keys.
+	FieldSet  string           `json:"fieldSet,omitempty"`
+	FieldDefs []query.FieldDef `json:"fieldDefs,omitempty"`
+	// Group is the component's own grouping layout (trees: where group
+	// nodes go).
+	Group *GroupSpec `json:"group,omitempty"`
+}
+
+// GroupSpec is a view's grouping layout. Placement is a tree's group node
+// placement: "parent" (each parent's children grouped under it) or "root"
+// (groups at the top); "" leaves it to the app's setting.
+type GroupSpec struct {
+	Placement string `json:"placement,omitempty"`
+}
+
+// GroupPlacement returns the spec's group placement, or fallback (the
+// app's setting) when the spec sets none.
+func (f *FilterSpec) GroupPlacement(fallback string) string {
+	if f != nil && f.Group != nil && f.Group.Placement != "" {
+		return f.Group.Placement
+	}
+	return fallback
+}
+
+// QueryFields returns the spec's fields: FieldDefs when declared, else the
+// registered FieldSet, else nil (the component's own default).
+func (f *FilterSpec) QueryFields() []query.FieldDef {
+	if f == nil {
+		return nil
+	}
+	if len(f.FieldDefs) > 0 {
+		return f.FieldDefs
+	}
+	if f.FieldSet != "" {
+		if fs, ok := query.LookupFieldSet(f.FieldSet); ok {
+			return fs.Fields
+		}
+	}
+	return nil
 }
 
 // ViewNode is plain JSON-serializable data describing one UI node. Domain

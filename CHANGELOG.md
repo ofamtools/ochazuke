@@ -42,6 +42,30 @@
   and its registry and JSON loader; field types as data in embedded
   `query/types.json` (`RegisterTypes` adds an app's own); `Labeler`,
   `ClauseLabel`, `Summary`; `Preset` and a file-backed `PresetStore`.
+- Trees answer field queries (Q3, tree part): `tree.Node.Fields` and
+  `ui.TreeNode.Fields` carry the values a query reads; `tree.NodeGetter`
+  answers them (plus `label`, `id` and `query.AnyField`). `tree.Model`
+  embeds `QueryState` (`Spec`, `QueryFields`, `GroupPlacement`;
+  `SetQuerySpec`, `SetGroupPlacement`, `QueryFieldDefs`):
+  - the spec's text and clauses narrow through `traits.FilterForest`,
+    keeping the ancestors of matches, together with `Query` and `RowFilter`;
+  - its sort keys order siblings within each parent (with none, the tree's
+    own order);
+  - its group keys add virtual group nodes, id
+    `group:<field>=<value>@<parent>`, with a count badge, the `⊞` icon, the
+    theme token `query.group` and the facts `queryGroup`, `groupField`,
+    `groupKey`, `groupItemCount`. Placement is data: `parent` (default;
+    each parent's children grouped under it) or `root` (groups at the top,
+    matching nodes with their ancestor path as meta). Several group keys
+    nest. A sibling list where no node has the field stays ungrouped; the
+    no-value group is last; a node a multi-valued field puts in several
+    groups keeps its ID in the first and gets `<id>@<group id>` in the
+    others. Folds work on group nodes and survive `SetNodes`.
+  - Tree facts `queried`, `hasQueryFilter`, `sortCount`, `groupCount`,
+    `groupPlacement`, `queryGroup`. The zero `QueryState` changes nothing.
+- `ui.FilterSpec` gains `fieldSet`, `fieldDefs` and `group {placement}`
+  (`FilterSpec.QueryFields`, `FilterSpec.GroupPlacement(fallback)`); `ui`
+  may import `query`. Theme token `query.group`.
 
 ## v1.28.0
 

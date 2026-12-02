@@ -137,23 +137,30 @@ func (m *Model) activeMatcher() (traits.MultiMatcher, string) {
 // contain only visible descendants (never leaking non-matching children of a
 // matched parent). With FlatMatches, the passing nodes are returned as
 // childless roots in drawing order.
+//
+// Then the applied QueryState sorts siblings and adds group nodes (see
+// shapeRoots); with no sort or group keys the forest is returned as is.
 func (m *Model) filteredRoots() []Node {
 	roots := m.activeRoots()
 	if !m.narrowed() {
-		return roots
+		return m.shapeRoots(roots, nil)
 	}
 	mm, _ := m.activeMatcher()
+	spec := m.specMatch()
 	keep := func(nd Node) bool {
-		return mm.Match(nd.FilterableText()) && m.RowFilter.Keep(nodeSubject(nd))
+		return mm.Match(nd.FilterableText()) && m.RowFilter.Keep(nodeSubject(nd)) && (spec == nil || spec(nd))
 	}
 	if m.FlatMatches {
-		return flatMatches(roots, keep, nil)
+		return m.shapeRoots(flatMatches(roots, keep, nil), nil)
 	}
-	return filterNodeSlice(roots, keep)
+	return m.shapeRoots(filterNodeSlice(roots, keep), keep)
 }
 
-// narrowed reports whether the text query or RowFilter narrows the nodes.
-func (m *Model) narrowed() bool { return m.IsFiltered() || m.RowFilter.Active() }
+// narrowed reports whether the text query, RowFilter or the query spec's
+// text and clauses narrow the nodes.
+func (m *Model) narrowed() bool {
+	return m.IsFiltered() || m.RowFilter.Active() || m.Spec.HasFilter()
+}
 
 // filterNodeSlice keeps the nodes that pass keep plus their ancestors, through
 // the generic traits.FilterForest walk.
