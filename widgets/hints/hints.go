@@ -52,6 +52,13 @@ type Target struct {
 	Rect  layout.Rect `json:"rect"`
 	Kind  string      `json:"kind,omitempty"`
 	Value string      `json:"value,omitempty"`
+
+	// Set by TargetsFromView (see targets.go).
+	Owner     string `json:"owner,omitempty"`     // focus stop a pick focuses
+	Index     int    `json:"index,omitempty"`     // KindItem: index in Owner's cursor space
+	Cursor    int    `json:"cursor,omitempty"`    // KindItem: Owner's cursor when taken (-1 none)
+	Place     string `json:"place,omitempty"`     // title of the nearest titled container around it
+	Container string `json:"container,omitempty"` // outermost titled container around it in its layer
 }
 
 // Result is returned by Session.HandleKey and Session.HandleRune.

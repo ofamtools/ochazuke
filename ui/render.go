@@ -57,8 +57,9 @@ func keyOf(th Theme) themeKey {
 }
 
 type cacheEntry struct {
-	key cacheKey
-	buf *buffer.Buffer
+	key   cacheKey
+	buf   *buffer.Buffer
+	items map[string]layout.ItemSet // drawn items, relative to the subtree's origin
 }
 
 // Renderer renders ViewNode trees and keeps an LRU cache of subtree buffers.
@@ -117,21 +118,22 @@ func (r *Renderer) Reset() {
 	r.scrollMemos = nil
 }
 
-func (r *Renderer) get(k cacheKey) *buffer.Buffer {
+func (r *Renderer) get(k cacheKey) *cacheEntry {
 	if el, ok := r.items[k]; ok {
 		r.lru.MoveToFront(el)
-		return el.Value.(*cacheEntry).buf
+		return el.Value.(*cacheEntry)
 	}
 	return nil
 }
 
-func (r *Renderer) put(k cacheKey, b *buffer.Buffer) {
+func (r *Renderer) put(k cacheKey, b *buffer.Buffer, items map[string]layout.ItemSet) {
 	if el, ok := r.items[k]; ok {
-		el.Value.(*cacheEntry).buf = b
+		e := el.Value.(*cacheEntry)
+		e.buf, e.items = b, items
 		r.lru.MoveToFront(el)
 		return
 	}
-	r.items[k] = r.lru.PushFront(&cacheEntry{key: k, buf: b})
+	r.items[k] = r.lru.PushFront(&cacheEntry{key: k, buf: b, items: items})
 	for r.lru.Len() > r.max {
 		last := r.lru.Back()
 		delete(r.items, last.Value.(*cacheEntry).key)
@@ -181,6 +183,7 @@ func (r *Renderer) Render(root ViewNode, theme Theme, focusID string, w, h int) 
 	c.flushOverlays()
 
 	solved = finalizeSolved(solved, c.merges, b.userFocus)
+	solved.Items = c.items
 	return Frame{ANSI: paintCanvas(buf.String(), r.st.canvas()), Cursor: buf.Cursor}, solved
 }
 
@@ -222,6 +225,9 @@ type ctx struct {
 
 	overlays []*rnode
 	merges   []mergeRec
+
+	leaf  *leafItems                // notes of the leaf being drawn
+	items map[string]layout.ItemSet // drawn items, in solved coordinates
 }
 
 func (c *ctx) local(r layout.Rect) layout.Rect {
@@ -260,12 +266,14 @@ func (c *ctx) draw(rn *rnode) {
 			preOff, preOK := c.r.peekScroll(n.ID, sKey)
 			k.scroll = scrollCacheKey{c.r.ScrollOff, c.r.StatelessScrollFollow, preOK, preOff, sKey}
 		}
+		origin := c.solved.Rects[rn.id]
 		if cached := c.r.get(k); cached != nil {
 			c.r.Stats.CacheHits++
 			if statefulLeaf {
 				c.r.touchScroll(n.ID)
 			}
-			c.buf.Blit(cached, lr)
+			c.buf.Blit(cached.buf, lr)
+			c.mergeItems(cached.items, origin.X, origin.Y, nil)
 			return
 		}
 		c.r.Stats.CacheMisses++
@@ -275,7 +283,8 @@ func (c *ctx) draw(rn *rnode) {
 			postOff, postOK := c.r.peekScroll(n.ID, sKey)
 			k.scroll = scrollCacheKey{c.r.ScrollOff, c.r.StatelessScrollFollow, postOK, postOff, sKey}
 		}
-		c.r.put(k, sub.buf)
+		c.r.put(k, sub.buf, relativeItems(sub.items, origin.X, origin.Y))
+		c.mergeItems(sub.items, 0, 0, nil)
 		c.buf.Blit(sub.buf, lr)
 		return
 	}

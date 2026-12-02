@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Drawn items: `layout.Solved.Items` (`map[string]layout.ItemSet`, each with
+  `Cursor` and `[]layout.Item{Index, Rect, Text}`) lists the rows, entries and
+  fields that `ui.Render` drew inside tables, trees, forms and pickers, at
+  their screen cells and in each node's own cursor space. Kept through the
+  subtree cache and scroll viewports.
+- Focus hints over everything on screen: `hints.TargetsFromView(tree, solved,
+  focusID)` walks the view tree once and returns a labelled target for every
+  titled container holding focus stops (`KindContainer`), every focus stop
+  (`KindFocus`) and every drawn row or field (`KindItem`), in reading order.
+  `Target` gains `Owner`, `Index`, `Cursor`, `Place` and `Container`;
+  `Target.Steps()` gives the commands that land on it (`focus.to` plus
+  `motion.down`/`motion.up` with a count); `hints.Locate`, `PaintLocated` and
+  `RenderLocated` paint labels where rows are drawn now. `ViewOverlay`
+  prefixes an entry with its `Place` when set.
+- `tea.Shell.Decorate(ui.Frame, layout.Solved) ui.Frame`: an optional hook that
+  rewrites each rendered frame before it is shown and recorded.
 - Row-filter hook: `traits.RowFilter` (`Key`, `Label`, `Match func(RowSubject) bool`)
   and `traits.RowFilterable`, implemented by `table.Model`, `tree.Model` and
   `picker.Model` (`RowFilter` field, `SetRowFilter`, `ActiveRowFilter`). An app

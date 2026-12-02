@@ -78,12 +78,32 @@ type ScrollInfo struct {
 	ChildRects map[string]Rect
 }
 
+// Item is one drawn row, entry or field inside a node: its index in the
+// node's own cursor space (the index the node's "selected"/"active" prop
+// counts in), the screen cells of its first drawn line, and its plain text.
+type Item struct {
+	Index int    `json:"index"`
+	Rect  Rect   `json:"rect"`
+	Text  string `json:"text,omitempty"`
+}
+
+// ItemSet lists the items a node drew this frame, in drawing order, and the
+// node's cursor in the same index space (-1 when it has none).
+type ItemSet struct {
+	Cursor int    `json:"cursor"`
+	Items  []Item `json:"items,omitempty"`
+}
+
 // Solved holds the geometry and focus navigation outputs produced by Solve.
 type Solved struct {
 	Rects      map[string]Rect       // outer Rect per node ID
 	InnerRects map[string]Rect       // content Rect after border + padding
 	FocusOrder []string              // focusable IDs in visual order (top-to-bottom, left-to-right)
 	Scrolls    map[string]ScrollInfo // scroll geometry per rendered KindScroll node ID
+	// Items holds, per node ID, the rows, entries or fields the renderer drew
+	// inside that node (tables, trees, forms, pickers), so a row is as
+	// addressable on screen as a node. Filled by ui.Render, not by Solve.
+	Items map[string]ItemSet
 
 	// hits records visible non-empty-ID nodes in painter's order (base DFS
 	// followed by overlays bottom-to-top) for HitTest reverse traversal.

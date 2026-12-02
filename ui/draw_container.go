@@ -493,6 +493,7 @@ func (c *ctx) drawScroll(rn *rnode, lr layout.Rect) {
 			ChildRects: childRects,
 		}
 	}
+	c.mergeItems(win.items, dx, dy, &view)
 	rec := mergeRec{owner: rn.id, rects: map[string]layout.Rect{}, inner: map[string]layout.Rect{}, scrolls: scrolls}
 	for id, r := range sub.Rects {
 		if cr, ok := clipRect(layout.Rect{X: r.X + dx, Y: r.Y + dy, W: r.W, H: r.H}, view); ok {

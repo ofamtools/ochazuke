@@ -266,6 +266,8 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 
 	var out []string
 	var cur *buffer.Cursor
+	var fieldLines []itemLine // first line of each visual row, before windowing
+	c.noteCursor(active)
 	ctlStart, ctlEnd := 0, 0 // line range [ctlStart, ctlEnd] of the active row
 	for i, vr := range vrows {
 		f := vr.field
@@ -305,6 +307,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		if i == active {
 			ctlStart = len(out)
 		}
+		fieldLines = append(fieldLines, itemLine{index: i, line: len(out), text: fieldText(f.Name)})
 
 		if vr.isAdd {
 			var label string
@@ -380,6 +383,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		out = append(out, "  "+c.st.t("key", "⏎")+" "+c.st.t("muted", strings.ToLower(submit)))
 	}
 	if h <= 0 || len(out) <= h {
+		c.noteFormFields(fieldLines, 0, len(out))
 		return out, cur
 	}
 
@@ -398,6 +402,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		anchor = cur.Y
 	}
 	start := min(max(0, anchor+1-avail), max(0, len(rows)-avail))
+	c.noteFormFields(fieldLines, start, avail)
 	win := append(append([]string{}, rows[start:min(len(rows), start+avail)]...), foot...)
 	if cur != nil {
 		cur.Y -= start
@@ -406,6 +411,16 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		}
 	}
 	return win, cur
+}
+
+// noteFormFields notes the visual rows whose first line falls inside the
+// window [start, start+avail) of the form's lines.
+func (c *ctx) noteFormFields(lines []itemLine, start, avail int) {
+	for _, l := range lines {
+		if l.line >= start && l.line < start+avail {
+			c.noteItem(l.index, l.line-start, l.text)
+		}
+	}
 }
 
 // formControl renders a field's value area, aw columns wide from the value

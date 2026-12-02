@@ -24,6 +24,9 @@ func (c *ctx) drawLeaf(rn *rnode, lr layout.Rect) {
 	}
 	var out []string
 	var cur *buffer.Cursor
+	notes := &leafItems{cursor: -1}
+	c.leaf = notes
+	defer func() { c.leaf = nil; c.keepItems(rn, ir, notes) }()
 	switch n.Kind {
 	case KindText:
 		out = c.textLines(rn, ir.W)
@@ -661,6 +664,7 @@ func (c *ctx) tableLines(rn *rnode, w, h int) []string {
 	vTo, hasVTo := n.propInt("visualTo")
 	hasVisual := hasVFrom && hasVTo && vFrom <= vTo
 	start := c.windowStart(rn, len(rows), rowsH, sel)
+	c.noteCursor(sel)
 	rule := strings.Repeat("─", w)
 	if len(rows) > rowsH && w > 12 {
 		pos := " " + itoa(min(len(rows), start+rowsH)) + "/" + itoa(len(rows)) + " "
@@ -677,6 +681,7 @@ func (c *ctx) tableLines(rn *rnode, w, h int) []string {
 			rowActiveLink = activeLink
 		}
 		pr := parseTableRowWith(rows[i], cols, rowActiveLink)
+		c.noteItem(i, 2+i-start, sliceAt(pr.cells, 0))
 		c := c.withRowToken(n, pr.rowToken, rowSelected(i, sel, hasVisual, vFrom, vTo))
 		if pr.rich {
 			switch {

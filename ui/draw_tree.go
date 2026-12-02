@@ -808,6 +808,7 @@ func (c *ctx) renderTreeWindow(rn *rnode, rows []treeRow, rowStarts, rowEnds []i
 			inVis := hasVisual && !rows[i].spacer && rows[i].itemIdx >= vFrom && rows[i].itemIdx <= vTo
 			rLines, _, _, _ = c.semanticTreeRowLines(rn, rows[i], i == selRow, inVis, wrap, w)
 		}
+		c.noteTreeRow(&rows[i], rowStarts[i]-visStart)
 		lo := max(0, visStart-rowStarts[i])
 		hi := min(len(rLines), visEnd-rowStarts[i])
 		if lo < hi {
@@ -817,9 +818,18 @@ func (c *ctx) renderTreeWindow(rn *rnode, rows []treeRow, rowStarts, rowEnds []i
 	return win
 }
 
+// noteTreeRow notes row r, starting on output line line, as a drawn item
+// (spacer rows are not items).
+func (c *ctx) noteTreeRow(r *treeRow, line int) {
+	if !r.spacer {
+		c.noteItem(r.itemIdx, line, r.label)
+	}
+}
+
 func (c *ctx) treeLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	rows := treeRows(rn.n)
 	selItem := selectedOf(rn.n)
+	c.noteCursor(selItem)
 	selRow := -1
 	for i, r := range rows {
 		if !r.spacer && r.itemIdx == selItem {
@@ -845,6 +855,7 @@ func (c *ctx) treeLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		var out []string
 		var cur *buffer.Cursor
 		for i := start; i < min(len(rows), start+h); i++ {
+			c.noteTreeRow(&rows[i], i-start)
 			inVis := hasVisual && !rows[i].spacer && rows[i].itemIdx >= vFrom && rows[i].itemIdx <= vTo
 			rLines, cx, cl, hasCur := c.semanticTreeRowLines(rn, rows[i], i == selRow, inVis, false, w)
 			if hasCur {

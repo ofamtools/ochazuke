@@ -1,6 +1,7 @@
 package hints
 
 import (
+	"cmp"
 	"fmt"
 	"hash/fnv"
 	"strconv"
@@ -49,12 +50,63 @@ func PaintOverlay(buf *buffer.Buffer, s *Session, style ...OverlayStyle) {
 	if buf == nil || s == nil || !s.active || buf.Width() <= 0 || buf.Height() <= 0 {
 		return
 	}
-	st := DefaultOverlayStyle()
-	if len(style) > 0 {
-		st = style[0]
+	paintPlacements(buf, s.Placements(), pickStyle(style))
+}
+
+// PaintLocated paints the remaining targets that keep accepts (all when keep
+// is nil) where solved draws them now (see Locate), so labels on rows follow
+// the rows when the view redraws while hints are up.
+func PaintLocated(buf *buffer.Buffer, s *Session, solved layout.Solved, keep func(Target) bool, style ...OverlayStyle) {
+	if buf == nil || s == nil || !s.active || buf.Width() <= 0 || buf.Height() <= 0 {
+		return
 	}
-	w, h := buf.Width(), buf.Height()
+	var out []Placement
 	for _, p := range s.Placements() {
+		if keep != nil && !keep(p.Target) {
+			continue
+		}
+		r, ok := Locate(p.Target, solved)
+		if !ok {
+			continue
+		}
+		p.X, p.Y = r.X, r.Y
+		out = append(out, p)
+	}
+	paintPlacements(buf, out, pickStyle(style))
+}
+
+// RenderLocated is PaintLocated over an already-rendered ANSI frame of size
+// w x h; it returns the resulting ANSI string.
+func RenderLocated(baseANSI string, w, h int, s *Session, solved layout.Solved, keep func(Target) bool, style ...OverlayStyle) string {
+	if w <= 0 || h <= 0 || s == nil || !s.active {
+		return baseANSI
+	}
+	buf := frameBuffer(baseANSI, w, h)
+	PaintLocated(buf, s, solved, keep, style...)
+	return buf.String()
+}
+
+func pickStyle(style []OverlayStyle) OverlayStyle {
+	if len(style) > 0 {
+		return style[0]
+	}
+	return DefaultOverlayStyle()
+}
+
+func frameBuffer(baseANSI string, w, h int) *buffer.Buffer {
+	buf := buffer.New(w, h)
+	for y, line := range strings.Split(baseANSI, "\n") {
+		if y >= h {
+			break
+		}
+		buf.SetLine(y, line)
+	}
+	return buf
+}
+
+func paintPlacements(buf *buffer.Buffer, placements []Placement, st OverlayStyle) {
+	w, h := buf.Width(), buf.Height()
+	for _, p := range placements {
 		if p.Y < 0 || p.Y >= h || p.X >= w {
 			continue
 		}
@@ -108,13 +160,7 @@ func RenderOverlay(baseANSI string, w, h int, s *Session, style ...OverlayStyle)
 	if w <= 0 || h <= 0 || s == nil || !s.active {
 		return baseANSI
 	}
-	buf := buffer.New(w, h)
-	for y, line := range strings.Split(baseANSI, "\n") {
-		if y >= h {
-			break
-		}
-		buf.SetLine(y, line)
-	}
+	buf := frameBuffer(baseANSI, w, h)
 	PaintOverlay(buf, s, style...)
 	return buf.String()
 }
@@ -189,8 +235,8 @@ func (s *Session) ViewOverlay(id string) ui.ViewNode {
 		if desc == "" {
 			desc = p.Target.ID
 		}
-		if p.Target.Kind != "" {
-			desc = p.Target.Kind + " · " + desc
+		if where := cmp.Or(p.Target.Place, p.Target.Kind); where != "" {
+			desc = where + " · " + desc
 		}
 		line := badge + " " + desc
 		bRunes := utf8.RuneCountInString(badge)

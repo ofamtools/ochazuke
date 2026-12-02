@@ -15,6 +15,7 @@ import (
 
 	"ofam.dev/ochazuke/buffer"
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/layout"
 	"ofam.dev/ochazuke/recorder"
 	"ofam.dev/ochazuke/ui"
 )
@@ -53,6 +54,10 @@ type Shell struct {
 	OnPassThrough func(core.PassToWidgetEffect) tea.Cmd
 	OnEmit        func(core.Command) tea.Cmd
 	OnCustom      func(core.CustomEffect) tea.Cmd
+	// Decorate, when set, rewrites each rendered frame, given the frame's
+	// solved geometry, before it is shown and recorded (for example to paint
+	// labels over the rows and fields the renderer drew).
+	Decorate func(ui.Frame, layout.Solved) ui.Frame
 	// DisableMouse turns off mouse reporting in the view.
 	DisableMouse bool
 	// KeepRemovedFocus keeps the focus on a node that left the view tree. By
@@ -359,6 +364,9 @@ func (sh *Shell) render() {
 			f.FocusID = next
 			sh.State = sh.State.WithActiveFrame(f)
 			fr, solved = sh.Renderer.Render(tree, sh.Theme, next, sh.W, sh.H)
+		}
+		if sh.Decorate != nil {
+			fr = sh.Decorate(fr, solved)
 		}
 		frame, sh.State.Layout = fr, solved
 		sh.Stats.CacheHits, sh.Stats.CacheMisses = sh.Renderer.Stats.CacheHits, sh.Renderer.Stats.CacheMisses

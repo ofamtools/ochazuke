@@ -66,10 +66,12 @@ func (c *ctx) pickerLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	rowsH := h - 1
 	sel := selectedOf(n)
 	start := windowStart(n, len(items), rowsH, sel)
+	c.noteCursor(sel)
 	mode := n.propString("matchMode")
 	matcher, _ := traits.CompileFilter(query, traits.MatchMode(mode), traits.FilterConfig{})
 	for i := start; i < min(len(items), start+rowsH); i++ {
 		it := items[i]
+		c.noteItem(i, 1+i-start, it.label)
 		c := c.withRowToken(n, it.rowToken, i == sel)
 		ts := c.rowStyle(rn, i == sel)
 		hit := matcher.MatchRunes(it.label)

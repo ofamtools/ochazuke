@@ -153,7 +153,6 @@ var legacyCyclomaticCeilings = map[string]int{
 	"widgets/hints/hints.go:(*Session).handleRune":              27,
 	"widgets/hints/hints.go:GenerateLabels":                     17,
 	"widgets/hints/hints.go:NewSession":                         14,
-	"widgets/hints/overlay.go:PaintOverlay":                     18,
 	"widgets/input/copymode.go:(*CopyMode).allowKey":            27,
 	"widgets/input/copymode.go:(*CopyMode).handleKeyText":       19,
 	"widgets/input/copymode.go:(*CopyMode).jumpSearch":          16,
