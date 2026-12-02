@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.30.0
 
 - Boolean badge: `form.Model.BoolStyle` (`checkbox` default, `badge`)
   draws bool fields as an on/off badge; `form.Model.FieldStyles` gives a
