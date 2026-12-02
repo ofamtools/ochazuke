@@ -247,6 +247,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	_, hasEditing := n.prop("editing")
 	editing := n.propBool("editing")
 	wrap := n.propBool("wrap")
+	fs := formStyleOf(n)
 	showCursor := editing || hasCursor || !hasEditing
 	lw := formLabelWidth(fields, values)
 	x0 := lw + 2 // value column: mark, space, name, required mark, space
@@ -342,7 +343,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 				fieldCursor = cursorPos
 			}
 			baseY := len(out)
-			bodyLines, cx, cy := c.formControl(f, vr.value, on, editing, showCursor, wrap, max(0, w-x0), placeholder, inline, fieldCursor)
+			bodyLines, cx, cy := c.formControl(f, vr.value, on, editing, showCursor, wrap, max(0, w-x0), placeholder, inline, fieldCursor, fs)
 			for li, body := range bodyLines {
 				if li == 0 {
 					out = append(out, label+body)
@@ -429,34 +430,13 @@ func (c *ctx) noteFormFields(lines []itemLine, start, avail int) {
 // horizontally to keep the cursor in view while focused. It returns the
 // rendered lines and the cursor (col, line) relative to the value column, or
 // cx = -1 when the field has no text cursor.
-func (c *ctx) formControl(f core.ParamSpec, val any, on, editing, showCursor, wrap bool, aw int, placeholder, inlineErr string, cursor int) ([]string, int, int) {
+func (c *ctx) formControl(f core.ParamSpec, val any, on, editing, showCursor, wrap bool, aw int, placeholder, inlineErr string, cursor int, fs formStyle) ([]string, int, int) {
 	tail := ""
 	if inlineErr != "" {
 		tail = " ✗ " + inlineErr
 	}
-	// The active enum or toggle sits on the input.focus background and keeps
-	// its selected (accent) versus unselected (muted) foreground.
-	var hl ToneStyle
-	if on {
-		hl = ToneStyle{Bg: c.st.tone("input.focus").Bg}
-	}
-	switch {
-	case len(f.Enum) > 0:
-		parts := make([]string, len(f.Enum))
-		for k, opt := range f.Enum {
-			if anyString(val) == opt {
-				parts[k] = c.st.paint("(•) "+fieldText(opt), mergeTone(mergeTone(c.st.tone("accent"), ToneStyle{Bold: true}), hl))
-			} else {
-				parts[k] = c.st.paint("( ) "+fieldText(opt), mergeTone(c.st.tone("muted"), hl))
-			}
-		}
-		return []string{strings.Join(parts, c.st.paint("  ", hl)) + c.st.t("error", tail)}, -1, 0
-	case f.Type == core.ParamBool:
-		box := c.st.paint("[ ]", mergeTone(c.st.tone("muted"), hl))
-		if b, _ := val.(bool); b || anyString(val) == "true" {
-			box = c.st.paint("[x]", mergeTone(c.st.tone("accent"), hl))
-		}
-		return []string{box + c.st.t("error", tail)}, -1, 0
+	if line, ok := c.formChoiceControl(f, val, on, tail, fs); ok {
+		return []string{line}, -1, 0
 	}
 	iw, tail := formTextInputWidth(aw, inlineErr)
 	if iw <= 0 {

@@ -233,21 +233,10 @@ func (m *FormModal) Handle(cmd core.Command) Result {
 		return Result{}
 	}
 
+	if res, ok := m.handlePick(fr); ok {
+		return res
+	}
 	switch {
-	case fr.PickPath != nil:
-		if m.opts.OnPickPath != nil {
-			res := m.opts.OnPickPath(*fr.PickPath, currentFieldValue(m.fm, fr.PickPath.Field))
-			res.Handled = true
-			return res
-		}
-		return Result{Handled: true, Mode: m.Mode()}
-	case fr.PickRef != nil:
-		if m.opts.OnPickRef != nil {
-			res := m.opts.OnPickRef(*fr.PickRef)
-			res.Handled = true
-			return res
-		}
-		return Result{Handled: true, Mode: m.Mode()}
 	case fr.HasDiscardedDraft:
 		if m.opts.OnDraftDiscard != nil {
 			res := m.opts.OnDraftDiscard(fr.DiscardedDraftIdx)
@@ -352,6 +341,8 @@ func isFormCommitChange(cmdID string, wasEditing bool) bool {
 
 // activateFormCommand maps CmdFormActivate to the concrete form command for
 // the currently focused row (submit row, add row, bool/enum toggle, path/ref pick, or edit).
+// An enum field picks through form.pick from a binding row (see BindingRows
+// in widgets/form), so form.activate keeps cycling it.
 func activateFormCommand(fm *form.Model) string {
 	if fm == nil {
 		return form.CmdEdit

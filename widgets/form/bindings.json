@@ -1,0 +1,4 @@
+[
+  {"scope": "form", "mode": "form", "keys": ["enter"], "command": "form.pick", "hint": "choose",
+   "when": "facts.fieldKind == \"enum\" && facts.fieldStyle != \"badge\" && !facts.onAddRow && settings.form.enumAutocomplete != false"}
+]

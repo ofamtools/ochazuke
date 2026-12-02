@@ -26,6 +26,7 @@ var formSpecs = []core.ParamSpec{
 func newForm() *form.Model {
 	m := form.New("Deploy a service", formSpecs, nil)
 	m.SubmitLabel = "Deploy"
+	m.BoolStyle = form.BoolStyleBadge // tls draws as an on/off badge (badge.on / badge.off)
 	return m
 }
 

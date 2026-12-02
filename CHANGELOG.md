@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased
+
+- Boolean badge: `form.Model.BoolStyle` (`checkbox` default, `badge`)
+  draws bool fields as an on/off badge; `form.Model.FieldStyles` gives a
+  field per-field presentation data (`FieldStyle{Display: "badge", On, Off,
+  OnLabel, OffLabel}`), so a two-state enum draws as a badge and
+  `form.toggle` moves it between `On` and `Off`. `form.ToggleBadge` /
+  `ui.ToggleBadge` build the same badge for rows outside a form. New theme
+  tokens `badge.on`, `badge.off` and `badge.ref` in every built-in theme.
+  Form facts `fieldStyle`, `boolStyle`, `enumStyle`; props `boolStyle`,
+  `enumStyle`, `fieldStyles`.
+- Enum autocomplete: `form.pick` on an enum field returns
+  `FormResult.PickEnum` (`form.EnumRequest`); `modal.FormModal` answers it
+  with `modal.EnumPicker`, a type-to-filter picker (pinned "unset" row when
+  the field is optional) that sets the field through
+  `form.Model.SetChoice` and runs `OnChange`. `form.BindingRows()`
+  (embedded `widgets/form/bindings.json`) binds enter on an enum field to
+  `form.pick`, guarded by `settings.form.enumAutocomplete != false`;
+  `form.cycle`/`form.toggle` still cycle. `form.Model.EnumStyle = "value"`
+  draws only the chosen value with a `▾`.
+- Nested picker stack: `modal.NestedModal` (`modal.NewNested`) holds
+  levels; a level's `Result.Push` opens inside it, a level's `Close` closes
+  only that level, so esc walks out one level at a time and picks never
+  close the levels under them. Layouts `columns` (default; the focus border
+  sits on the innermost column and moves outward as levels close) and
+  `stack` (innermost only, breadcrumb title). `CloseAll` finishes the whole
+  stack. A nested level that is itself a `NestedModal` draws in line.
+- Ref picker: `modal.NewRefPicker(RefPickerOptions)`: kind first, then a
+  record of that kind (`StartKind` opens on the records); single fields are
+  set, many-valued fields add/remove (enter or space); `refpicker.remove`
+  (`x`) and `refpicker.clear` (`X`) from `modal.BindingRows()`, specs from
+  `modal.CommandSpecs()`. Data comes from the app's `modal.RefResolver`
+  (`RefKindChoices`, `RefItems`; optional `RefTitler`); every change is a
+  `modal.RefChange` to `OnChange`. Current refs show as chips
+  (`modal.RefChips`, tone `ref`). `CloseOnPick` closes all levels on a pick
+  (default: stay open).
+
 ## v1.29.0
 
 - Search trait (`traits/search.go`): `TraitSearch`, `SearchState` (query,

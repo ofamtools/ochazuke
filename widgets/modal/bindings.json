@@ -1,0 +1,6 @@
+[
+  {"scope": "refpicker", "mode": "picker", "keys": ["x"], "command": "refpicker.remove", "hint": "remove",
+   "when": "facts.refLevel == \"record\""},
+  {"scope": "refpicker", "mode": "picker", "keys": ["X"], "command": "refpicker.clear", "hint": "clear all",
+   "when": "facts.refSelected > 0"}
+]

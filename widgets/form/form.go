@@ -73,7 +73,7 @@ const (
 	CmdCycle        = "form.cycle"  // Args dir: -1 or 1
 	CmdInsert       = "form.insert" // Args text
 	CmdBackspace    = "form.backspace"
-	CmdPick         = "form.pick"          // request a picker for the active path/ref field
+	CmdPick         = "form.pick"          // request a picker for the active path, ref or enum field
 	CmdSet          = "form.set"           // Args field, value
 	CmdDraftPrev    = "form.draft.prev"    // step backward into newest -> older drafts
 	CmdDraftNext    = "form.draft.next"    // step forward toward newer drafts -> live working state
@@ -88,6 +88,7 @@ type FormResult struct {
 	Cancelled         bool
 	PickPath          *PathRequest
 	PickRef           *RefRequest
+	PickEnum          *EnumRequest
 	Values            map[string]any // typed values when Submitted
 	ErrorFields       []string       // fields failing validation on a rejected submit
 	DiscardedDraftIdx int
@@ -136,6 +137,15 @@ type Model struct {
 
 	// ShowAllFields bypasses VisibleWhen predicates so every field is shown.
 	ShowAllFields bool
+
+	// BoolStyle and EnumStyle choose how bool and enum fields are drawn
+	// (BoolStyleCheckbox or BoolStyleBadge; EnumStyleRadio or
+	// EnumStyleValue). "" keeps the defaults, checkbox and radio.
+	BoolStyle string
+	EnumStyle string
+	// FieldStyles holds per-field presentation data keyed by field name,
+	// for example an enum field drawn and toggled as a badge.
+	FieldStyles map[string]FieldStyle
 
 	compiledWhen map[string]expr.Expr
 	line         input.Line
@@ -529,6 +539,9 @@ func (m *Model) ToggleBool() {
 	if !ok {
 		return
 	}
+	if m.toggleStyled() {
+		return
+	}
 	switch KindFor(s) {
 	case KindBool:
 		if row.Kind == rowItem {
@@ -769,14 +782,7 @@ func (m *Model) HandleCommand(cmd core.Command) (FormResult, bool) {
 	case CmdSet:
 		m.SetValue(cmd.Arg("field"), cmd.Args["value"])
 	case CmdPick:
-		if s, ok := m.ActiveField(); ok {
-			switch KindFor(s) {
-			case KindPath:
-				return FormResult{PickPath: &PathRequest{Field: s.Name, Repeatable: s.Repeatable}}, true
-			case KindRef:
-				return FormResult{PickRef: &RefRequest{Field: s.Name, RefKinds: s.RefKinds, SourceQuery: s.SourceQuery, Repeatable: s.Repeatable}}, true
-			}
-		}
+		return m.pickRequest(), true
 	case CmdItemAdd:
 		m.AddItem()
 	case CmdItemRemove:
@@ -833,6 +839,9 @@ func (m *Model) View(id string) ui.ViewNode {
 		"errors":      errs,
 		"editing":     m.Editing,
 		"wrap":        m.Wrap,
+		"boolStyle":   m.BoolStyle,
+		"enumStyle":   m.EnumStyle,
+		"fieldStyles": m.fieldStylesProp(),
 	}
 	if m.Editing {
 		props["cursor"] = m.Cursor()
@@ -849,6 +858,9 @@ func (m *Model) View(id string) ui.ViewNode {
 		"onAddRow":     m.OnAddRow(),
 		"itemIndex":    m.ActiveItemIndex(),
 		"visibleCount": len(visFields),
+	}
+	for k, v := range m.styleFacts(active) {
+		facts[k] = v
 	}
 	if m.SubmitRow {
 		props["submitRow"] = true
@@ -874,6 +886,9 @@ func (m *Model) cacheKey() uint64 {
 	w(strconv.FormatBool(m.SubmitRow))
 	w(strconv.FormatBool(m.Wrap))
 	w(strconv.FormatBool(m.ShowAllFields))
+	w(m.BoolStyle)
+	w(m.EnumStyle)
+	w(fmt.Sprint(m.fieldStylesProp()))
 	w(strconv.Itoa(m.ActiveIdx))
 	w(strconv.FormatBool(m.Editing))
 	w(strconv.FormatBool(m.Dirty))
