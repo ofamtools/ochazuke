@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Trait and component descriptors are library data: `traits/traits.json`
+  with `traits.Specs()` (name, description, facts for every trait) and
+  `ui/components.json` with `ui.ComponentSpecs()` (kind, description,
+  traits, facts, props for every `ui.Kind*`), plus `ParseSpecs` and
+  `ParseComponentSpecs` for apps that load their own. A test fails when a
+  `Trait*` or `Kind*` constant has no descriptor.
+
 ## v1.29.0
 
 - Search trait (`traits/search.go`): `TraitSearch`, `SearchState` (query,

@@ -1,0 +1,552 @@
+{
+  "vstack": {
+    "description": "Vertical stack: children top to bottom, sized by their box constraints and flex weights.",
+    "traits": [],
+    "facts": [],
+    "props": []
+  },
+  "hstack": {
+    "description": "Horizontal stack: children left to right, sized by their box constraints and flex weights.",
+    "traits": [],
+    "facts": [],
+    "props": []
+  },
+  "split": {
+    "description": "Two panes divided by a ratio; the first child takes the ratio of the space.",
+    "traits": [],
+    "facts": [],
+    "props": [
+      {
+        "name": "axis",
+        "type": "string",
+        "description": "vertical (also v, stacked, rows) stacks the panes; anything else puts them side by side."
+      }
+    ]
+  },
+  "grid": {
+    "description": "Grid of children in columns, from an explicit column count or a minimum column width; cards in one row share the tallest height.",
+    "traits": [],
+    "facts": [],
+    "props": []
+  },
+  "tabs": {
+    "description": "Tab strip over children; only the active child is drawn.",
+    "traits": [],
+    "facts": [],
+    "props": [
+      {
+        "name": "active",
+        "type": "int|string",
+        "description": "Active tab: a child index, id or title; the first child by default."
+      }
+    ]
+  },
+  "panel": {
+    "description": "Bordered container with a title and badges that stacks its children.",
+    "traits": [],
+    "facts": [],
+    "props": []
+  },
+  "scroll": {
+    "description": "Vertical viewport over its children that remembers its offset across frames and follows focus.",
+    "traits": [
+      "scroll"
+    ],
+    "facts": [],
+    "props": [
+      {
+        "name": "offset",
+        "type": "int",
+        "description": "Explicit drawn offset."
+      },
+      {
+        "name": "followTail",
+        "type": "bool",
+        "description": "Pin the view to the end of the content."
+      },
+      {
+        "name": "scrollOff",
+        "type": "int",
+        "description": "Focus-follow padding in rows."
+      },
+      {
+        "name": "followStateless",
+        "type": "bool",
+        "description": "Use the original stateless focus follow."
+      },
+      {
+        "name": "scrollKey",
+        "type": "string",
+        "description": "Content identity: a new key drops the remembered offset."
+      },
+      {
+        "name": "scrollAnchor",
+        "type": "bool",
+        "description": "Anchor the offset to an item's identity (default true)."
+      },
+      {
+        "name": "anchorFact",
+        "type": "string",
+        "description": "Fact that marks the current item when focus is elsewhere (default active)."
+      }
+    ]
+  },
+  "overlay": {
+    "description": "Modal box drawn over the page, sized by percentage or fixed box, with a border, title and badges.",
+    "traits": [],
+    "facts": [],
+    "props": [
+      {
+        "name": "anchorId",
+        "type": "string",
+        "description": "Id of the node the overlay anchors to."
+      },
+      {
+        "name": "widthPct",
+        "type": "int",
+        "description": "Width as a percentage of the page (default 60)."
+      },
+      {
+        "name": "heightPct",
+        "type": "int",
+        "description": "Height as a percentage of the page."
+      }
+    ]
+  },
+  "card": {
+    "description": "Titled, badged block with an optional summary and a footer of action hints; its border style follows the density.",
+    "traits": [],
+    "facts": [],
+    "props": [
+      {
+        "name": "summary",
+        "type": "string",
+        "description": "Muted summary text under the head."
+      },
+      {
+        "name": "cardBorder",
+        "type": "string",
+        "description": "Border style: subtle, minimal, rounded or none; the renderer default when unset."
+      }
+    ]
+  },
+  "text": {
+    "description": "Wrapped text with tone spans or inline runs.",
+    "traits": [],
+    "facts": [],
+    "props": [
+      {
+        "name": "text",
+        "type": "string",
+        "description": "Plain text."
+      },
+      {
+        "name": "runs",
+        "type": "array",
+        "description": "Inline runs, compiled to text and tone spans."
+      },
+      {
+        "name": "spans",
+        "type": "array",
+        "description": "Extra tone spans over the text."
+      },
+      {
+        "name": "activeLink",
+        "type": "int",
+        "description": "Index of the highlighted link in runs."
+      },
+      {
+        "name": "focusedText",
+        "type": "string",
+        "description": "Text shown instead while the node has focus."
+      }
+    ]
+  },
+  "markdown": {
+    "description": "Rendered Markdown with headings, lists, tables, code and links, and active-link and checkbox highlighting.",
+    "traits": [],
+    "facts": [],
+    "props": [
+      {
+        "name": "markdown",
+        "type": "string",
+        "description": "Markdown source."
+      },
+      {
+        "name": "activeLink",
+        "type": "int",
+        "description": "Index of the highlighted link."
+      },
+      {
+        "name": "activeCheck",
+        "type": "int",
+        "description": "Index of the highlighted checkbox."
+      }
+    ]
+  },
+  "table": {
+    "description": "Columns and rows with a selected row and cell, visual-range highlight and a windowed viewport. Collection kind: carries filter, scroll, nav and select.",
+    "traits": [
+      "nav",
+      "scroll",
+      "filter",
+      "select"
+    ],
+    "facts": [
+      {
+        "name": "collection",
+        "type": "bool",
+        "description": "Derived: true for table, tree and picker nodes; trait rows read it to choose filter or search. A fact the node sets itself wins."
+      }
+    ],
+    "props": [
+      {
+        "name": "columns",
+        "type": "array",
+        "description": "Columns, each a title or an object with key, title, width and align."
+      },
+      {
+        "name": "rows",
+        "type": "array",
+        "description": "Rows keyed by column key."
+      },
+      {
+        "name": "selected",
+        "type": "int",
+        "description": "Selected row."
+      },
+      {
+        "name": "selectedCol",
+        "type": "int",
+        "description": "Selected column."
+      },
+      {
+        "name": "visualFrom",
+        "type": "int",
+        "description": "First row of the visual range."
+      },
+      {
+        "name": "visualTo",
+        "type": "int",
+        "description": "Last row of the visual range."
+      },
+      {
+        "name": "offset",
+        "type": "int",
+        "description": "First visible row."
+      },
+      {
+        "name": "scrollKey",
+        "type": "string",
+        "description": "Content identity for the remembered offset."
+      },
+      {
+        "name": "activeLink",
+        "type": "int",
+        "description": "Index of the highlighted link in a cell."
+      }
+    ]
+  },
+  "tree": {
+    "description": "Outline of nodes with guides, icons, badges, meta, gutters and inline editing, collapsed and expanded by node. Collection kind: carries filter, scroll, nav and select, and with fold it collapses nodes.",
+    "traits": [
+      "nav",
+      "scroll",
+      "filter",
+      "select",
+      "fold"
+    ],
+    "facts": [
+      {
+        "name": "collection",
+        "type": "bool",
+        "description": "Derived: true for table, tree and picker nodes; trait rows read it to choose filter or search. A fact the node sets itself wins."
+      }
+    ],
+    "props": [
+      {
+        "name": "nodes",
+        "type": "array",
+        "description": "Root nodes; each has a label, children, expanded, tone, icon, badges and meta."
+      },
+      {
+        "name": "selected",
+        "type": "int",
+        "description": "Selected row."
+      },
+      {
+        "name": "guides",
+        "type": "bool",
+        "description": "Draw branch guides (default true)."
+      },
+      {
+        "name": "gapTopLevel",
+        "type": "bool",
+        "description": "Blank line before each top-level node after the first."
+      },
+      {
+        "name": "gutter",
+        "type": "bool",
+        "description": "Show the gutter column."
+      },
+      {
+        "name": "gutterCols",
+        "type": "int",
+        "description": "Number of gutter columns."
+      },
+      {
+        "name": "visualFrom",
+        "type": "int",
+        "description": "First row of the visual range."
+      },
+      {
+        "name": "visualTo",
+        "type": "int",
+        "description": "Last row of the visual range."
+      },
+      {
+        "name": "offset",
+        "type": "int",
+        "description": "First visible row."
+      },
+      {
+        "name": "scrollKey",
+        "type": "string",
+        "description": "Content identity for the remembered offset."
+      },
+      {
+        "name": "wrap",
+        "type": "bool",
+        "description": "Wrap long labels."
+      },
+      {
+        "name": "activeLink",
+        "type": "int",
+        "description": "Index of the highlighted link in a label."
+      }
+    ]
+  },
+  "input": {
+    "description": "Single-line or multi-line text input with a cursor and placeholder.",
+    "traits": [],
+    "facts": [],
+    "props": [
+      {
+        "name": "value",
+        "type": "string",
+        "description": "Current text."
+      },
+      {
+        "name": "cursor",
+        "type": "int",
+        "description": "Cursor position."
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "description": "Text shown when the value is empty."
+      },
+      {
+        "name": "multiline",
+        "type": "bool",
+        "description": "Allow several lines."
+      },
+      {
+        "name": "wrap",
+        "type": "bool",
+        "description": "Soft-wrap multi-line text (default true)."
+      }
+    ]
+  },
+  "form": {
+    "description": "Labelled fields with values, per-field errors, an active field and an optional submit row; field shape is the core parameter spec.",
+    "traits": [],
+    "facts": [],
+    "props": [
+      {
+        "name": "fields",
+        "type": "array",
+        "description": "Field specs (name, type, label, default, required)."
+      },
+      {
+        "name": "values",
+        "type": "object",
+        "description": "Field values by name."
+      },
+      {
+        "name": "errors",
+        "type": "object",
+        "description": "Error text by field name."
+      },
+      {
+        "name": "active",
+        "type": "int|string",
+        "description": "Active field, by index or name."
+      },
+      {
+        "name": "editing",
+        "type": "bool",
+        "description": "The active field is being edited."
+      },
+      {
+        "name": "cursor",
+        "type": "int",
+        "description": "Cursor position in the edited field."
+      },
+      {
+        "name": "wrap",
+        "type": "bool",
+        "description": "Soft-wrap text fields."
+      },
+      {
+        "name": "submitRow",
+        "type": "bool",
+        "description": "Add a submit row after the fields."
+      },
+      {
+        "name": "submitLabel",
+        "type": "string",
+        "description": "Submit row label."
+      }
+    ]
+  },
+  "picker": {
+    "description": "Query line over a list of choices with a cursor and match highlighting. Collection kind: carries filter, scroll, nav and select.",
+    "traits": [
+      "nav",
+      "scroll",
+      "filter",
+      "select"
+    ],
+    "facts": [
+      {
+        "name": "collection",
+        "type": "bool",
+        "description": "Derived: true for table, tree and picker nodes; trait rows read it to choose filter or search. A fact the node sets itself wins."
+      }
+    ],
+    "props": [
+      {
+        "name": "items",
+        "type": "array",
+        "description": "Choices, each a string or an object with label, description, tone, badge and rowToken."
+      },
+      {
+        "name": "query",
+        "type": "string",
+        "description": "Query text."
+      },
+      {
+        "name": "filtering",
+        "type": "bool",
+        "description": "The query line is active."
+      },
+      {
+        "name": "matchMode",
+        "type": "string",
+        "description": "Match mode used to highlight matches."
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "description": "Text shown while the query is empty."
+      },
+      {
+        "name": "cursor",
+        "type": "int",
+        "description": "Cursor choice."
+      }
+    ]
+  },
+  "terminal": {
+    "description": "Terminal surface: ANSI lines from a stream, or a placeholder naming the stream while none are supplied.",
+    "traits": [],
+    "facts": [],
+    "props": [
+      {
+        "name": "ansi",
+        "type": "string",
+        "description": "ANSI text, split into lines."
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "description": "Pre-split ANSI lines."
+      },
+      {
+        "name": "cursor",
+        "type": "object",
+        "description": "Cursor x, y and shape."
+      },
+      {
+        "name": "streamId",
+        "type": "string",
+        "description": "Stream shown by the placeholder."
+      },
+      {
+        "name": "altScreen",
+        "type": "bool",
+        "description": "The stream is on the alternate screen."
+      }
+    ]
+  },
+  "progress": {
+    "description": "Progress bar that fills the available width, with done, active and total counts or a percentage, and a label.",
+    "traits": [],
+    "facts": [],
+    "props": [
+      {
+        "name": "done",
+        "type": "number",
+        "description": "Completed count (value is accepted as the same)."
+      },
+      {
+        "name": "active",
+        "type": "number",
+        "description": "In-progress count."
+      },
+      {
+        "name": "total",
+        "type": "number",
+        "description": "Total count."
+      },
+      {
+        "name": "percent",
+        "type": "number",
+        "description": "Explicit percentage."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "description": "Label beside the bar."
+      },
+      {
+        "name": "labelTone",
+        "type": "string",
+        "description": "Tone of the label (default title)."
+      }
+    ]
+  },
+  "raw": {
+    "description": "Pre-rendered ANSI lines drawn as given, with an optional cursor while focused.",
+    "traits": [],
+    "facts": [],
+    "props": [
+      {
+        "name": "ansi",
+        "type": "string",
+        "description": "ANSI text, split into lines."
+      },
+      {
+        "name": "lines",
+        "type": "array",
+        "description": "Pre-split ANSI lines."
+      },
+      {
+        "name": "cursor",
+        "type": "object",
+        "description": "Cursor x, y and shape."
+      }
+    ]
+  }
+}
