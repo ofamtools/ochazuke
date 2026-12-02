@@ -197,8 +197,6 @@ func (m *Model) handle(key, text string, count int) bool {
 			return m.handleReadline(rl)
 		}
 		switch key {
-		case "backspace":
-			m.typeIn(insertion{backspace: true})
 		case "enter":
 			if m.multiline {
 				m.typeIn(insertion{text: "\n"})

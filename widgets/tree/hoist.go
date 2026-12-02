@@ -32,7 +32,7 @@ func (m *Model) Hoist(id string) bool {
 		return false
 	}
 	m.HoistStack = append(m.HoistStack, id)
-	delete(m.Folded, id)
+	m.unfoldIDs(id)
 	m.Clamp()
 	return true
 }
@@ -49,15 +49,11 @@ func (m *Model) Unhoist() bool {
 		m.HoistStack = nil
 	}
 	if top := m.HoistID(); top != "" {
-		delete(m.Folded, top)
+		m.unfoldIDs(top)
 	}
-	if path := pathIn(m.activeRoots(), prev); len(path) > 0 {
-		for _, anc := range path[:len(path)-1] {
-			delete(m.Folded, anc)
-		}
-		m.SelectedID = prev
+	if !m.Reveal(prev) {
+		m.Clamp()
 	}
-	m.Clamp()
 	return true
 }
 
@@ -69,13 +65,9 @@ func (m *Model) ClearHoist() bool {
 	}
 	prev := m.HoistStack[len(m.HoistStack)-1]
 	m.HoistStack = nil
-	if path := pathIn(m.Nodes, prev); len(path) > 0 {
-		for _, anc := range path[:len(path)-1] {
-			delete(m.Folded, anc)
-		}
-		m.SelectedID = prev
+	if !m.Reveal(prev) {
+		m.Clamp()
 	}
-	m.Clamp()
 	return true
 }
 

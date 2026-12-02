@@ -470,9 +470,9 @@ func TestGutterColsPropAndCacheInvalidation(t *testing.T) {
 		"CollapsedGlyph": func(c *GutterCell) { c.CollapsedGlyph = "+" },
 		"CollapsedTone":  func(c *GutterCell) { c.CollapsedTone = "accent" },
 	} {
-		prev := m.contentSignature(m.Nodes, "")
+		prev := m.contentSignature(m.Nodes, "", m.activeFolded())
 		mutate(&m.Nodes[1].Gutters[0])
-		if m.contentSignature(m.Nodes, "") == prev {
+		if m.contentSignature(m.Nodes, "", m.activeFolded()) == prev {
 			t.Errorf("%s change did not change the content signature", name)
 		}
 	}

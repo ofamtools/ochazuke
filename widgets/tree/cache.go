@@ -226,14 +226,15 @@ func hashUINodes(h *treeHasher, ns []ui.TreeNode) {
 }
 
 type treeViewCache struct {
-	contentSig  uint64
-	contentHash uint64
-	rows        []VisibleRow
-	uiNodes     []ui.TreeNode
-	uiValid     bool
+	contentSig      uint64
+	contentHash     uint64
+	rows            []VisibleRow
+	uiNodes         []ui.TreeNode
+	uiValid         bool
+	projectedFolded map[string]bool
 }
 
-func (m *Model) contentSignature(roots []Node, filterErr string) uint64 {
+func (m *Model) contentSignature(roots []Node, filterErr string, folded map[string]bool) uint64 {
 	h := newTreeHasher()
 	h.writeBool(m.Guides)
 	h.writeBool(m.GapTopLevel)
@@ -251,7 +252,7 @@ func (m *Model) contentSignature(roots []Node, filterErr string) uint64 {
 	h.writeBool(m.narrowed())
 	h.writeBoolMapTrue(m.Marked)
 	h.writeEditState(m.edit)
-	hashModelNodes(&h, roots, m.Folded, m.Marked)
+	hashModelNodes(&h, roots, folded, m.Marked)
 	return h.sum64()
 }
 
@@ -275,30 +276,28 @@ func (m *Model) hashStaticContent(filterErr string, uiNodes []ui.TreeNode) uint6
 	return h.sum64()
 }
 
-func (m *Model) cachedRows(roots []Node, filterErr string) ([]VisibleRow, uint64) {
-	sig := m.contentSignature(roots, filterErr)
+func (m *Model) cachedRows(roots []Node, filterErr string) *treeViewCache {
+	folded := m.activeFolded()
+	sig := m.contentSignature(roots, filterErr, folded)
 	if m.viewCache != nil && m.viewCache.contentSig == sig {
-		return m.viewCache.rows, sig
+		return m.viewCache
 	}
-	rows := m.flattenRoots(roots)
 	m.viewCache = &treeViewCache{
-		contentSig: sig,
-		rows:       rows,
+		contentSig:      sig,
+		rows:            m.flattenRoots(roots, folded),
+		projectedFolded: m.projectedFolded(roots, folded),
 	}
-	return rows, sig
+	return m.viewCache
 }
 
-func (m *Model) cachedViewData(roots []Node, filterErr string) ([]VisibleRow, []ui.TreeNode, uint64) {
-	rows, _ := m.cachedRows(roots, filterErr)
-	if m.viewCache.uiValid {
-		return rows, m.viewCache.uiNodes, m.viewCache.contentHash
+func (m *Model) cachedViewData(roots []Node, filterErr string) *treeViewCache {
+	cache := m.cachedRows(roots, filterErr)
+	if !cache.uiValid {
+		cache.uiNodes = m.buildUINodes(roots, "", m.activeFolded())
+		cache.contentHash = m.hashStaticContent(filterErr, cache.uiNodes)
+		cache.uiValid = true
 	}
-	uiNodes := m.buildUINodes(roots, "")
-	contentHash := m.hashStaticContent(filterErr, uiNodes)
-	m.viewCache.uiNodes = uiNodes
-	m.viewCache.contentHash = contentHash
-	m.viewCache.uiValid = true
-	return rows, uiNodes, contentHash
+	return cache
 }
 
 func combineViewCacheKey(contentHash uint64, gutterCols, selIdx, offset int, vOK bool, vFrom, vTo int, visActive bool, visAnchor int) uint64 {

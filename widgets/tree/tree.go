@@ -8,6 +8,7 @@ package tree
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"ofam.dev/ochazuke/core"
@@ -117,7 +118,7 @@ type Model struct {
 	// ("rendered" or "raw"); "" leaves the prop out (plain, rendered).
 	LabelFormat       string
 	LabelFormatCursor string
-	Folded            map[string]bool
+	Folded            map[string]bool // saved folds for the unfiltered tree
 	Marked            map[string]bool
 	VisualActive      bool
 	VisualAnchor      int
@@ -145,6 +146,7 @@ type Model struct {
 	QueryState
 
 	foldInitialized bool
+	narrowFolds     narrowingFolds
 	filter          compiledFilter
 	edit            *EditState
 	viewCache       *treeViewCache
@@ -167,22 +169,11 @@ func New(nodes []Node) *Model {
 	return m
 }
 
-// Copy returns an independent copy (Folded and Marked maps, HoistStack, and active edit cloned; Nodes shared read-only).
+// Copy clones fold, mark, hoist and edit state; Nodes are shared read-only.
 func (m Model) Copy() Model {
-	if m.Folded != nil {
-		f := make(map[string]bool, len(m.Folded))
-		for k, v := range m.Folded {
-			f[k] = v
-		}
-		m.Folded = f
-	}
-	if m.Marked != nil {
-		mk := make(map[string]bool, len(m.Marked))
-		for k, v := range m.Marked {
-			mk[k] = v
-		}
-		m.Marked = mk
-	}
+	m.Folded = maps.Clone(m.Folded)
+	m.narrowFolds.collapsed = maps.Clone(m.narrowFolds.collapsed)
+	m.Marked = maps.Clone(m.Marked)
 	m.HoistStack = slices.Clone(m.HoistStack)
 	if m.edit != nil {
 		cp := *m.edit
@@ -199,7 +190,7 @@ func (m Model) Copy() Model {
 // re-clamps selection and viewport offset.
 func (m *Model) SetNodes(nodes []Node) {
 	m.Nodes = nodes
-	allIDs := append(collectNodeIDs(nodes, false), m.groupNodeIDs()...)
+	allIDs := collectNodeIDs(nodes, false)
 	if m.DefaultFolded && !m.foldInitialized && len(nodes) > 0 {
 		m.Folded = traits.FoldInitial(
 			traits.FoldConfig{DefaultFolded: true},
@@ -207,15 +198,16 @@ func (m *Model) SetNodes(nodes []Node) {
 		).Collapsed
 		m.foldInitialized = true
 	} else if len(m.Folded) > 0 {
-		m.Folded = traits.FoldPrune(traits.FoldState{Collapsed: m.Folded}, allIDs).Collapsed
+		groupIDs := m.projectedGroupIDs(m.unfilteredRoots)
+		m.Folded = traits.FoldPrune(traits.FoldState{Collapsed: m.Folded}, append(allIDs, groupIDs...)).Collapsed
 	}
 	if len(m.Marked) > 0 {
-		m.Marked = traits.SelectPrune(m.selectState(), allIDs).Marked
+		groupIDs := m.projectedGroupIDs(m.filteredRoots)
+		m.Marked = traits.SelectPrune(m.selectState(), append(allIDs, groupIDs...)).Marked
 	}
 	m.pruneHoistStack(allIDs)
-	if id := m.HoistID(); id != "" {
-		delete(m.Folded, id)
-	}
+	m.pruneNarrowFolds(allIDs)
+	m.keepHoistOpen()
 	m.Clamp()
 }
 
@@ -269,14 +261,12 @@ func (m *Model) findNodeWithParent(id string) (node *Node, parentID, prevSibling
 // active inline-add draft row and visual row indices accounting for GapTopLevel.
 // Flatten is a pure projection and never mutates m.
 func (m *Model) Flatten() []VisibleRow {
-	rows, _ := m.cachedRows(m.filteredRoots(), m.FilterError())
-	return rows
+	return m.cachedRows(m.filteredRoots(), m.FilterError()).rows
 }
 
-func (m *Model) flattenRoots(roots []Node) []VisibleRow {
+func (m *Model) flattenRoots(roots []Node, folds map[string]bool) []VisibleRow {
 	var out []VisibleRow
 	visRow := 0
-	hoistID := m.HoistID()
 	emitDraft := func(parentID string, depth int, topIdx int) {
 		if m.GapTopLevel && depth == 0 && topIdx > 0 {
 			visRow++
@@ -310,8 +300,7 @@ func (m *Model) flattenRoots(roots []Node) []VisibleRow {
 			}
 			hasKids := len(nd.Children) > 0
 			draftUnder := m.hasAddDraft() && m.edit.ParentID == nd.ID
-			isHoistRoot := hoistID != "" && depth == 0 && nd.ID == hoistID
-			folded := hasKids && m.Folded[nd.ID] && !draftUnder && !isHoistRoot && !m.narrowed()
+			folded := m.nodeFolded(nd, folds, draftUnder, parentID)
 			hidden := 0
 			if folded {
 				hidden = countDescendants(nd.Children)
@@ -403,6 +392,7 @@ func (m *Model) projectSelection(rows []VisibleRow) (int, string, int) {
 // Clamp ensures SelectedID refers to a visible row (when non-empty) and clamps
 // Offset to keep the active row inside the viewport with ScrollOff padding.
 func (m *Model) Clamp() {
+	m.resetNarrowFolds()
 	rows := m.Flatten()
 	selIdx, selID, offset := m.projectSelection(rows)
 	if selIdx < 0 {
@@ -441,59 +431,15 @@ func (m *Model) Select(id string) bool {
 // Reveal unfolds any folded ancestors of id, selects id, and clamps the viewport.
 // It returns false if id does not exist in the active view.
 func (m *Model) Reveal(id string) bool {
-	path := pathIn(m.activeRoots(), id)
-	if len(path) == 0 {
+	path := pathIn(m.foldRoots(), id)
+	if len(path) > 0 {
+		m.unfoldIDs(path[:len(path)-1]...)
+	} else if !m.narrowed() || len(pathIn(m.activeRoots(), id)) == 0 {
 		return false
-	}
-	for _, anc := range path[:len(path)-1] {
-		delete(m.Folded, anc)
 	}
 	m.SelectedID = id
 	m.Clamp()
 	return true
-}
-
-func (m *Model) applyFold(cmdID string) bool {
-	hoistID := m.HoistID()
-	var target traits.FoldTarget
-	if row, ok := m.Focused(); ok && !row.Draft {
-		target = traits.FoldTarget{ID: row.ID, ParentID: row.ParentID, HasChildren: row.HasChildren}
-	}
-	if hoistID != "" && target.ID == hoistID && (cmdID == traits.FoldCmdToggle || cmdID == traits.FoldCmdClose) {
-		return false
-	}
-	var all []string
-	if cmdID == traits.FoldCmdCloseAll {
-		for _, id := range append(collectNodeIDs(m.activeRoots(), true), m.groupNodeIDs()...) {
-			if id != hoistID {
-				all = append(all, id)
-			}
-		}
-	}
-	next, focusID, changed, _ := traits.FoldHandle(
-		traits.FoldState{Collapsed: m.Folded},
-		traits.FoldConfig{LeafFoldsParent: hoistID == "" || target.ParentID != hoistID},
-		target, all, core.Command{ID: cmdID},
-	)
-	m.Folded = next.Collapsed
-	if hoistID != "" {
-		delete(m.Folded, hoistID)
-	}
-	if focusID != "" {
-		m.SelectedID = focusID
-	} else if cmdID == traits.FoldCmdCloseAll {
-		if path := pathIn(m.activeRoots(), m.SelectedID); len(path) > 0 {
-			if hoistID != "" && len(path) > 1 {
-				m.SelectedID = path[1]
-			} else {
-				m.SelectedID = path[0]
-			}
-		}
-	}
-	if changed || cmdID == traits.FoldCmdCloseAll || cmdID == traits.FoldCmdOpenAll {
-		m.Clamp()
-	}
-	return changed
 }
 
 // ToggleFold flips fold state of the focused node. On a leaf node with a parent,
@@ -635,7 +581,8 @@ func (m *Model) scrollVisual(rows []VisibleRow, curIdx, ps int, cmd core.Command
 	}
 }
 
-func (m *Model) facts(rows []VisibleRow, row VisibleRow, ok bool, curIdx, offset int) map[string]any {
+func (m *Model) facts(cache *treeViewCache, row VisibleRow, ok bool, curIdx, offset int) map[string]any {
+	rows := cache.rows
 	rowCount, selVis := 0, 0
 	for _, r := range rows {
 		if !r.Draft {
@@ -663,12 +610,9 @@ func (m *Model) facts(rows []VisibleRow, row VisibleRow, ok bool, curIdx, offset
 	f = traits.MergeFacts(f, traits.SelectFacts(m.selectState(), rowVisibleIDs(rows), curIdx))
 	f = traits.MergeFacts(f, m.rowFilterFacts())
 	f = traits.MergeFacts(f, m.queryFacts(row, ok))
+	f = traits.MergeFacts(f, m.foldFacts(cache, row))
 	if ok && !row.Draft {
-		f = traits.MergeFacts(f, traits.FoldFacts(traits.FoldState{Collapsed: m.Folded}, traits.FoldTarget{
-			ID: row.ID, ParentID: row.ParentID, HasChildren: row.HasChildren,
-		}))
 		f["depth"] = row.Depth
-		f["folded"] = row.Folded
 		f["hasParent"] = row.ParentID != "" && row.ParentID != m.HoistID()
 		f["isRoot"] = row.IsRoot
 		for k, v := range row.Node.Facts {
@@ -677,7 +621,6 @@ func (m *Model) facts(rows []VisibleRow, row VisibleRow, ok bool, curIdx, offset
 			}
 		}
 	} else {
-		f = traits.MergeFacts(f, traits.FoldFacts(traits.FoldState{Collapsed: m.Folded}, traits.FoldTarget{}))
 		f["hasParent"] = false
 	}
 	return f
@@ -686,12 +629,13 @@ func (m *Model) facts(rows []VisibleRow, row VisibleRow, ok bool, curIdx, offset
 // ContextFrame describes the focused tree node for the modal context chain
 // without mutating m.
 func (m *Model) ContextFrame(scope, nodeID string) core.ContextFrame {
-	rows := m.Flatten()
-	selIdx, _, offset := m.projectSelection(rows)
-	return m.contextFrameFor(rows, selIdx, offset, scope, nodeID)
+	cache := m.cachedRows(m.filteredRoots(), m.FilterError())
+	selIdx, _, offset := m.projectSelection(cache.rows)
+	return m.contextFrameFor(cache, selIdx, offset, scope, nodeID)
 }
 
-func (m *Model) contextFrameFor(rows []VisibleRow, selIdx, offset int, scope, nodeID string) core.ContextFrame {
+func (m *Model) contextFrameFor(cache *treeViewCache, selIdx, offset int, scope, nodeID string) core.ContextFrame {
+	rows := cache.rows
 	var row VisibleRow
 	ok := selIdx >= 0 && selIdx < len(rows)
 	if ok {
@@ -700,7 +644,7 @@ func (m *Model) contextFrameFor(rows []VisibleRow, selIdx, offset int, scope, no
 	cf := core.ContextFrame{
 		Scope:  scope,
 		NodeID: nodeID,
-		Facts:  m.facts(rows, row, ok, selIdx, offset),
+		Facts:  m.facts(cache, row, ok, selIdx, offset),
 	}
 	if ok && !row.Draft {
 		if row.Node.Scope != "" && scope == "" {
@@ -715,7 +659,7 @@ func (m *Model) contextFrameFor(rows []VisibleRow, selIdx, offset int, scope, no
 	return cf
 }
 
-func (m *Model) buildUINodes(ns []Node, parentID string) []ui.TreeNode {
+func (m *Model) buildUINodes(ns []Node, parentID string, folds map[string]bool) []ui.TreeNode {
 	draftHere := m.hasAddDraft() && m.edit.ParentID == parentID
 	draftPos := -1
 	if draftHere {
@@ -735,14 +679,12 @@ func (m *Model) buildUINodes(ns []Node, parentID string) []ui.TreeNode {
 		}
 	}
 
-	hoistID := m.HoistID()
 	for i, nd := range ns {
 		if draftHere && i == draftPos {
 			out = append(out, makeDraft())
 		}
 		draftUnder := m.hasAddDraft() && m.edit.ParentID == nd.ID
-		isHoistRoot := hoistID != "" && parentID == "" && nd.ID == hoistID
-		folded := len(nd.Children) > 0 && m.Folded[nd.ID] && !draftUnder && !isHoistRoot && !m.narrowed()
+		folded := m.nodeFolded(nd, folds, draftUnder, parentID)
 		var expPtr *bool
 		if len(nd.Children) > 0 || draftUnder {
 			exp := !folded
@@ -806,7 +748,7 @@ func (m *Model) buildUINodes(ns []Node, parentID string) []ui.TreeNode {
 			tn.EditCursor = m.edit.Line.Cursor
 		}
 		if len(nd.Children) > 0 || draftUnder {
-			tn.Children = m.buildUINodes(nd.Children, nd.ID)
+			tn.Children = m.buildUINodes(nd.Children, nd.ID, folds)
 		}
 		out = append(out, tn)
 	}
@@ -852,11 +794,12 @@ func (m *Model) gutterCols() int {
 func (m *Model) View(id string) ui.ViewNode {
 	roots := m.filteredRoots()
 	filterErr := m.FilterError()
-	rows, uiNodes, contentHash := m.cachedViewData(roots, filterErr)
+	cache := m.cachedViewData(roots, filterErr)
+	rows := cache.rows
 	selIdx, _, offset := m.projectSelection(rows)
 
 	props := map[string]any{
-		"nodes":       uiNodes,
+		"nodes":       cache.uiNodes,
 		"guides":      m.Guides,
 		"gapTopLevel": m.GapTopLevel,
 		"gutter":      m.ShowGutter,
@@ -888,11 +831,11 @@ func (m *Model) View(id string) ui.ViewNode {
 		Focusable: true,
 		Props:     props,
 	}
-	cf := m.contextFrameFor(rows, selIdx, offset, "", id)
+	cf := m.contextFrameFor(cache, selIdx, offset, "", id)
 	n.Scope, n.Ref, n.Facts = cf.Scope, cf.Subject, cf.Facts
 	if selIdx >= 0 && selIdx < len(rows) && !rows[selIdx].Draft {
 		n.Unread, n.Badges = rows[selIdx].Node.Unread, rows[selIdx].Node.Badges
 	}
-	n.CacheKey = combineViewCacheKey(contentHash, gutterCols, selIdx, offset, vOK, vFrom, vTo, m.VisualActive, m.VisualAnchor)
+	n.CacheKey = combineViewCacheKey(cache.contentHash, gutterCols, selIdx, offset, vOK, vFrom, vTo, m.VisualActive, m.VisualAnchor)
 	return n
 }
