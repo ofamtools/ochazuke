@@ -69,6 +69,22 @@ func TestFocusablesTrappedByTopmostBoundary(t *testing.T) {
 	}
 }
 
+func TestFocusablesSkipIsolateBoundaries(t *testing.T) {
+	isolate := map[string]any{"isolate": true, "focusRegion": true}
+	// A boundary with nothing focusable traps nothing and adds no nodes.
+	passive := ViewNode{Kind: KindPanel, ID: "passive", Facts: isolate, Children: []ViewNode{{Kind: KindText, ID: "passive.text"}}}
+	if got, want := Focusables(focusPage(passive), []string{"side"}), []FocusNode{{"nav", "side"}, {"rows", "main"}, {"note", "main"}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("passive isolate Focusables = %v, want %v", got, want)
+	}
+	// A passive boundary nested in the trapping one is not walked: it starts no region there.
+	top := focusOverlay("top",
+		ViewNode{Kind: KindPanel, ID: "top.passive", Facts: isolate, Children: []ViewNode{{Kind: KindText, ID: "top.text"}}},
+		ViewNode{Kind: KindInput, ID: "top.in", Focusable: true})
+	if got, want := Focusables(focusPage(top), nil), []FocusNode{{ID: "top.in"}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("nested isolate Focusables = %v, want %v", got, want)
+	}
+}
+
 func TestPrefixNodeIDsLeavesSharedTreeAlone(t *testing.T) {
 	src := ViewNode{Kind: KindVStack, ID: "body", Children: []ViewNode{
 		{Kind: KindText}, // empty IDs stay empty

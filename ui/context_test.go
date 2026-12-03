@@ -447,3 +447,29 @@ func TestContextChainStopsAtIsolationBoundary(t *testing.T) {
 		t.Errorf("background focus chain = %v, want %v", got, want)
 	}
 }
+
+func TestResolveFilterSpecStopsAtIsolationBoundary(t *testing.T) {
+	page := func(boundary ViewNode) ViewNode {
+		return ViewNode{Kind: KindVStack, ID: "page", Filter: &FilterSpec{Prefix: "page "}, Children: []ViewNode{
+			{Kind: KindTable, ID: "index", Focusable: true},
+			boundary,
+		}}
+	}
+	in := ViewNode{Kind: KindInput, ID: "in", Focusable: true}
+	for name, boundary := range map[string]ViewNode{
+		"overlay":      {Kind: KindOverlay, ID: "ov", Children: []ViewNode{in}},
+		"isolate fact": {Kind: KindPanel, ID: "pane", Facts: map[string]any{"isolate": true}, Children: []ViewNode{in}},
+	} {
+		if spec, id := ResolveFilterSpec(page(boundary), "in"); spec != nil || id != "" {
+			t.Errorf("%s: resolved the background filter %q", name, id)
+		}
+	}
+	// The boundary's own filter still resolves, and so does the page's from outside.
+	own := ViewNode{Kind: KindOverlay, ID: "ov", Filter: &FilterSpec{Prefix: "ov "}, Children: []ViewNode{in}}
+	if spec, id := ResolveFilterSpec(page(own), "in"); spec == nil || id != "ov" {
+		t.Errorf("boundary filter = %v %q, want ov", spec, id)
+	}
+	if spec, id := ResolveFilterSpec(page(own), "index"); spec == nil || id != "page" {
+		t.Errorf("page filter = %v %q, want page", spec, id)
+	}
+}

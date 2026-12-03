@@ -17,7 +17,7 @@ type FocusNode struct {
 // it are returned, so nothing behind an open overlay can take the focus. A
 // boundary with nothing focusable in it (a toast, a hint list) traps
 // nothing. With no trapping boundary, every focusable node outside the
-// overlays is returned.
+// boundaries is returned.
 func Focusables(root ViewNode, regionRoots []string) []FocusNode {
 	var out []FocusNode
 	if trap := focusTrap(&root); trap != nil {
@@ -55,9 +55,10 @@ func hasFocusable(n *ViewNode) bool {
 }
 
 // collectFocusables appends n's focusable nodes in drawing order. It does
-// not descend into an overlay other than within, the boundary being walked.
+// not descend into an isolation boundary other than within, the one being
+// walked.
 func collectFocusables(n, within *ViewNode, region string, regionRoots []string, out *[]FocusNode) {
-	if n.Kind == KindOverlay && n != within {
+	if n.Isolates() && n != within {
 		return
 	}
 	if n.ID != "" && (slices.Contains(regionRoots, n.ID) || n.Facts["focusRegion"] == true) {

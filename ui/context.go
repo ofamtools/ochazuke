@@ -142,23 +142,36 @@ func ContextChain(root ViewNode, focusID string, appFacts map[string]any) []core
 // the nearest declared FilterSpec together with its effective registry ID
 // (spec.ID when non-empty, otherwise the declaring node's ID). Works uniformly
 // across pages, trees, tables, show panels, and modals with zero ID switches.
+// Like ContextChain, the walk stops after the first isolation boundary, so a
+// focus inside an overlay never resolves the filter of the page behind it.
 func ResolveFilterSpec(root ViewNode, focusID string) (*FilterSpec, string) {
 	for _, n := range root.Ancestors(focusID) {
-		if n.Filter == nil {
-			continue
+		if spec, id := n.filterSpec(); spec != nil {
+			return spec, id
 		}
-		id := n.Filter.ID
-		if id == "" {
-			id = n.ID
+		if n.Isolates() {
+			break
 		}
-		if id == "" {
-			continue
-		}
-		cp := *n.Filter
-		cp.ID = id
-		return &cp, id
 	}
 	return nil, ""
+}
+
+// filterSpec returns a copy of n's FilterSpec with its effective registry ID
+// filled in, or nil when n declares none or it has no ID to register under.
+func (n *ViewNode) filterSpec() (*FilterSpec, string) {
+	if n.Filter == nil {
+		return nil, ""
+	}
+	id := n.Filter.ID
+	if id == "" {
+		id = n.ID
+	}
+	if id == "" {
+		return nil, ""
+	}
+	cp := *n.Filter
+	cp.ID = id
+	return &cp, id
 }
 
 func (n *ViewNode) ownScope() string {

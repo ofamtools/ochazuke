@@ -300,11 +300,19 @@ func (m *ContentModal) moveFocus(cmd core.Command) bool {
 		step = len(nodes)
 	}
 	cur := slices.IndexFunc(nodes, func(n ui.FocusNode) bool { return n.ID == m.NodeID(m.focus) })
+	last := len(nodes) - 1
 	next := cur + mv.dir*step
-	if mv.wrap {
+	switch {
+	case cur < 0 && mv.span != spanAll:
+		// The focus is on no node: enter at the end the move starts from.
+		next = 0
+		if mv.dir < 0 {
+			next = last
+		}
+	case mv.wrap:
 		next = wrapIndex(next, len(nodes))
 	}
-	m.focus = m.LocalID(nodes[min(max(next, 0), len(nodes)-1)].ID)
+	m.focus = m.LocalID(nodes[min(max(next, 0), last)].ID)
 	return true
 }
 

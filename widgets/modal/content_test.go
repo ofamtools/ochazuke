@@ -162,6 +162,12 @@ func TestContentModalRenderHooksAndSettle(t *testing.T) {
 		t.Fatalf("fall-through motion = %+v", res)
 	}
 
+	// A move from a focus that is on no node enters at the end it starts from.
+	rows = []string{"x", "y", "z"}
+	if res := m.Handle(core.Command{ID: core.CmdFocusPrev}); res.FocusID != "modal.dyn/z" {
+		t.Fatalf("focus.prev from a stale focus = %+v, want the last node", res)
+	}
+
 	// The focused node goes away: the focus settles on InitialFocus, then on
 	// the first node, then on the overlay itself.
 	rows = []string{"x", "y"}
