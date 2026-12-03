@@ -23,7 +23,8 @@ func (n *ViewNode) Ancestors(focusID string) []*ViewNode {
 
 // ContextFrames returns the context frames contributed by n alone: its own
 // Scope/Ref frame (when set) followed by one deduped "trait.<name>" frame per
-// declared trait.
+// trait: the declared Traits, then "trait.filter" when Filter is set,
+// "trait.ref" when Ref is set and "trait.overlay" for a KindOverlay.
 func (n *ViewNode) ContextFrames() []core.ContextFrame {
 	if n == nil {
 		return nil
@@ -32,23 +33,55 @@ func (n *ViewNode) ContextFrames() []core.ContextFrame {
 	if n.Scope != "" || n.Ref != nil {
 		frames = append(frames, n.contextFrame(n.ownScope()))
 	}
-	if len(n.Traits) == 0 && n.Filter == nil {
+	scopes := n.traitScopes()
+	if len(scopes) == 0 {
 		return frames
 	}
-	seen := make(map[string]bool, len(n.Traits)+1)
 	facts := n.traitFacts()
-	for _, tr := range n.Traits {
-		scope := normalizeTraitScope(tr)
-		if scope == "" || seen[scope] {
-			continue
-		}
-		seen[scope] = true
+	for _, scope := range scopes {
 		frames = append(frames, n.traitFrame(scope, facts))
 	}
-	if n.Filter != nil && !seen["trait.filter"] {
-		frames = append(frames, n.traitFrame("trait.filter", facts))
-	}
 	return frames
+}
+
+// Trait scopes a node gains from its own shape, with no declaration.
+const (
+	traitScopeFilter  = "trait.filter"
+	traitScopeRef     = "trait.ref"
+	traitScopeOverlay = "trait.overlay"
+)
+
+// traitScopes returns n's deduped trait scopes in frame order: the declared
+// Traits first, then the ones derived from the node itself: "trait.filter"
+// for a Filter, "trait.ref" for a Ref and "trait.overlay" for a KindOverlay.
+func (n *ViewNode) traitScopes() []string {
+	var out []string
+	add := func(scope string) {
+		if scope != "" && !slices.Contains(out, scope) {
+			out = append(out, scope)
+		}
+	}
+	for _, tr := range n.Traits {
+		add(normalizeTraitScope(tr))
+	}
+	if n.Filter != nil {
+		add(traitScopeFilter)
+	}
+	if n.Ref != nil {
+		add(traitScopeRef)
+	}
+	if n.Kind == KindOverlay {
+		add(traitScopeOverlay)
+	}
+	return out
+}
+
+// Isolates reports whether n is an isolation boundary: a KindOverlay, or any
+// node whose "isolate" fact is true. Nothing outside the boundary enters the
+// context chain of a focus inside it, and the topmost boundary that holds a
+// focusable node traps the focus (see ContextChain and Focusables).
+func (n *ViewNode) Isolates() bool {
+	return n != nil && (n.Kind == KindOverlay || n.Facts["isolate"] == true)
 }
 
 // IsCollectionKind reports whether kind draws a collection of rows or
@@ -90,10 +123,17 @@ func (n *ViewNode) traitFrame(scope string, facts map[string]any) core.ContextFr
 // A frame's Scope is the node's Scope, or its Ref.Kind when only a Ref is set.
 // Heterogeneous cards in one feed therefore yield different inner frames with
 // no per-row registration. An unknown or empty focusID yields only the app frame.
+//
+// The walk stops after the first isolation boundary (see Isolates): the
+// boundary's own frames are the last before the app frame, so no scope or
+// fact of what lies behind an open overlay reaches the chain.
 func ContextChain(root ViewNode, focusID string, appFacts map[string]any) []core.ContextFrame {
 	var chain []core.ContextFrame
 	for _, n := range root.Ancestors(focusID) {
 		chain = append(chain, n.ContextFrames()...)
+		if n.Isolates() {
+			break
+		}
 	}
 	return append(chain, core.ContextFrame{Scope: "app", Facts: appFacts})
 }

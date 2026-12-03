@@ -39,10 +39,10 @@ func TestContextChainHeterogeneousCards(t *testing.T) {
 		want  []string
 		ref   core.Ref
 	}{
-		{"b1", []string{"git.branch", "feed", "page", "app"}, core.Ref{Kind: "git.branch", ID: "b1"}},
-		{"t1", []string{"task", "feed", "page", "app"}, core.Ref{Kind: "task", ID: "t1"}},
-		{"q1", []string{"question", "feed", "page", "app"}, core.Ref{Kind: "question", ID: "q1"}},
-		{"q1.answer", []string{"input", "question", "feed", "page", "app"}, core.Ref{Kind: "question", ID: "q1"}},
+		{"b1", []string{"git.branch", "trait.ref", "feed", "page", "app"}, core.Ref{Kind: "git.branch", ID: "b1"}},
+		{"t1", []string{"task", "trait.ref", "feed", "page", "app"}, core.Ref{Kind: "task", ID: "t1"}},
+		{"q1", []string{"question", "trait.ref", "feed", "page", "app"}, core.Ref{Kind: "question", ID: "q1"}},
+		{"q1.answer", []string{"input", "question", "trait.ref", "feed", "page", "app"}, core.Ref{Kind: "question", ID: "q1"}},
 	}
 	for _, tc := range cases {
 		chain := ContextChain(root, tc.focus, facts)
@@ -81,7 +81,7 @@ func TestContextChainNestedAndFallbacks(t *testing.T) {
 	if got, want := scopes(ContextChain(root, "tree", nil)), []string{"tree", "sidebar", "app"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("tree chain = %v, want %v", got, want)
 	}
-	if got, want := scopes(ContextChain(root, "tbl", nil)), []string{"git.log", "app"}; !reflect.DeepEqual(got, want) {
+	if got, want := scopes(ContextChain(root, "tbl", nil)), []string{"git.log", "trait.ref", "app"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("table chain = %v, want %v", got, want)
 	}
 	for _, id := range []string{"", "nope"} {
@@ -132,11 +132,11 @@ func TestContextChainTraitsOrderAndDedup(t *testing.T) {
 
 	// Node with Scope + Traits: own scope first, then normalized deduped trait scopes, then outer scopes.
 	chain := ContextChain(root, "t1", map[string]any{"user": "u1"})
-	want := []string{"task", "trait.scroll", "trait.fold", "page", "app"}
+	want := []string{"task", "trait.scroll", "trait.fold", "trait.ref", "page", "app"}
 	if got := scopes(chain); !reflect.DeepEqual(got, want) {
 		t.Fatalf("scopes = %v, want %v", got, want)
 	}
-	for i := 0; i <= 2; i++ {
+	for i := 0; i <= 3; i++ {
 		if chain[i].NodeID != "t1" {
 			t.Errorf("frame %d NodeID = %q, want t1", i, chain[i].NodeID)
 		}
@@ -387,5 +387,63 @@ func TestViewNodeByIDAndFind(t *testing.T) {
 		if got := root.Find(miss); got != nil {
 			t.Fatalf("Find(%q) = %+v, want nil", miss, got)
 		}
+	}
+}
+
+func TestContextChainDerivedRefAndOverlayTraits(t *testing.T) {
+	ref := &core.Ref{Kind: "task", ID: "t1"}
+	n := ViewNode{Kind: KindOverlay, ID: "ov", Scope: "dialog", Ref: ref,
+		Traits: []string{"ref", "trait.overlay"}, Facts: map[string]any{"open": true}}
+	frames := n.ContextFrames()
+	if got, want := scopes(frames), []string{"dialog", "trait.ref", "trait.overlay"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("declared + derived traits = %v, want %v (deduped)", got, want)
+	}
+	for _, f := range frames[1:] {
+		if f.Subject == nil || *f.Subject != *ref || f.Facts["open"] != true || f.Facts["collection"] != false {
+			t.Errorf("trait frame %s = %+v", f.Scope, f)
+		}
+	}
+	bare := ViewNode{Kind: KindOverlay, ID: "bare"}
+	if got, want := scopes(bare.ContextFrames()), []string{"trait.overlay"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("bare overlay frames = %v, want %v", got, want)
+	}
+}
+
+func TestContextChainStopsAtIsolationBoundary(t *testing.T) {
+	inner := ViewNode{Kind: KindTable, ID: "rows", Scope: "rows", Focusable: true}
+	page := func(boundary ViewNode) ViewNode {
+		return ViewNode{Kind: KindVStack, ID: "page", Scope: "page", Ref: &core.Ref{Kind: "task", ID: "t1"},
+			Traits: []string{"scroll"}, Facts: map[string]any{"background": true}, Children: []ViewNode{
+				{Kind: KindTable, ID: "index", Scope: "index", Focusable: true},
+				boundary,
+			}}
+	}
+	cases := []struct {
+		name     string
+		boundary ViewNode
+		want     []string
+	}{
+		{"overlay", ViewNode{Kind: KindOverlay, ID: "ov", Scope: "dialog", Children: []ViewNode{inner}},
+			[]string{"rows", "dialog", "trait.overlay", "app"}},
+		{"isolate fact", ViewNode{Kind: KindPanel, ID: "pane", Scope: "pane", Facts: map[string]any{"isolate": true}, Children: []ViewNode{inner}},
+			[]string{"rows", "pane", "app"}},
+	}
+	for _, tc := range cases {
+		chain := ContextChain(page(tc.boundary), "rows", map[string]any{"user": "u1"})
+		if got := scopes(chain); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: scopes = %v, want %v", tc.name, got, tc.want)
+		}
+		for _, f := range chain[:len(chain)-1] {
+			if f.Facts["background"] == true || f.NodeID == "page" {
+				t.Errorf("%s: background frame leaked: %+v", tc.name, f)
+			}
+		}
+		if last := chain[len(chain)-1]; last.Scope != "app" || last.Facts["user"] != "u1" {
+			t.Errorf("%s: app frame = %+v", tc.name, last)
+		}
+	}
+	// Outside the boundary the page chain is unchanged.
+	if got, want := scopes(ContextChain(page(cases[0].boundary), "index", nil)), []string{"index", "page", "trait.scroll", "trait.ref", "app"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("background focus chain = %v, want %v", got, want)
 	}
 }
