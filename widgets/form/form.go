@@ -757,18 +757,10 @@ func (m *Model) rowAction() (FormResult, bool) {
 // HandleCommand applies a form or motion command. ok is false for commands
 // the form does not handle.
 func (m *Model) HandleCommand(cmd core.Command) (FormResult, bool) {
-	if m.handleViewport(cmd) || m.handleFold(cmd) {
+	if m.HandleMotion(cmd) || m.handleFold(cmd) {
 		return FormResult{}, true
 	}
 	switch cmd.ID {
-	case "motion.down":
-		m.Down()
-	case "motion.up":
-		m.Up()
-	case "motion.top":
-		m.Top()
-	case "motion.bottom":
-		m.Bottom()
 	case CmdEdit:
 		if res, ok := m.rowAction(); ok {
 			return res, true

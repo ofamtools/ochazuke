@@ -246,13 +246,7 @@ func (m *Model) Focused() (Row, bool) {
 // HandleCommand applies a motion or diff command; it reports whether the
 // command was handled. diff.yank stores its text in Model.Yanked.
 func (m *Model) HandleCommand(cmd core.Command) bool {
-	rows := m.Rows()
-	m.clamp(len(rows))
-	if next, _, handled := traits.ViewportStep(m.viewportState(len(rows)), m.viewportConfig(), cmd); handled {
-		m.Cursor, m.Offset = next.Cursor, next.Offset
-		return true
-	}
-	if m.stepMotion(rows, cmd) {
+	if m.HandleMotion(cmd) {
 		return true
 	}
 	switch cmd.ID {
@@ -613,7 +607,7 @@ func (m *Model) View(id string) ui.ViewNode {
 		title = "diff"
 	}
 	n := ui.ViewNode{
-		ID: id, Kind: ui.KindPanel, Scope: "diff", Traits: []string{traits.TraitScroll}, Focusable: true, Border: true,
+		ID: id, Kind: ui.KindPanel, Scope: "diff", Traits: []string{traits.TraitNav, traits.TraitScroll, traits.TraitMotion}, Focusable: true, Border: true,
 		Title:  title,
 		Badges: []ui.Badge{{Text: string(m.mode()), Tone: "muted"}},
 		Children: []ui.ViewNode{{
@@ -622,7 +616,8 @@ func (m *Model) View(id string) ui.ViewNode {
 		}},
 	}
 
-	facts := traits.MergeFacts(traits.ViewportFacts(m.viewportState(len(rows)), m.viewportConfig()), map[string]any{
+	facts := traits.MergeFacts(traits.ViewportFacts(m.viewportState(len(rows)), m.viewportConfig()), traits.MotionEdgeFacts(rowMotionNodes(rows), m.Cursor, motionConfig))
+	facts = traits.MergeFacts(facts, map[string]any{
 		"mode":         string(m.mode()),
 		"cursor":       m.Cursor,
 		"offset":       m.Offset,

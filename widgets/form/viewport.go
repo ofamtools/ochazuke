@@ -8,9 +8,9 @@ import (
 
 // Viewport: the form's nav rows (fields, repeatable items, "+ Add" rows,
 // group headers and the Submit row) are a cursor-mode traits viewport.
-// motion.half.* and motion.page.* step the active row through
-// traits.ViewportStep; the renderer owns the drawn offset (ui/draw_form.go),
-// so motion.scroll.* stays unhandled. View merges the viewport facts and
+// motion.down/up/top/bottom, motion.half.* and motion.page.* step the active
+// row through traits.ViewportStep (HandleMotion); the renderer owns the drawn
+// offset (ui/draw_form.go), so motion.scroll.* stays unhandled. View merges the viewport facts and
 // declares the nav and scroll traits (plus filter when FilterSpec is set and
 // fold when the form is grouped).
 
@@ -43,10 +43,14 @@ func (m *Model) viewportConfig() traits.ViewportConfig {
 	return traits.ViewportConfig{ScrollOff: m.ScrollOff}
 }
 
-// handleViewport moves the active row half or a whole page.
-func (m *Model) handleViewport(cmd core.Command) bool {
+// HandleMotion implements traits.Navigable: it moves the active row one
+// row, to the top or bottom, half or a whole page, through
+// traits.ViewportStep, and stops editing. motion.scroll.* are not handled yet
+// (the form keeps no drawn offset). HandleCommand routes these commands here.
+func (m *Model) HandleMotion(cmd core.Command) bool {
 	switch cmd.ID {
-	case "motion.half.down", "motion.half.up", "motion.page.down", "motion.page.up":
+	case "motion.down", "motion.up", "motion.top", "motion.bottom",
+		"motion.half.down", "motion.half.up", "motion.page.down", "motion.page.up":
 	default:
 		return false
 	}

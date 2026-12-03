@@ -351,11 +351,11 @@ func (m *Model) page() int {
 	return DefaultPageSize
 }
 
-// stepTraits applies the standard trait.nav/trait.scroll motions and, in
-// MultiSelect mode, the trait.select commands; it reports whether cmd was one.
+// stepTraits applies the standard trait.nav/trait.scroll motions (through
+// HandleMotion) and, in MultiSelect mode, the trait.select commands; it
+// reports whether cmd was one.
 func (m *Model) stepTraits(cmd core.Command) bool {
-	if next, _, ok := traits.ViewportStep(m.viewportState(m.rows()), m.viewportConfig(), cmd); ok {
-		m.SelectedIdx, m.Offset = next.Cursor, next.Offset
+	if m.HandleMotion(cmd) {
 		return true
 	}
 	if !m.MultiSelect {

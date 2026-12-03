@@ -110,6 +110,11 @@ func TestContentModalFocusStaysInside(t *testing.T) {
 	if res := m.Handle(core.Command{ID: "record.open"}); res.Handled {
 		t.Fatalf("unknown command was handled: %+v", res)
 	}
+	// The modal owns no drawn offset: ctrl+e/ctrl+y fall through to the
+	// content's own targets.
+	if m.HandleMotion(core.Command{ID: "motion.scroll.down"}) {
+		t.Fatalf("motion.scroll.down was handled by the modal's focus")
+	}
 	if res := m.Handle(core.Command{ID: modal.CmdCancel}); !res.Handled || !res.Close || res.CloseReason != modal.CloseCancel {
 		t.Fatalf("cancel = %+v", res)
 	}

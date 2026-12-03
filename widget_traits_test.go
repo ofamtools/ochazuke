@@ -1,7 +1,10 @@
 package ochazuke_deps_test
 
 import (
+	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
 	"ofam.dev/ochazuke/core"
@@ -191,6 +194,217 @@ func TestViewportConfigReachesCachedViews(t *testing.T) {
 		if after.CacheKey == before.CacheKey {
 			t.Errorf("%s: CacheKey unchanged by SetViewportHeight/SetScrollOff (offset %v -> %v)",
 				name, before.Props["offset"], after.Props["offset"])
+		}
+	}
+}
+
+// --- trait contract (traits.Navigable) -------------------------------------
+
+// traitContractPending lists "<widget> <command>" pairs a widget's node
+// declares (through a trait) but the widget does not handle yet, each with
+// its reason. TestTraitContract fails when a pending pair passes, so the map
+// can only shrink. Only form-specific gaps, for lane U5.
+var traitContractPending = map[string]string{
+	"form motion.scroll.down": "the form keeps no drawn offset (ui/draw_form.go owns it), so ctrl+e has nothing to move (lane U5: form offset)",
+	"form motion.scroll.up":   "the form keeps no drawn offset (ui/draw_form.go owns it), so ctrl+y has nothing to move (lane U5: form offset)",
+}
+
+// traitRowsOutsideContract are trait rows (by keys) the motion contract does
+// not ask a widget to handle, each with the reason.
+var traitRowsOutsideContract = map[string]string{
+	"] ]":   "[ and ] are reserved for page.prev/page.next (hub family rule, 2026-12-03); the row stays for consumers that install it",
+	"[ [":   "[ and ] are reserved for page.prev/page.next (hub family rule, 2026-12-03); the row stays for consumers that install it",
+	"] s":   "[ and ] are reserved for page.prev/page.next (hub family rule, 2026-12-03); the row stays for consumers that install it",
+	"[ s":   "[ and ] are reserved for page.prev/page.next (hub family rule, 2026-12-03); the row stays for consumers that install it",
+	"v i p": "selects a text object (a selection, not a cursor motion)",
+	"v i s": "selects a text object (a selection, not a cursor motion)",
+}
+
+// contractTraits are the traits whose motion rows a Navigable handles.
+var contractTraits = []string{traits.TraitNav, traits.TraitScroll, traits.TraitMotion}
+
+// traitContractCommands returns the motion commands of trait: each default
+// row's command and args, plus the core standard motion bound to the same
+// key (core.MotionSpecs: `}` is motion.block.next).
+func traitContractCommands(trait string) []core.Command {
+	var out []core.Command
+	add := func(c core.Command) {
+		if !slices.ContainsFunc(out, func(o core.Command) bool { return o.ID == c.ID && o.Arg("object") == c.Arg("object") }) {
+			out = append(out, c)
+		}
+	}
+	for _, row := range traits.TraitBindingRows()[trait] {
+		key := strings.Join(row.Keys, " ")
+		if _, outside := traitRowsOutsideContract[key]; outside || !strings.HasPrefix(row.Command, "motion.") {
+			continue
+		}
+		add(core.Command{ID: row.Command, Args: row.Args})
+		for _, s := range core.MotionSpecs() {
+			if s.Meta["keys"] == key {
+				add(core.Command{ID: s.ID})
+			}
+		}
+	}
+	return out
+}
+
+// declaredTraits is the union of the EffectiveTraits of every node of v.
+func declaredTraits(v ui.ViewNode) []string {
+	out := v.EffectiveTraits()
+	for _, c := range v.Children {
+		for _, t := range declaredTraits(c) {
+			if !slices.Contains(out, t) {
+				out = append(out, t)
+			}
+		}
+	}
+	return out
+}
+
+// factTrue reports whether some node of v has fact key set to true.
+func factTrue(v ui.ViewNode, key string) bool {
+	if v.Facts[key] == true {
+		return true
+	}
+	return slices.ContainsFunc(v.Children, func(c ui.ViewNode) bool { return factTrue(c, key) })
+}
+
+// edgeFacts are the facts that make a handled motion that moved nothing
+// truthful: it was at that edge (or, for a scroll, nothing scrolls).
+func edgeFacts(c core.Command) []string {
+	down := strings.Contains(c.ID, "down") || strings.HasSuffix(c.ID, "bottom") || strings.HasSuffix(c.ID, "next")
+	switch {
+	case strings.Contains(c.ID, "object") || strings.Contains(c.ID, "block"):
+		kind := cases(c.Arg("object"), "block")
+		if down {
+			return []string{"atLast" + kind}
+		}
+		return []string{"atFirst" + kind}
+	case down:
+		return []string{"atBottom"}
+	default:
+		return []string{"atTop"}
+	}
+}
+
+func cases(s, fallback string) string {
+	if s == "" {
+		s = fallback
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// viaHandleCommand sends cmd through the widget's own HandleCommand.
+func viaHandleCommand(w viewer, cmd core.Command) bool {
+	switch m := w.(type) {
+	case *tree.Model:
+		return m.HandleCommand(cmd)
+	case *table.Model:
+		return m.HandleCommand(cmd)
+	case *diff.Model:
+		return m.HandleCommand(cmd)
+	case *bindings.Model:
+		return m.HandleCommand(cmd)
+	case *picker.Model:
+		_, ok := m.HandleCommand(cmd)
+		return ok
+	case *form.Model:
+		_, ok := m.HandleCommand(cmd)
+		return ok
+	case *markdown.Model:
+		_, ok := m.HandleCommand(cmd)
+		return ok
+	case *palette.Model:
+		_, ok := m.HandleCommand(cmd)
+		return ok
+	}
+	return false
+}
+
+func viewJSON(w viewer) string {
+	b, _ := json.Marshal(w.View("w"))
+	return string(b)
+}
+
+// startMid moves a fresh widget's cursor away from both ends and past the
+// first page, so the view is scrolled (the 20-item fixtures; short ones stop
+// at their end and report it).
+func startMid(w viewer) {
+	w.(traits.Navigable).HandleMotion(core.Command{ID: "motion.down", Count: 12})
+}
+
+// contractProblem runs cmd on fresh fixture name and returns what failed, or
+// "". The command must be handled; it must change the view, or the widget
+// must report the edge it is at; and HandleCommand must do exactly what
+// HandleMotion did.
+func contractProblem(name string, cmd core.Command) string {
+	w := widgetFixtures()[name]
+	startMid(w)
+	before := viewJSON(w)
+	if !w.(traits.Navigable).HandleMotion(cmd) {
+		return "HandleMotion does not handle it"
+	}
+	after := viewJSON(w)
+	if after == before {
+		v := w.View("w")
+		edge := slices.ContainsFunc(edgeFacts(cmd), func(f string) bool { return factTrue(v, f) })
+		if strings.HasPrefix(cmd.ID, "motion.scroll.") && !factTrue(v, "scrollable") {
+			edge = true
+		}
+		if !edge {
+			return fmt.Sprintf("handled but nothing moved and no edge fact %v is true", edgeFacts(cmd))
+		}
+	}
+	twin := widgetFixtures()[name]
+	startMid(twin)
+	if !viaHandleCommand(twin, cmd) || viewJSON(twin) != after {
+		return "HandleCommand does not route through HandleMotion (different result)"
+	}
+	return ""
+}
+
+// TestTraitContract: every widget implements traits.Navigable, and for every
+// motion trait its view declares, every motion command of that trait's rows
+// is handled (it moves the widget or the widget reports the edge it is at),
+// through HandleCommand as well. A widget that declares traits.TraitFilter
+// implements traits.Filterable. The pending list holds form gaps for U5.
+func TestTraitContract(t *testing.T) {
+	seen := map[string]bool{}
+	for name, w := range widgetFixtures() {
+		if _, ok := w.(traits.Navigable); !ok {
+			t.Errorf("%s does not implement traits.Navigable", name)
+			continue
+		}
+		declared := declaredTraits(w.View("w"))
+		if _, ok := w.(traits.Filterable); slices.Contains(declared, traits.TraitFilter) && !ok {
+			t.Errorf("%s declares traits.TraitFilter but does not implement traits.Filterable", name)
+		}
+		for _, tr := range contractTraits {
+			if !slices.Contains(declared, tr) {
+				continue
+			}
+			for _, cmd := range traitContractCommands(tr) {
+				key := name + " " + cmd.ID
+				if o := cmd.Arg("object"); o != "" {
+					key += " " + o
+				}
+				seen[key] = true
+				msg := contractProblem(name, cmd)
+				why, pending := traitContractPending[key]
+				switch {
+				case pending && msg == "":
+					t.Errorf("%s now passes: remove it from traitContractPending (%s)", key, why)
+				case pending:
+					t.Logf("pending %s: %s (%s)", key, msg, why)
+				case msg != "":
+					t.Errorf("%s (trait %s): %s", key, tr, msg)
+				}
+			}
+		}
+	}
+	for key := range traitContractPending {
+		if !seen[key] {
+			t.Errorf("pending %q is not a declared command of any fixture", key)
 		}
 	}
 }

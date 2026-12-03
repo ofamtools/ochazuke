@@ -2,6 +2,7 @@ package traits
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"ofam.dev/ochazuke/core"
@@ -207,6 +208,17 @@ func TestScrollFactsAndHalfStepConfig(t *testing.T) {
 	}
 }
 
+// isStandardMotionKey reports whether b binds the default key core gives its
+// command (core.MotionSpecs Meta["keys"]).
+func isStandardMotionKey(b core.Binding) bool {
+	for _, s := range core.MotionSpecs() {
+		if s.ID == b.Command && s.Meta["keys"] == strings.Join(b.Keys, " ") {
+			return true
+		}
+	}
+	return false
+}
+
 func TestTraitScopeAndDefaultTraitBindings(t *testing.T) {
 	if got := TraitScope("scroll"); got != "trait.scroll" {
 		t.Errorf("TraitScope(scroll) = %q", got)
@@ -228,7 +240,10 @@ func TestTraitScopeAndDefaultTraitBindings(t *testing.T) {
 			if b.Scope != TraitScope(tr) {
 				t.Errorf("%s binding scope = %q, want %q", tr, b.Scope, TraitScope(tr))
 			}
-			if len(b.Keys) > 0 && b.Keys[0] == "g" {
+			// A g-prefixed trait row is only the library's own standard
+			// motion key for its command (core.MotionSpecs: g g is
+			// motion.top), never a new g-prefixed meaning.
+			if len(b.Keys) > 0 && b.Keys[0] == "g" && !isStandardMotionKey(b) {
 				t.Errorf("%s binding must not use g-prefix: %+v", tr, b)
 			}
 		}
@@ -251,6 +266,7 @@ func TestTraitScopeAndDefaultTraitBindings(t *testing.T) {
 	}{
 		{TraitScope(TraitScroll), []string{"ctrl+d"}, "motion.half.down"},
 		{TraitScope(TraitNav), []string{"T"}, "motion.top"},
+		{TraitScope(TraitNav), []string{"g", "g"}, "motion.top"},
 		{TraitScope(TraitNav), []string{"G"}, "motion.bottom"},
 		{TraitScope(TraitFold), []string{"space"}, "tree.fold.toggle"},
 		{TraitScope(TraitFold), []string{"z", "M"}, "tree.fold.close.all"},

@@ -13,6 +13,7 @@
     {"keys": ["k"], "command": "motion.up", "hint": "Up"},
     {"keys": ["up"], "command": "motion.up"},
     {"keys": ["T"], "command": "motion.top", "hint": "Top"},
+    {"keys": ["g", "g"], "command": "motion.top"},
     {"keys": ["home"], "command": "motion.top"},
     {"keys": ["G"], "command": "motion.bottom", "hint": "Bottom"},
     {"keys": ["end"], "command": "motion.bottom"}

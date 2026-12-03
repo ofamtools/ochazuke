@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/traits"
 	"ofam.dev/ochazuke/ui"
 )
 
@@ -247,42 +248,52 @@ func (m *ContentModal) settle(ov ui.ViewNode) bool {
 	return changed
 }
 
-// focusMove is how one command moves the focus: dir rows of span each,
-// wrapping past the ends or stopping at them.
-type focusMove struct {
-	dir  int
-	span focusSpan
-	wrap bool
-}
-
-type focusSpan uint8
-
-const (
-	spanOne focusSpan = iota
-	spanHalf
-	spanPage
-	spanAll
-)
-
-var focusMoves = map[string]focusMove{
-	core.CmdFocusNext: {dir: 1, wrap: true},
-	core.CmdFocusPrev: {dir: -1, wrap: true},
-	cmdMotionDown:     {dir: 1},
-	cmdMotionUp:       {dir: -1},
-	cmdMotionHalfDown: {dir: 1, span: spanHalf},
-	cmdMotionHalfUp:   {dir: -1, span: spanHalf},
-	cmdMotionPageDown: {dir: 1, span: spanPage},
-	cmdMotionPageUp:   {dir: -1, span: spanPage},
-	cmdMotionTop:      {dir: -1, span: spanAll},
-	cmdMotionBottom:   {dir: 1, span: spanAll},
+// focusMotions are the motions the content modal turns into focus steps over
+// its focusable nodes (traits.ViewportStep, cursor mode, the last View's
+// height as the page). motion.scroll.* move a drawn offset, which the modal
+// does not own: they go to the content's own targets (a KindScroll's
+// ui.NodeTarget, a widget).
+// The value is the direction the motion starts from when nothing is focused.
+var focusMotions = map[string]int{
+	cmdMotionDown: 1, cmdMotionUp: -1, cmdMotionTop: -1, cmdMotionBottom: 1,
+	cmdMotionHalfDown: 1, cmdMotionHalfUp: -1, cmdMotionPageDown: 1, cmdMotionPageUp: -1,
 }
 
 // moveFocus applies a focus or motion command to the content's focusable
 // nodes and reports whether cmd was one. focus.next and focus.prev wrap;
-// motions stop at the ends. A half or full page is counted from the height
-// of the last View.
+// motions (HandleMotion) stop at the ends.
 func (m *ContentModal) moveFocus(cmd core.Command) bool {
-	mv, ok := focusMoves[cmd.ID]
+	if cmd.ID != core.CmdFocusNext && cmd.ID != core.CmdFocusPrev {
+		return m.HandleMotion(cmd)
+	}
+	nodes := m.Focusables()
+	if len(nodes) == 0 {
+		return true
+	}
+	cur := m.focusIndex(nodes)
+	next := 0
+	switch {
+	case cur < 0 && cmd.ID == core.CmdFocusPrev:
+		next = len(nodes) - 1
+	case cur < 0:
+	case cmd.ID == core.CmdFocusNext:
+		next = wrapIndex(cur+cmd.Times(), len(nodes))
+	default:
+		next = wrapIndex(cur-cmd.Times(), len(nodes))
+	}
+	m.focus = m.LocalID(nodes[next].ID)
+	return true
+}
+
+var _ traits.Navigable = (*ContentModal)(nil)
+
+// HandleMotion implements traits.Navigable: the eight focus motions
+// (focusMotions) move the focus among the content's focusable nodes through
+// traits.ViewportStep, with the height of the last View as the page. With
+// no node focused, a motion enters at the end it starts from. Handle routes
+// these commands here.
+func (m *ContentModal) HandleMotion(cmd core.Command) bool {
+	dir, ok := focusMotions[cmd.ID]
 	if !ok {
 		return false
 	}
@@ -290,30 +301,27 @@ func (m *ContentModal) moveFocus(cmd core.Command) bool {
 	if len(nodes) == 0 {
 		return true
 	}
-	step := max(cmd.Count, 1)
-	switch mv.span {
-	case spanHalf:
-		step *= max(m.h/2, 1)
-	case spanPage:
-		step *= max(m.h, 1)
-	case spanAll:
-		step = len(nodes)
-	}
-	cur := slices.IndexFunc(nodes, func(n ui.FocusNode) bool { return n.ID == m.NodeID(m.focus) })
-	last := len(nodes) - 1
-	next := cur + mv.dir*step
-	switch {
-	case cur < 0 && mv.span != spanAll:
-		// The focus is on no node: enter at the end the move starts from.
-		next = 0
-		if mv.dir < 0 {
-			next = last
+	cur := m.focusIndex(nodes)
+	if cur < 0 {
+		// The focus is on no node: enter at the end the move starts from
+		// (motion.top and motion.bottom then go to their end).
+		cur = 0
+		if dir < 0 {
+			cur = len(nodes) - 1
 		}
-	case mv.wrap:
-		next = wrapIndex(next, len(nodes))
+		if cmd.ID != cmdMotionTop && cmd.ID != cmdMotionBottom {
+			m.focus = m.LocalID(nodes[cur].ID)
+			return true
+		}
 	}
-	m.focus = m.LocalID(nodes[min(max(next, 0), last)].ID)
+	next, _, _ := traits.ViewportStep(traits.ViewportState{Cursor: cur, Total: len(nodes), Height: m.h}, traits.ViewportConfig{}, cmd)
+	m.focus = m.LocalID(nodes[next.Cursor].ID)
 	return true
+}
+
+// focusIndex is the focused node's index in nodes, or -1.
+func (m *ContentModal) focusIndex(nodes []ui.FocusNode) int {
+	return slices.IndexFunc(nodes, func(n ui.FocusNode) bool { return n.ID == m.NodeID(m.focus) })
 }
 
 func wrapIndex(i, n int) int {

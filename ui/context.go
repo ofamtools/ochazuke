@@ -52,7 +52,8 @@ const (
 )
 
 // traitScopes returns n's deduped trait scopes in frame order: the declared
-// Traits first, then the ones derived from the node itself: "trait.filter"
+// Traits first (EffectiveTraits: the kind's defaults when the node declares
+// none, see kind_traits.go), then the ones derived from the node itself: "trait.filter"
 // for a Filter, "trait.ref" for a Ref and "trait.overlay" for a KindOverlay.
 func (n *ViewNode) traitScopes() []string {
 	var out []string
@@ -61,7 +62,7 @@ func (n *ViewNode) traitScopes() []string {
 			out = append(out, scope)
 		}
 	}
-	for _, tr := range n.Traits {
+	for _, tr := range n.EffectiveTraits() {
 		add(normalizeTraitScope(tr))
 	}
 	if n.Filter != nil {
