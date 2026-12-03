@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.33.0
 
 - One motion contract for every content component. `traits.Navigable`
   (`HandleMotion(core.Command) bool`) is implemented by table, tree, picker,
