@@ -47,10 +47,44 @@
   (`5j`) now moves five fields. `modal.ContentModal` focus motions go through
   `traits.ViewportStep`; `motion.scroll.*` fall through to the content's own
   targets.
+- Forms scroll by line: `ctrl+e` / `ctrl+y` (`motion.scroll.down` / `.up`,
+  with counts) move a form's view one row while the active field stays,
+  until it would leave the `ScrollOff` margin, then it moves with the view,
+  as in every list. `form.Model` gains `Offset` (the first drawn nav row,
+  kept through `traits.ViewportStep` by every viewport motion) and
+  `OffsetHeld`: a scroll motion holds the offset and `View` emits it as the
+  node's `offset` prop (and in the cache key); the next motion of any other
+  kind releases it. A form that never gets a scroll motion emits no `offset`
+  and draws exactly as before. `ui/draw_form.go` honours an explicit
+  `offset` prop as trees and tables do: it names a visual row, the window
+  starts at that row's first drawn line, moves only to keep the active
+  control inside, and is remembered so the stateful follow carries on from
+  it; this also lets `ui.NodeTarget` scroll a raw form node. The stateless
+  opt-out is unchanged.
+- Forms move by blocks: `}` / `{` (`motion.block.*`, `motion.object.next` /
+  `.prev` with `object` `block` or `section`, with counts) go to the next and
+  previous group header of a grouped form, at any nesting level in drawing
+  order (`{` inside a group goes to its header first; a folded group is one
+  row). In a flat form the blocks are the repeatable fields (their items
+  and "+ Add" row); a flat form without any answers `}` / `{` with no move
+  and `atFirstBlock` / `atLastBlock` true. `form.Model.MotionNodes` exposes
+  the rows as `traits.MotionNode`s. The form node now declares
+  `traits.TraitMotion` beside `nav` and `scroll`, and carries the
+  `atFirstBlock`, `atLastBlock`, `atFirstSection`, `atLastSection` facts.
+- `[` and `]` are reserved for changing pages (`page.prev` / `page.next`):
+  the `motion` trait's default rows no longer bind `] ]`
+  (`motion.object.next` with `object: section`), `[ [`
+  (`motion.object.prev` with `object: section`), `] s` (`motion.same.next`)
+  or `[ s` (`motion.same.prev`). The verbs stay registered
+  (`traits.MotionCommandSpecs`) and keep working from a palette, a CLI or a
+  consumer's own `bindings.json` row; rebind them there if you used these
+  keys. `TestBracketKeysOnlyChangePages` (root) fails on any default row in
+  the library's JSON binding files or `core.StandardBindings` that binds `[`
+  or `]` to another command.
 - Tests: `TestTraitContract` (root) and `TestEveryKindDeclaresTraits` /
   `TestKindTraitsHonoured` (ui) fail when a widget or kind declares a motion
   trait whose commands it does not honour, or a new leaf kind has no row in
-  the kind table. Pending (lane U5): form `motion.scroll.*`.
+  the kind table. Nothing is pending.
 
 ## v1.32.0
 

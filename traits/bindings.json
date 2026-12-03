@@ -21,10 +21,6 @@
   "motion": [
     {"keys": ["}"], "command": "motion.object.next", "args": {"object": "block"}, "hint": "Next block"},
     {"keys": ["{"], "command": "motion.object.prev", "args": {"object": "block"}, "hint": "Prev block"},
-    {"keys": ["]", "]"], "command": "motion.object.next", "args": {"object": "section"}, "hint": "Next section"},
-    {"keys": ["[", "["], "command": "motion.object.prev", "args": {"object": "section"}, "hint": "Prev section"},
-    {"keys": ["]", "s"], "command": "motion.same.next", "hint": "Next sibling/same"},
-    {"keys": ["[", "s"], "command": "motion.same.prev", "hint": "Prev sibling/same"},
     {"keys": ["v", "i", "p"], "command": "motion.object.select", "args": {"object": "block"}, "hint": "Select block"},
     {"keys": ["v", "i", "s"], "command": "motion.object.select", "args": {"object": "section"}, "hint": "Select section"}
   ],

@@ -2,6 +2,7 @@ package form
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"ofam.dev/ochazuke/core"
@@ -32,16 +33,13 @@ func TestHalfAndPageMotionsAndViewportFacts(t *testing.T) {
 			t.Fatalf("%s: handled %v, active %d, want %d", s.cmd, ok, m.ActiveIdx, s.want)
 		}
 	}
-	if _, ok := m.HandleCommand(core.Command{ID: "motion.scroll.down"}); ok {
-		t.Error("motion.scroll.down must stay unhandled: the renderer owns the form offset")
-	}
 
 	n := m.View("f")
 	if n.Facts["atTop"] != true || n.Facts["atBottom"] != false || n.Facts["empty"] != false || n.Facts["scrollable"] != true {
 		t.Errorf("top facts %v", n.Facts)
 	}
-	if len(n.Traits) != 2 || n.Traits[0] != traits.TraitNav || n.Traits[1] != traits.TraitScroll || n.Filter != nil {
-		t.Errorf("an unfiltered flat form declares nav and scroll only: %v %v", n.Traits, n.Filter)
+	if !slices.Equal(n.Traits, []string{traits.TraitNav, traits.TraitScroll, traits.TraitMotion}) || n.Filter != nil {
+		t.Errorf("an unfiltered flat form declares nav, scroll and motion only: %v %v", n.Traits, n.Filter)
 	}
 	m.Bottom()
 	if n := m.View("f"); n.Facts["atBottom"] != true || n.Facts["atTop"] != false {

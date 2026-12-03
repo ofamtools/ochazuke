@@ -203,19 +203,12 @@ func TestViewportConfigReachesCachedViews(t *testing.T) {
 // traitContractPending lists "<widget> <command>" pairs a widget's node
 // declares (through a trait) but the widget does not handle yet, each with
 // its reason. TestTraitContract fails when a pending pair passes, so the map
-// can only shrink. Only form-specific gaps, for lane U5.
-var traitContractPending = map[string]string{
-	"form motion.scroll.down": "the form keeps no drawn offset (ui/draw_form.go owns it), so ctrl+e has nothing to move (lane U5: form offset)",
-	"form motion.scroll.up":   "the form keeps no drawn offset (ui/draw_form.go owns it), so ctrl+y has nothing to move (lane U5: form offset)",
-}
+// can only shrink. Empty: every widget handles every motion it declares.
+var traitContractPending = map[string]string{}
 
 // traitRowsOutsideContract are trait rows (by keys) the motion contract does
 // not ask a widget to handle, each with the reason.
 var traitRowsOutsideContract = map[string]string{
-	"] ]":   "[ and ] are reserved for page.prev/page.next (hub family rule, 2026-12-03); the row stays for consumers that install it",
-	"[ [":   "[ and ] are reserved for page.prev/page.next (hub family rule, 2026-12-03); the row stays for consumers that install it",
-	"] s":   "[ and ] are reserved for page.prev/page.next (hub family rule, 2026-12-03); the row stays for consumers that install it",
-	"[ s":   "[ and ] are reserved for page.prev/page.next (hub family rule, 2026-12-03); the row stays for consumers that install it",
 	"v i p": "selects a text object (a selection, not a cursor motion)",
 	"v i s": "selects a text object (a selection, not a cursor motion)",
 }

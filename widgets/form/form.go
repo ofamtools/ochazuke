@@ -148,11 +148,15 @@ type Model struct {
 	// for example an enum field drawn and toggled as a badge.
 	FieldStyles map[string]FieldStyle
 
-	// PageSize (nav rows per page, default 10) and ScrollOff drive
-	// motion.half.* and motion.page.* (viewport.go); ScrollOff > 0 also sets
+	// PageSize (nav rows per page, default 10) and ScrollOff drive the
+	// viewport motions (viewport.go); ScrollOff > 0 also sets
 	// the node's "scrollOff" prop so the renderer pads by the same margin.
 	PageSize  int
 	ScrollOff int
+	// Offset is the first drawn nav row; OffsetHeld emits it as the node's
+	// "offset" prop (viewport.go).
+	Offset     int
+	OffsetHeld bool
 	// GroupBy is "" (flat), "prefix" or "prefix-full": an outline of
 	// foldable groups (groups.go). GroupShortLabels draws each grouped field
 	// without its group's prefix (outline.go).

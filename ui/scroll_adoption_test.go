@@ -235,10 +235,7 @@ func TestScrollFollowKindsPad(t *testing.T) {
 // kind declares but the generic adapter cannot yet honour on screen, each
 // with its reason. TestKindTraitsHonoured fails when a pending pair passes,
 // so the map can only shrink.
-var kindContractPending = map[string]string{
-	"form motion.scroll.down": "ui/draw_form.go ignores an explicit offset prop, so the drawn form does not move with the target (lane U5: form offset)",
-	"form motion.scroll.up":   "ui/draw_form.go ignores an explicit offset prop, so the drawn form does not move with the target (lane U5: form offset)",
-}
+var kindContractPending = map[string]string{}
 
 // TestEveryKindDeclaresTraits: every leaf kind (content) has a row in the
 // kind table, with its default traits or, when it has none, a note saying

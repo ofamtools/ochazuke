@@ -212,8 +212,8 @@ func (m *Model) groupFacts() map[string]any {
 	return facts
 }
 
-// layoutKey hashes the view state groups, folds, the filter and the scroll
-// margin add to the form's cache key.
+// layoutKey hashes the view state groups, folds, the filter, the scroll
+// margin and a held offset add to the form's cache key.
 func (m *Model) layoutKey() string {
 	var b strings.Builder
 	b.WriteString(m.GroupBy)
@@ -232,5 +232,6 @@ func (m *Model) layoutKey() string {
 	}
 	b.WriteString("\x00q:" + m.filter.query + "\x00m:" + string(m.FilterMode()))
 	b.WriteString("\x00so:" + strconv.Itoa(m.ScrollOff))
+	b.WriteString(m.offsetKey())
 	return b.String()
 }
