@@ -6,6 +6,7 @@ import (
 
 	"ofam.dev/ochazuke/buffer"
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/traits"
 )
 
 func formFields(n *ViewNode) []core.ParamSpec {
@@ -34,6 +35,8 @@ type formVisualRow struct {
 	itemIdx   int
 	itemCount int
 	value     any
+	group     *FormGroup // a group header row (form_groups.go)
+	label     string     // the drawn field label: its group indent and name
 }
 
 func formRepeatableItems(f core.ParamSpec, values map[string]any) []string {
@@ -68,9 +71,24 @@ func formRepeatableItems(f core.ParamSpec, values map[string]any) []string {
 	}
 }
 
-func formVisualRows(fields []core.ParamSpec, values map[string]any) []formVisualRow {
-	rows := make([]formVisualRow, 0, len(fields))
+// formVisualRows lists one row per nav row: group headers (each before the
+// groups[k].Fields fields that follow it), fields, repeatable items and their
+// "+ Add" rows.
+func formVisualRows(fields []core.ParamSpec, values map[string]any, groups []FormGroup, labels map[string]string) []formVisualRow {
+	rows := make([]formVisualRow, 0, len(fields)+len(groups))
+	nextGroup, left, indent := 0, 0, ""
+	headers := func(all bool) {
+		for (left <= 0 || all) && nextGroup < len(groups) {
+			g := groups[nextGroup]
+			nextGroup++
+			rows = append(rows, formVisualRow{fieldIdx: -1, itemIdx: -1, group: &g})
+			left, indent = g.Fields, formGroupIndent(g.Level)
+		}
+	}
 	for fi, f := range fields {
+		headers(false)
+		left--
+		label := indent + formFieldLabel(f, labels)
 		if !f.Repeatable {
 			val, has := values[f.Name]
 			if !has {
@@ -81,6 +99,7 @@ func formVisualRows(fields []core.ParamSpec, values map[string]any) []formVisual
 				field:    f,
 				itemIdx:  -1,
 				value:    val,
+				label:    label,
 			})
 			continue
 		}
@@ -93,6 +112,7 @@ func formVisualRows(fields []core.ParamSpec, values map[string]any) []formVisual
 				itemIdx:   idx,
 				itemCount: len(items),
 				value:     item,
+				label:     label,
 			})
 		}
 		rows = append(rows, formVisualRow{
@@ -101,8 +121,10 @@ func formVisualRows(fields []core.ParamSpec, values map[string]any) []formVisual
 			isAdd:     true,
 			itemIdx:   -1,
 			itemCount: len(items),
+			label:     label,
 		})
 	}
+	headers(true)
 	return rows
 }
 
@@ -120,15 +142,17 @@ func formAddLabel(s core.ParamSpec) string {
 	return "item"
 }
 
-func formLabelWidth(fields []core.ParamSpec, values map[string]any) int {
+// formLabelWidth is the label column width of the visual rows: the widest
+// drawn label, or item index of a repeatable field, plus two.
+func formLabelWidth(rows []formVisualRow) int {
 	lw := 0
-	for _, f := range fields {
-		lw = max(lw, strW(fieldText(f.Name))+2)
-		if f.Repeatable {
-			nItems := len(formRepeatableItems(f, values))
-			if nItems > 1 {
-				lw = max(lw, strW(fmt.Sprintf("[%d]", nItems))+2)
-			}
+	for _, vr := range rows {
+		if vr.group != nil {
+			continue
+		}
+		lw = max(lw, strW(vr.label)+2)
+		if vr.isItem && vr.itemCount > 1 {
+			lw = max(lw, strW(fmt.Sprintf("[%d]", vr.itemCount))+2)
 		}
 	}
 	return lw
@@ -168,9 +192,9 @@ func formHeight(n *ViewNode, w int, d string) int {
 	per := formRows(d)
 	aw := 0
 	if wrap && w > 0 {
-		aw = max(0, w-(formLabelWidth(fields, values)+2))
+		aw = max(0, w-(formLabelWidth(formVisualRows(fields, values, formGroups(n), formLabels(n)))+2))
 	}
-	total := 1
+	total := 1 + formGroupLines(formGroups(n))
 	for _, f := range fields {
 		isText := len(f.Enum) == 0 && f.Type != core.ParamBool
 		if f.Repeatable {
@@ -241,7 +265,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	fields := formFields(n)
 	values, _ := propDecode[map[string]any](n, "values")
 	errsRaw, _ := propDecode[map[string]any](n, "errors")
-	vrows := formVisualRows(fields, values)
+	vrows := formVisualRows(fields, values, formGroups(n), formLabels(n))
 	active := formActive(n, vrows)
 	cursorPos, hasCursor := n.propInt("cursor")
 	_, hasEditing := n.prop("editing")
@@ -249,7 +273,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	wrap := n.propBool("wrap")
 	fs := formStyleOf(n)
 	showCursor := editing || hasCursor || !hasEditing
-	lw := formLabelWidth(fields, values)
+	lw := formLabelWidth(vrows)
 	x0 := lw + 2 // value column: mark, space, name, required mark, space
 	tx := x0 + 1 // text column inside the value's leading space
 
@@ -271,6 +295,15 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	c.noteCursor(active)
 	ctlStart, ctlEnd := 0, 0 // line range [ctlStart, ctlEnd] of the active row
 	for i, vr := range vrows {
+		if vr.group != nil {
+			var at int
+			out, at = c.appendFormGroup(out, vr.group, rn.onFocus && i == active, w)
+			if i == active {
+				ctlStart, ctlEnd = at, at
+			}
+			fieldLines = append(fieldLines, itemLine{index: i, line: at, text: fieldText(vr.group.Name)})
+			continue
+		}
 		f := vr.field
 		fd := d
 		if !allFull && !(activeFull && vr.fieldIdx == activeFieldIdx) {
@@ -313,7 +346,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		if vr.isAdd {
 			var label string
 			if vr.itemCount == 0 {
-				label = mark + " " + c.st.paint(padPlain(fieldText(f.Name), lw-2), ls) + req + " "
+				label = mark + " " + c.st.paint(padPlain(vr.label, lw-2), ls) + req + " "
 			} else {
 				label = mark + " " + spaces(lw)
 			}
@@ -329,7 +362,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		} else {
 			var label string
 			if !f.Repeatable || vr.itemIdx == 0 {
-				label = mark + " " + c.st.paint(padPlain(fieldText(f.Name), lw-2), ls) + req + " "
+				label = mark + " " + c.st.paint(padPlain(vr.label, lw-2), ls) + req + " "
 			} else {
 				idxLabel := fmt.Sprintf("[%d]", vr.itemIdx+1)
 				label = mark + " " + spaces(max(0, lw-2-strW(idxLabel))) + c.st.paint(idxLabel, c.st.tone("muted")) + "  "
@@ -343,7 +376,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 				fieldCursor = cursorPos
 			}
 			baseY := len(out)
-			bodyLines, cx, cy := c.formControl(f, vr.value, on, editing, showCursor, wrap, max(0, w-x0), placeholder, inline, fieldCursor, fs)
+			bodyLines, cx, cy := c.formControl(rn, f, vr.value, on, editing, showCursor, wrap, max(0, w-x0), placeholder, inline, fieldCursor, fs)
 			for li, body := range bodyLines {
 				if li == 0 {
 					out = append(out, label+body)
@@ -395,14 +428,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	if h == 1 {
 		avail, foot = 1, nil
 	}
-	anchor := ctlStart
-	if ctlEnd-ctlStart+1 <= avail {
-		anchor = ctlEnd
-	}
-	if cur != nil && (cur.Y > anchor || ctlEnd-ctlStart+1 > avail) {
-		anchor = cur.Y
-	}
-	start := min(max(0, anchor+1-avail), max(0, len(rows)-avail))
+	start := c.formWindowStart(rn, len(rows), avail, ctlStart, ctlEnd, cur)
 	c.noteFormFields(fieldLines, start, avail)
 	win := append(append([]string{}, rows[start:min(len(rows), start+avail)]...), foot...)
 	if cur != nil {
@@ -424,13 +450,43 @@ func (c *ctx) noteFormFields(lines []itemLine, start, avail int) {
 	}
 }
 
+// formWindowStart picks the first drawn line of a form whose total lines do
+// not fit in avail. The active control spans lines [ctlStart, ctlEnd]; cur is
+// the text cursor when the control has one. Stateful follow (the default) is
+// revealScroll: the renderer remembers the offset and keeps the control
+// Renderer.ScrollOff (or the "scrollOff" prop) lines from both edges, or the
+// cursor line when the control is taller than the view. Stateless follow
+// (Renderer.StatelessScrollFollow, the "followStateless" prop, or a synthetic
+// ID) is the original window: the control flush with the bottom edge.
+func (c *ctx) formWindowStart(rn *rnode, total, avail, ctlStart, ctlEnd int, cur *buffer.Cursor) int {
+	if c.followStateless(rn) {
+		anchor := ctlStart
+		if ctlEnd-ctlStart+1 <= avail {
+			anchor = ctlEnd
+		}
+		if cur != nil && (cur.Y > anchor || ctlEnd-ctlStart+1 > avail) {
+			anchor = cur.Y
+		}
+		start := min(max(0, anchor+1-avail), max(0, total-avail))
+		if !IsSyntheticID(rn.id) {
+			c.r.rememberScroll(rn.id, rn.n.propString("scrollKey"), start)
+		}
+		return start
+	}
+	span := traits.ItemSpan{Y: ctlStart, H: ctlEnd - ctlStart + 1}
+	if span.H > avail && cur != nil {
+		span = traits.ItemSpan{Y: cur.Y, H: 1}
+	}
+	return c.revealScroll(rn, total, avail, 0, span, true)
+}
+
 // formControl renders a field's value area, aw columns wide from the value
 // column. When wrap is true, text fields soft-wrap and preserve explicit
 // newlines so every character remains visible. Otherwise, text fields scroll
 // horizontally to keep the cursor in view while focused. It returns the
 // rendered lines and the cursor (col, line) relative to the value column, or
 // cx = -1 when the field has no text cursor.
-func (c *ctx) formControl(f core.ParamSpec, val any, on, editing, showCursor, wrap bool, aw int, placeholder, inlineErr string, cursor int, fs formStyle) ([]string, int, int) {
+func (c *ctx) formControl(rn *rnode, f core.ParamSpec, val any, on, editing, showCursor, wrap bool, aw int, placeholder, inlineErr string, cursor int, fs formStyle) ([]string, int, int) {
 	tail := ""
 	if inlineErr != "" {
 		tail = " ✗ " + inlineErr
@@ -492,10 +548,7 @@ func (c *ctx) formControl(f core.ParamSpec, val any, on, editing, showCursor, wr
 		shown = c.st.t("placeholder", " "+truncate(placeholder, room))
 	case on && cursor >= 0:
 		ci := clampInt(cursor, 0, len(rs))
-		startRune := 0
-		for startRune < ci && runesW(rs[startRune:ci]) > max(0, room-1) {
-			startRune++
-		}
+		startRune := c.lineStart(rn, f.Name, rs, ci, room, 1) // truncate's "…"
 		vis := truncate(string(rs[startRune:]), room)
 		shown, cx = c.st.paint(" "+vis, style), 1+runesW(rs[startRune:ci])
 	case on && showCursor:

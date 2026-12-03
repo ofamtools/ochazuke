@@ -156,6 +156,9 @@ func (m *Model) Sync() {
 		if m.ChoiceResolver != nil {
 			f.ChoiceResolver = m.ChoiceResolver
 		}
+		if m.Picker != nil {
+			f.SetScrollOff(m.Picker.ScrollOff)
+		}
 		m.forms[key] = f
 	}
 	if m.ActiveForm != f {

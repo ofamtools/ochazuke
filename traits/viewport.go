@@ -235,6 +235,9 @@ func ViewportFacts(st ViewportState, cfg ViewportConfig) map[string]any {
 		"cursor":     st.Cursor,
 		"total":      st.Total,
 		"height":     st.Height,
+		// scrollOff is the margin in effect: cfg.ScrollOff clamped to half
+		// the view, so a host shows the real margin.
+		"scrollOff": viewportPad(st.Height, cfg.ScrollOff),
 	}
 }
 

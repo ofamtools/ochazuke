@@ -1,5 +1,10 @@
 package traits
 
+import (
+	"maps"
+	"slices"
+)
+
 // FieldFilterable is an optional extension of Filterable implemented by
 // widgets that support narrowing a filter to a single field/column (such as
 // tables), allowing callers to query or cycle filter fields without switching
@@ -72,6 +77,18 @@ func (r *FilterRegistry) Get(id string) Filterable {
 		return nil
 	}
 	return r.items[id]
+}
+
+// Each calls fn for every registered Filterable in ID order, so a host can
+// walk the widgets it registered (for example to pass them a scroll margin
+// through ViewportConfigurable).
+func (r *FilterRegistry) Each(fn func(id string, f Filterable)) {
+	if r == nil || fn == nil {
+		return
+	}
+	for _, id := range slices.Sorted(maps.Keys(r.items)) {
+		fn(id, r.items[id])
+	}
 }
 
 // BeginEdit snapshots id's current query, match mode, and returnMode so a

@@ -47,6 +47,7 @@ type MarkdownModal struct {
 	focusID string
 	path    string
 	back    []MarkdownPage
+	sized   bool // SetViewportHeight was called: keep md.PageSize
 }
 
 // NewMarkdownModal wraps md in a MarkdownModal using opts.
@@ -130,10 +131,8 @@ func (m *MarkdownModal) View(w, h int) ui.ViewNode {
 		WidthPct:  m.opts.WidthPct,
 		HeightPct: m.opts.HeightPct,
 	}.WithDefaults(Frame{Title: m.id, WidthPct: 92, HeightPct: 90})
-	if h > 12 {
-		if ps := h*frame.HeightPct/100 - 6; ps > 0 {
-			m.md.PageSize = ps
-		}
+	if ps, ok := estimatedPageSize(h, frame.HeightPct, 90); ok && !m.sized {
+		m.md.PageSize = ps
 	}
 
 	body := m.md.View(m.focusID)

@@ -18,6 +18,7 @@ const (
 // and off-screen long-jump behavior.
 type ScrollConfig struct {
 	ScrollOff      int    `json:"scrollOff,omitempty"`
+	SideScrollOff  int    `json:"sideScrollOff,omitempty"` // columns kept left and right of a span (ScrollRevealX)
 	PageOverlap    int    `json:"pageOverlap,omitempty"`
 	HalfPageStep   int    `json:"halfPageStep,omitempty"` // 0 = max(1, ViewH/2)
 	Overscroll     bool   `json:"overscroll,omitempty"`
@@ -35,12 +36,15 @@ type ScrollState struct {
 	ViewW    int `json:"viewW,omitempty"`
 }
 
-// ItemSpan describes an item's vertical extent [Y, Y+max(1,H)) in content
+// ItemSpan describes an item's vertical extent [Y, Y+max(1,H)) and, for
+// ScrollRevealX, its horizontal extent [X, X+max(1,W)) in content
 // coordinates.
 type ItemSpan struct {
 	ID string `json:"id,omitempty"`
 	Y  int    `json:"y"`
 	H  int    `json:"h"` // <= 0 treated as 1
+	X  int    `json:"x,omitempty"`
+	W  int    `json:"w,omitempty"` // <= 0 treated as 1
 }
 
 // ScrollJumpResult reports the outcome of ScrollStepToward.
@@ -131,6 +135,34 @@ func ScrollReveal(st ScrollState, cfg ScrollConfig, span ItemSpan) ScrollState {
 		st.OffsetY = span.Y - pad
 	} else if spanEnd > st.OffsetY+st.ViewH-pad {
 		st.OffsetY = spanEnd - st.ViewH + pad
+	}
+	return ScrollClamp(st, cfg)
+}
+
+// ScrollRevealX is ScrollReveal for the horizontal axis: it minimally adjusts
+// OffsetX so [span.X, span.X+max(1,span.W)) is visible within ViewW, keeping
+// cfg.SideScrollOff columns (clamped to half the view) on both sides, like
+// Vim's 'sidescrolloff'. A span at least as wide as the view aligns its left
+// edge.
+func ScrollRevealX(st ScrollState, cfg ScrollConfig, span ItemSpan) ScrollState {
+	st = ScrollClamp(st, cfg)
+	if st.ContentW <= 0 || st.ViewW <= 0 {
+		return st
+	}
+	w := max(1, span.W)
+	if w >= st.ViewW {
+		st.OffsetX = span.X
+		return ScrollClamp(st, cfg)
+	}
+	pad := max(cfg.SideScrollOff, 0)
+	if maxPad := max(0, (st.ViewW-w)/2); pad > maxPad {
+		pad = maxPad
+	}
+	spanEnd := span.X + w
+	if span.X < st.OffsetX+pad {
+		st.OffsetX = span.X - pad
+	} else if spanEnd > st.OffsetX+st.ViewW-pad {
+		st.OffsetX = spanEnd - st.ViewW + pad
 	}
 	return ScrollClamp(st, cfg)
 }

@@ -10,6 +10,11 @@ import (
 // synchronized 1:1 using copy-on-write state transitions.
 type Stack struct {
 	modals []Modal
+
+	// scrollOff is the margin SetScrollOff gave every modal (viewport.go);
+	// hasScrollOff is false until it is called.
+	scrollOff    int
+	hasScrollOff bool
 }
 
 // NewStack returns an empty modal Stack.
@@ -82,6 +87,7 @@ func (st *Stack) Push(s core.State, m Modal) core.State {
 		s = removeModalFrame(s, id)
 		old.OnClose(CloseCancel)
 	}
+	st.applyStoredScrollOff(m)
 	st.modals = append(st.modals, m)
 	frame := core.Frame{
 		ID:      id,
