@@ -576,38 +576,18 @@ func (m *Model) FilterMode() traits.MatchMode {
 func (m *Model) FilterError() string { return m.FilterErr }
 func (m *Model) IsFiltered() bool    { return strings.TrimSpace(m.Query) != "" }
 
-// HandleCommand applies a motion or table command; it reports whether the
-// command was handled.
+// HandleCommand applies a motion (through HandleMotion) or table command; it
+// reports whether the command was handled.
 func (m *Model) HandleCommand(cmd core.Command) bool {
-	items := m.Items()
-	m.clamp(len(items))
-	if next, _, handled := traits.ViewportStep(m.viewportState(len(items)), m.viewportConfig(), cmd); handled {
-		m.SelectedIdx, m.Offset = next.Cursor, next.Offset
+	if m.HandleMotion(cmd) {
 		return true
 	}
+	items := m.Items()
 	if next, _, handled := traits.SelectHandle(m.selectState(), itemVisibleIDs(items), m.SelectedIdx, cmd); handled {
 		m.applySelectState(next)
 		return true
 	}
-	if m.stepMotion(items, cmd) {
-		return true
-	}
-	n := cmd.Times()
 	switch cmd.ID {
-	case "motion.left":
-		if !m.CellSelect {
-			return false
-		}
-		if len(m.Columns) > 0 {
-			m.SelectedCol = max(0, min(m.SelectedCol-n, len(m.Columns)-1))
-		}
-	case "motion.right":
-		if !m.CellSelect {
-			return false
-		}
-		if len(m.Columns) > 0 {
-			m.SelectedCol = max(0, min(m.SelectedCol+n, len(m.Columns)-1))
-		}
 	case "table.sort.cycle":
 		m.CycleSort(cmd.Arg("field"))
 	case "table.sort.add":
@@ -676,6 +656,7 @@ func (m *Model) facts(it Item, ok bool, items []Item) map[string]any {
 	f = traits.MergeFacts(f, traits.FilterFacts(traits.FilterState{Query: m.Query, Mode: m.MatchMode, Err: m.FilterErr}, traits.FilterConfig{}))
 	f = traits.MergeFacts(f, m.selectFactsFor(it, ok, items))
 	f = traits.MergeFacts(f, traits.RowFilterFacts(m.RowFilter, m.rowFilterMatches(), len(m.Rows)))
+	f = traits.MergeFacts(f, m.motionEdgeFacts(items))
 	return traits.MergeFacts(f, map[string]any{
 		"groupField":    m.GroupField,
 		"sortField":     m.SortField,

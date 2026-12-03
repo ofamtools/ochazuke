@@ -6,9 +6,14 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/layout"
+	"ofam.dev/ochazuke/traits"
 )
 
 // pendingKinds lists leaf kinds that scroll but do not yet keep
@@ -221,5 +226,185 @@ func TestScrollFollowKindsPad(t *testing.T) {
 		} else {
 			t.Logf("pending %s: %s", k, msg)
 		}
+	}
+}
+
+// --- trait contract for kinds (kind_traits.json + NodeTargets) -------------
+
+// kindContractPending lists "<kind> <command>" pairs whose default trait the
+// kind declares but the generic adapter cannot yet honour on screen, each
+// with its reason. TestKindTraitsHonoured fails when a pending pair passes,
+// so the map can only shrink.
+var kindContractPending = map[string]string{}
+
+// TestEveryKindDeclaresTraits: every leaf kind (content) has a row in the
+// kind table, with its default traits or, when it has none, a note saying
+// why; a kind that is not a leaf (layout) has no row unless it has a contract
+// fixture proving its traits are honoured (KindScroll). A new kind fails
+// here until it says which traits it can honour.
+func TestEveryKindDeclaresTraits(t *testing.T) {
+	fixtures := kindContractFixtures()
+	for _, k := range allKinds(t) {
+		spec, ok := KindTraits[k]
+		switch {
+		case isLeafKind(k) && !ok:
+			t.Errorf("leaf kind %q has no row in kind_traits.json: declare the traits it can honour, or none with a note", k)
+		case ok && len(spec.Traits) == 0 && spec.Note == "":
+			t.Errorf("kind %q declares no traits and no note saying why", k)
+		case ok && len(spec.Traits) > 0 && fixtures[k] == nil:
+			t.Errorf("kind %q declares %v but has no contract fixture in kindContractFixtures", k, spec.Traits)
+		case !isLeafKind(k) && ok && len(spec.Traits) == 0:
+			t.Errorf("layout kind %q has an empty row: drop it", k)
+		}
+	}
+}
+
+// kindContractFixtures builds a 60-item node of each kind with default
+// traits, cursor (or offset) on item sel.
+func kindContractFixtures() map[string]func(sel int) ViewNode {
+	out := map[string]func(sel int) ViewNode{}
+	for k, fx := range padFixtures() {
+		out[k] = fx.node
+	}
+	out[KindScroll] = func(sel int) ViewNode {
+		var kids []ViewNode
+		for i := range padRows {
+			kids = append(kids, ViewNode{Kind: KindText, Props: map[string]any{"text": rowLabel(i)}})
+		}
+		return ViewNode{ID: "x", Kind: KindScroll, Props: map[string]any{"offset": sel}, Children: kids}
+	}
+	return out
+}
+
+// kindRun drives one adapted node through Bind, Render and Observe.
+type kindRun struct {
+	node    ViewNode
+	targets *NodeTargets
+	reg     *traits.TargetRegistry
+	r       *Renderer
+	solved  layout.Solved
+}
+
+func newKindRun(node ViewNode) *kindRun {
+	k := &kindRun{node: node, targets: NewNodeTargets(), reg: traits.NewTargetRegistry(), r: NewRenderer(0)}
+	k.frame()
+	return k
+}
+
+func (k *kindRun) frame() {
+	root := k.targets.Bind(k.node, "x", k.reg)
+	_, k.solved = k.r.Render(root, DefaultDarkTheme(), "x", 30, 12)
+	k.targets.Observe(k.solved)
+}
+
+// drawn returns the drawn cursor (-1 for an offset-mode node) and offset.
+func (k *kindRun) drawn() (cursor, offset int) {
+	if sc, ok := k.solved.Scrolls["x"]; ok {
+		return -1, sc.Offset
+	}
+	set := k.solved.Items["x"]
+	if len(set.Items) == 0 {
+		return set.Cursor, -1
+	}
+	return set.Cursor, set.Items[0].Index
+}
+
+// honours runs cmd with the cursor (or offset) on item sel, drawn away from
+// both window edges (the window first follows sel+5, then the host moves the
+// cursor to sel), and returns what failed, or "".
+func honours(build func(int) ViewNode, sel int, cmd string) string {
+	k := newKindRun(build(sel + 5))
+	k.node = build(sel)
+	k.frame()
+	c0, o0 := k.drawn()
+	if _, ok := k.reg.Dispatch(TargetPath(k.node, "x"), core.Command{ID: cmd}); !ok {
+		return "not handled"
+	}
+	k.frame()
+	c1, o1 := k.drawn()
+	t := k.targets.Get("x")
+	switch {
+	case c1 >= 0 && c1 != t.State.Cursor:
+		return fmt.Sprintf("drawn cursor %d, target cursor %d", c1, t.State.Cursor)
+	case t.hold && o1 != t.State.Offset:
+		return fmt.Sprintf("drawn offset %d, target offset %d", o1, t.State.Offset)
+	case c0 == c1 && o0 == o1:
+		return fmt.Sprintf("nothing moved (cursor %d, offset %d)", c1, o1)
+	}
+	return ""
+}
+
+// TestKindTraitsHonoured: for every kind with default traits, every motion
+// command of every trait it declares moves the drawn cursor or offset from
+// the middle, through the generic adapter and the renderer, and a motion at
+// the end is handled with a truthful edge fact.
+func TestKindTraitsHonoured(t *testing.T) {
+	fixtures := kindContractFixtures()
+	for kind, spec := range KindTraits {
+		build := fixtures[kind]
+		if build == nil || len(spec.Traits) == 0 {
+			continue
+		}
+		for _, cmd := range kindContractCommands(spec.Traits) {
+			key := kind + " " + cmd
+			msg := honours(build, padRows/2, cmd)
+			why, pending := kindContractPending[key]
+			switch {
+			case pending && msg == "":
+				t.Errorf("%s now passes: remove it from kindContractPending (%s)", key, why)
+			case pending:
+				t.Logf("pending %s: %s (%s)", key, msg, why)
+			case msg != "":
+				t.Errorf("%s: %s", key, msg)
+			}
+		}
+		k := newKindRun(build(padRows - 1))
+		if _, ok := k.reg.Dispatch([]string{"x"}, core.Command{ID: "motion.page.down"}); !ok {
+			t.Errorf("%s: motion.page.down at the end not handled", kind)
+		} else if k.targets.Get("x").Facts()["atBottom"] != true {
+			t.Errorf("%s: at the end, atBottom = %v", kind, k.targets.Get("x").Facts()["atBottom"])
+		}
+	}
+	for key := range kindContractPending {
+		kind, _, _ := strings.Cut(key, " ")
+		if _, ok := KindTraits[kind]; !ok {
+			t.Errorf("pending %q names a kind with no row", key)
+		}
+	}
+}
+
+// kindContractCommands are the motion commands of the traits' default rows
+// (the commands traits.ViewportStep moves).
+func kindContractCommands(traitNames []string) []string {
+	var out []string
+	for _, tr := range traitNames {
+		for _, cmd := range traits.TraitCommands(tr) {
+			if _, _, ok := traits.ViewportStep(traits.ViewportState{}, traits.ViewportConfig{}, core.Command{ID: cmd}); ok && !slices.Contains(out, cmd) {
+				out = append(out, cmd)
+			}
+		}
+	}
+	return out
+}
+
+// TestKindDefaultTraitsOff: with the kind table's defaults off, a node that
+// declares no traits gets no trait frames, as before the table existed.
+func TestKindDefaultTraitsOff(t *testing.T) {
+	defer func(on bool) { KindDefaultTraits = on }(KindDefaultTraits)
+	n := ViewNode{ID: "x", Kind: KindTable, Focusable: true}
+	KindDefaultTraits = false
+	if got := n.ContextFrames(); len(got) != 0 {
+		t.Errorf("defaults off: frames = %+v, want none", got)
+	}
+	if got := n.EffectiveTraits(); got != nil {
+		t.Errorf("defaults off: EffectiveTraits = %v, want nil", got)
+	}
+	KindDefaultTraits = true
+	if got := n.EffectiveTraits(); !slices.Equal(got, KindTraits[KindTable].Traits) {
+		t.Errorf("defaults on: EffectiveTraits = %v, want %v", got, KindTraits[KindTable].Traits)
+	}
+	n.Traits = []string{}
+	if got := n.EffectiveTraits(); len(got) != 0 {
+		t.Errorf("explicit empty Traits: EffectiveTraits = %v, want none", got)
 	}
 }

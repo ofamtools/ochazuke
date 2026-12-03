@@ -460,43 +460,15 @@ func (m *Model) FoldAll() { m.applyFold(traits.FoldCmdCloseAll) }
 // UnfoldAll expands every node in the tree.
 func (m *Model) UnfoldAll() { m.applyFold(traits.FoldCmdOpenAll) }
 
-// HandleCommand applies a standard motion or tree fold command, reporting
-// whether it was handled.
+// HandleCommand applies a standard motion (through HandleMotion) or tree
+// fold command, reporting whether it was handled.
 func (m *Model) HandleCommand(cmd core.Command) bool {
-	m.Clamp()
-	rows := m.Flatten()
-	ps := max(m.PageSize, 1)
-
-	curIdx := 0
-	for i, r := range rows {
-		if !r.Draft && r.ID == m.SelectedID {
-			curIdx = i
-			break
-		}
-	}
-	last := len(rows) - 1
-	moveToIdx := func(to int) {
-		if len(rows) == 0 {
-			return
-		}
-		to = max(0, min(to, last))
-		m.SelectedID = rows[to].ID
-		m.Clamp()
-	}
-
-	if cmd.ID == "motion.scroll.down" || cmd.ID == "motion.scroll.up" {
-		m.scrollVisual(rows, curIdx, ps, cmd)
+	if m.HandleMotion(cmd) {
 		return true
 	}
-	if next, _, handled := traits.ViewportStep(traits.ViewportState{Cursor: curIdx, Total: len(rows), Height: ps}, m.viewportConfig(), cmd); handled {
-		moveToIdx(next.Cursor)
-		return true
-	}
+	rows, curIdx := m.cursorRows()
 	if next, _, handled := traits.SelectHandle(m.selectState(), rowVisibleIDs(rows), curIdx, cmd); handled {
 		m.applySelectState(next)
-		return true
-	}
-	if m.stepMotion(rows, curIdx, moveToIdx, cmd) {
 		return true
 	}
 
@@ -611,6 +583,7 @@ func (m *Model) facts(cache *treeViewCache, row VisibleRow, ok bool, curIdx, off
 	f = traits.MergeFacts(f, m.rowFilterFacts())
 	f = traits.MergeFacts(f, m.queryFacts(row, ok))
 	f = traits.MergeFacts(f, m.foldFacts(cache, row))
+	f = traits.MergeFacts(f, m.motionEdgeFacts(rows, curIdx))
 	if ok && !row.Draft {
 		f["depth"] = row.Depth
 		f["hasParent"] = row.ParentID != "" && row.ParentID != m.HoistID()
@@ -827,7 +800,7 @@ func (m *Model) View(id string) ui.ViewNode {
 	n := ui.ViewNode{
 		ID:        id,
 		Kind:      ui.KindTree,
-		Traits:    []string{traits.TraitNav, traits.TraitScroll, traits.TraitFilter, traits.TraitSelect, traits.TraitFold},
+		Traits:    []string{traits.TraitNav, traits.TraitScroll, traits.TraitMotion, traits.TraitFilter, traits.TraitSelect, traits.TraitFold},
 		Focusable: true,
 		Props:     props,
 	}

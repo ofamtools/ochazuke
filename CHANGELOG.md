@@ -1,5 +1,91 @@
 # Changelog
 
+## Unreleased
+
+- One motion contract for every content component. `traits.Navigable`
+  (`HandleMotion(core.Command) bool`) is implemented by table, tree, picker,
+  markdown, diff, form, bindings, palette, pathpicker and
+  `modal.ContentModal`; each widget's `HandleCommand` now routes its motion
+  commands through `HandleMotion` (one path), with the arithmetic in
+  `traits.ViewportStep` / `traits.MotionStep`. `traits.TargetRegistry`
+  (`Register`, `Get`, `Dispatch(ids, cmd)`, same shape as `FilterRegistry`)
+  lets a host send a motion to the focused target by node ID;
+  `ui.TargetPath(root, focusID)` gives the IDs to offer it to, innermost
+  first. `traits.TraitCommands` / `traits.TraitsHandle` read the commands a
+  trait's default rows run; `traits.MotionEdgeFacts` gives the block and
+  section edge facts.
+- Default traits per kind, as data: `ui/kind_traits.json` (loaded into
+  `ui.KindTraits`, a `map[string]ui.KindSpec`; `ui.DefaultKindTraits`,
+  `ui.ParseKindTraits`) gives table, tree, picker and form `nav` and
+  `scroll`, and `scroll` containers `scroll`; text, markdown, input,
+  terminal, progress and raw declare none, each with a note. A focusable
+  node (any node, for `scroll`) that declares no `Traits` gets its kind's
+  traits in its context frames (`ViewNode.EffectiveTraits`); an explicit
+  empty `Traits` still means none. Visible change: such nodes now carry
+  `trait.nav` / `trait.scroll` frames, so trait rows a consumer installs
+  (and their hints) apply there. Opt out with `ui.KindDefaultTraits = false`
+  (default true).
+- Generic node adapter: `ui.NodeTargets` (`Bind`, `Observe`, `Get`) gives a
+  node drawn without a widget model (a raw table, tree, picker or form in
+  `ui.page` JSON, a `scroll` container) a `ui.NodeTarget` keyed by node ID
+  that owns its cursor and viewport state, handles its traits' motions
+  through `traits.ViewportStep`, writes the cursor prop, the `offset` prop
+  (while a `motion.scroll.*` holds it) and the viewport facts into a copy
+  of the node, and registers itself in a `traits.TargetRegistry`. Hosts opt
+  in by calling `Bind`; nothing changes until they do.
+- Table and tree declare `traits.TraitMotion` (they already handled `}`/`{`
+  over groups and top-level subtrees); markdown and diff declare `nav` and
+  `motion` beside `scroll` (they already handled `j`/`k`/`G` and `}`/`{`).
+  Table, tree, markdown and diff nodes carry `atFirstBlock`, `atLastBlock`,
+  `atFirstSection`, `atLastSection` facts.
+- The picker (and the palette, through its list) implements
+  `traits.Filterable` over its query, matching the `filter` trait its node
+  already declared.
+- `traits/bindings.json`: the `nav` trait gains `g g` -> `motion.top`
+  (core's standard key), beside `T` and `home`.
+- Form `j`/`k`/`g g`/`G` go through `traits.ViewportStep`, so a count
+  (`5j`) now moves five fields. `modal.ContentModal` focus motions go through
+  `traits.ViewportStep`; `motion.scroll.*` fall through to the content's own
+  targets.
+- Forms scroll by line: `ctrl+e` / `ctrl+y` (`motion.scroll.down` / `.up`,
+  with counts) move a form's view one row while the active field stays,
+  until it would leave the `ScrollOff` margin, then it moves with the view,
+  as in every list. `form.Model` gains `Offset` (the first drawn nav row,
+  kept through `traits.ViewportStep` by every viewport motion) and
+  `OffsetHeld`: a scroll motion holds the offset and `View` emits it as the
+  node's `offset` prop (and in the cache key); the next motion of any other
+  kind releases it. A form that never gets a scroll motion emits no `offset`
+  and draws exactly as before. `ui/draw_form.go` honours an explicit
+  `offset` prop as trees and tables do: it names a visual row, the window
+  starts at that row's first drawn line, moves only to keep the active
+  control inside, and is remembered so the stateful follow carries on from
+  it; this also lets `ui.NodeTarget` scroll a raw form node. The stateless
+  opt-out is unchanged.
+- Forms move by blocks: `}` / `{` (`motion.block.*`, `motion.object.next` /
+  `.prev` with `object` `block` or `section`, with counts) go to the next and
+  previous group header of a grouped form, at any nesting level in drawing
+  order (`{` inside a group goes to its header first; a folded group is one
+  row). In a flat form the blocks are the repeatable fields (their items
+  and "+ Add" row); a flat form without any answers `}` / `{` with no move
+  and `atFirstBlock` / `atLastBlock` true. `form.Model.MotionNodes` exposes
+  the rows as `traits.MotionNode`s. The form node now declares
+  `traits.TraitMotion` beside `nav` and `scroll`, and carries the
+  `atFirstBlock`, `atLastBlock`, `atFirstSection`, `atLastSection` facts.
+- `[` and `]` are reserved for changing pages (`page.prev` / `page.next`):
+  the `motion` trait's default rows no longer bind `] ]`
+  (`motion.object.next` with `object: section`), `[ [`
+  (`motion.object.prev` with `object: section`), `] s` (`motion.same.next`)
+  or `[ s` (`motion.same.prev`). The verbs stay registered
+  (`traits.MotionCommandSpecs`) and keep working from a palette, a CLI or a
+  consumer's own `bindings.json` row; rebind them there if you used these
+  keys. `TestBracketKeysOnlyChangePages` (root) fails on any default row in
+  the library's JSON binding files or `core.StandardBindings` that binds `[`
+  or `]` to another command.
+- Tests: `TestTraitContract` (root) and `TestEveryKindDeclaresTraits` /
+  `TestKindTraitsHonoured` (ui) fail when a widget or kind declares a motion
+  trait whose commands it does not honour, or a new leaf kind has no row in
+  the kind table. Nothing is pending.
+
 ## v1.32.0
 
 - Forms adopt the list traits: a tall form windows through the renderer's

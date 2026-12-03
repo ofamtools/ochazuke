@@ -239,13 +239,7 @@ func intArg(cmd core.Command, name string) (int, bool) {
 // markdown.link.open and markdown.code.yank (zero when there is nothing to
 // open or copy).
 func (m *Model) HandleCommand(cmd core.Command) (Action, bool) {
-	m.clamp()
-	if next, _, handled := traits.ViewportStep(m.viewportState(), m.viewportConfig(), cmd); handled {
-		m.Offset = next.Offset
-		m.syncHeading()
-		return Action{}, true
-	}
-	if m.stepMotion(cmd) {
+	if m.HandleMotion(cmd) {
 		return Action{}, true
 	}
 	n := cmd.Times()
@@ -430,10 +424,12 @@ func (m *Model) View(id string) ui.ViewNode {
 		root.ID = id
 	}
 	root.Scope, root.Focusable = "markdown", true
-	root.Traits = []string{traits.TraitScroll}
+	root.Traits = []string{traits.TraitNav, traits.TraitScroll, traits.TraitMotion}
 
 	cur, hasCur := m.CurrentHeading()
-	root.Facts = traits.MergeFacts(traits.ViewportFacts(m.viewportState(), m.viewportConfig()), map[string]any{
+	nodes, curNode := m.motionNodes()
+	root.Facts = traits.MergeFacts(traits.ViewportFacts(m.viewportState(), m.viewportConfig()), traits.MotionEdgeFacts(nodes, curNode, motionConfig))
+	root.Facts = traits.MergeFacts(root.Facts, map[string]any{
 		"offset":          m.Offset,
 		"showTOC":         m.ShowTOC,
 		"headingCount":    len(m.Headings),

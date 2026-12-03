@@ -1,0 +1,57 @@
+{
+  "table": {
+    "traits": ["nav", "scroll"],
+    "cursor": "selected",
+    "items": "rows",
+    "note": "rows move a cursor; motion is declared by widgets/table, which knows its groups"
+  },
+  "tree": {
+    "traits": ["nav", "scroll"],
+    "cursor": "selected",
+    "items": "nodes",
+    "children": "children",
+    "open": "expanded",
+    "note": "visible nodes move a cursor; a node's children count when its expanded key is absent or true"
+  },
+  "picker": {
+    "traits": ["nav", "scroll"],
+    "cursor": "selected",
+    "items": "items"
+  },
+  "form": {
+    "traits": ["nav", "scroll"],
+    "cursor": "active",
+    "items": "fields",
+    "note": "fields move the active field"
+  },
+  "scroll": {
+    "traits": ["scroll"],
+    "anyNode": true,
+    "mode": "offset",
+    "note": "a viewport over its children: its offset moves; focus moves stay with the host"
+  },
+  "markdown": {
+    "traits": [],
+    "note": "drawn whole; the enclosing scroll container scrolls it (widgets/markdown declares its own traits)"
+  },
+  "text": {
+    "traits": [],
+    "note": "wraps into its parent's scroll"
+  },
+  "input": {
+    "traits": [],
+    "note": "edits text with its own motions (widgets/input)"
+  },
+  "terminal": {
+    "traits": [],
+    "note": "owns its own scrollback"
+  },
+  "progress": {
+    "traits": [],
+    "note": "one row"
+  },
+  "raw": {
+    "traits": [],
+    "note": "caller-drawn lines"
+  }
+}

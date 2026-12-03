@@ -430,8 +430,8 @@ func TestMotionStepAndFactsAndSpecs(t *testing.T) {
 
 func TestDefaultTraitBindingsMotionWithKeymap(t *testing.T) {
 	bs := DefaultTraitBindings("normal", TraitMotion)
-	if len(bs) != 8 {
-		t.Fatalf("DefaultTraitBindings(motion) len = %d, want 8", len(bs))
+	if len(bs) != 4 {
+		t.Fatalf("DefaultTraitBindings(motion) len = %d, want 4", len(bs))
 	}
 	for _, b := range bs {
 		if b.Scope != TraitScope(TraitMotion) {
@@ -463,10 +463,6 @@ func TestDefaultTraitBindingsMotionWithKeymap(t *testing.T) {
 	}{
 		{[]string{"}"}, CmdMotionObjectNext, ObjectBlock},
 		{[]string{"{"}, CmdMotionObjectPrev, ObjectBlock},
-		{[]string{"]", "]"}, CmdMotionObjectNext, ObjectSection},
-		{[]string{"[", "["}, CmdMotionObjectPrev, ObjectSection},
-		{[]string{"]", "s"}, CmdMotionSameNext, ""},
-		{[]string{"[", "s"}, CmdMotionSamePrev, ""},
 		{[]string{"v", "i", "p"}, CmdMotionObjectSelect, ObjectBlock},
 		{[]string{"v", "i", "s"}, CmdMotionObjectSelect, ObjectSection},
 	}

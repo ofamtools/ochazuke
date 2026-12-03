@@ -13,6 +13,7 @@
     {"keys": ["k"], "command": "motion.up", "hint": "Up"},
     {"keys": ["up"], "command": "motion.up"},
     {"keys": ["T"], "command": "motion.top", "hint": "Top"},
+    {"keys": ["g", "g"], "command": "motion.top"},
     {"keys": ["home"], "command": "motion.top"},
     {"keys": ["G"], "command": "motion.bottom", "hint": "Bottom"},
     {"keys": ["end"], "command": "motion.bottom"}
@@ -20,10 +21,6 @@
   "motion": [
     {"keys": ["}"], "command": "motion.object.next", "args": {"object": "block"}, "hint": "Next block"},
     {"keys": ["{"], "command": "motion.object.prev", "args": {"object": "block"}, "hint": "Prev block"},
-    {"keys": ["]", "]"], "command": "motion.object.next", "args": {"object": "section"}, "hint": "Next section"},
-    {"keys": ["[", "["], "command": "motion.object.prev", "args": {"object": "section"}, "hint": "Prev section"},
-    {"keys": ["]", "s"], "command": "motion.same.next", "hint": "Next sibling/same"},
-    {"keys": ["[", "s"], "command": "motion.same.prev", "hint": "Prev sibling/same"},
     {"keys": ["v", "i", "p"], "command": "motion.object.select", "args": {"object": "block"}, "hint": "Select block"},
     {"keys": ["v", "i", "s"], "command": "motion.object.select", "args": {"object": "section"}, "hint": "Select section"}
   ],

@@ -291,10 +291,12 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 
 	var out []string
 	var cur *buffer.Cursor
-	var fieldLines []itemLine // first line of each visual row, before windowing
+	var fieldLines []itemLine            // first line of each visual row, before windowing
+	rowStarts := make([]int, len(vrows)) // first drawn line of each visual row, separators included
 	c.noteCursor(active)
 	ctlStart, ctlEnd := 0, 0 // line range [ctlStart, ctlEnd] of the active row
 	for i, vr := range vrows {
+		rowStarts[i] = len(out)
 		if vr.group != nil {
 			var at int
 			out, at = c.appendFormGroup(out, vr.group, rn.onFocus && i == active, w)
@@ -428,7 +430,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	if h == 1 {
 		avail, foot = 1, nil
 	}
-	start := c.formWindowStart(rn, len(rows), avail, ctlStart, ctlEnd, cur)
+	start := c.formWindowStart(rn, len(rows), avail, ctlStart, ctlEnd, cur, rowStarts)
 	c.noteFormFields(fieldLines, start, avail)
 	win := append(append([]string{}, rows[start:min(len(rows), start+avail)]...), foot...)
 	if cur != nil {
@@ -452,13 +454,35 @@ func (c *ctx) noteFormFields(lines []itemLine, start, avail int) {
 
 // formWindowStart picks the first drawn line of a form whose total lines do
 // not fit in avail. The active control spans lines [ctlStart, ctlEnd]; cur is
-// the text cursor when the control has one. Stateful follow (the default) is
-// revealScroll: the renderer remembers the offset and keeps the control
-// Renderer.ScrollOff (or the "scrollOff" prop) lines from both edges, or the
-// cursor line when the control is taller than the view. Stateless follow
+// the text cursor when the control has one; rowStarts holds the first drawn
+// line of each visual row. An explicit "offset" prop is authoritative, as for
+// trees and tables: it names a visual row (the unit of the "active" prop), the
+// window starts at that row's first line, moved only as far as it takes to
+// keep the active control (or the cursor line of a taller one) inside, and the
+// start is remembered, so the follow below carries on from it once the prop
+// is gone. Without it, stateful follow (the default) is revealScroll: the
+// renderer remembers the offset and keeps the control Renderer.ScrollOff (or
+// the "scrollOff" prop) lines from both edges, or the cursor line when the
+// control is taller than the view. Stateless follow
 // (Renderer.StatelessScrollFollow, the "followStateless" prop, or a synthetic
 // ID) is the original window: the control flush with the bottom edge.
-func (c *ctx) formWindowStart(rn *rnode, total, avail, ctlStart, ctlEnd int, cur *buffer.Cursor) int {
+func (c *ctx) formWindowStart(rn *rnode, total, avail, ctlStart, ctlEnd int, cur *buffer.Cursor, rowStarts []int) int {
+	span := traits.ItemSpan{Y: ctlStart, H: ctlEnd - ctlStart + 1}
+	if span.H > avail && cur != nil {
+		span = traits.ItemSpan{Y: cur.Y, H: 1}
+	}
+	if o, ok := rn.n.propInt("offset"); ok {
+		start := 0
+		if len(rowStarts) > 0 {
+			start = rowStarts[clampInt(o, 0, len(rowStarts)-1)]
+		}
+		st := traits.ScrollState{OffsetY: start, ContentH: total, ViewH: avail}
+		start = traits.ScrollReveal(st, traits.ScrollConfig{}, span).OffsetY
+		if !IsSyntheticID(rn.id) {
+			c.r.rememberScroll(rn.id, rn.n.propString("scrollKey"), start)
+		}
+		return start
+	}
 	if c.followStateless(rn) {
 		anchor := ctlStart
 		if ctlEnd-ctlStart+1 <= avail {
@@ -472,10 +496,6 @@ func (c *ctx) formWindowStart(rn *rnode, total, avail, ctlStart, ctlEnd int, cur
 			c.r.rememberScroll(rn.id, rn.n.propString("scrollKey"), start)
 		}
 		return start
-	}
-	span := traits.ItemSpan{Y: ctlStart, H: ctlEnd - ctlStart + 1}
-	if span.H > avail && cur != nil {
-		span = traits.ItemSpan{Y: cur.Y, H: 1}
 	}
 	return c.revealScroll(rn, total, avail, 0, span, true)
 }

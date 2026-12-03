@@ -400,6 +400,23 @@ func MotionFacts(nodes []MotionNode, cur int, cfg MotionConfig) map[string]any {
 	}
 }
 
+// motionEdgeFactKeys are the MotionFacts a widget merges into its node so a
+// handled object motion at an edge is visible (atLastBlock after `}` on the
+// last block).
+var motionEdgeFactKeys = []string{"atFirstBlock", "atLastBlock", "atFirstSection", "atLastSection"}
+
+// MotionEdgeFacts returns only the block and section edge facts of
+// MotionFacts, so a widget whose viewport facts already carry index, total
+// and empty merges them without overwriting those.
+func MotionEdgeFacts(nodes []MotionNode, cur int, cfg MotionConfig) map[string]any {
+	all := MotionFacts(nodes, cur, cfg)
+	out := make(map[string]any, len(motionEdgeFactKeys))
+	for _, k := range motionEdgeFactKeys {
+		out[k] = all[k]
+	}
+	return out
+}
+
 // MotionCommandSpecs returns the CommandSpecs for the five pure object and
 // relative motion commands so hosts can register them with a single call.
 func MotionCommandSpecs() []core.CommandSpec {
