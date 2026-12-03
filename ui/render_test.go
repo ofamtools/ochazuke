@@ -47,6 +47,30 @@ func TestRenderVStackHStack(t *testing.T) {
 
 	rows, _, _ = draw(ViewNode{Kind: KindHStack, Children: []ViewNode{txt("left"), txt("right")}}, "", 10, 2)
 	wantRows(t, rows, "left right")
+
+	// A flexible cell weighs the width of its one-line row, not its height:
+	// two stacks of [fixed name, flexible value] rows in a scroll taller than
+	// its window each keep their content height, one line per row.
+	cellRows := func(names ...string) ViewNode {
+		var kids []ViewNode
+		for _, name := range names {
+			n, v := txt(name), txt("v"+name)
+			n.Box = layout.Constraints{FixedW: 6}
+			v.Box.Flex = 1
+			kids = append(kids, ViewNode{Kind: KindHStack, Children: []ViewNode{n, v}})
+		}
+		return ViewNode{Kind: KindVStack, Children: kids}
+	}
+	regions := []ViewNode{cellRows("a", "b", "c", "d", "e"), txt("--"), cellRows("x")}
+	for range 12 {
+		regions = append(regions, txt("after"))
+	}
+	page := ViewNode{Kind: KindScroll, ID: "page", Children: []ViewNode{{Kind: KindVStack, Children: regions}}}
+	rows, _, _ = draw(page, "", 20, 10)
+	for i := range rows {
+		rows[i] = strings.TrimRight(strings.TrimRight(rows[i], "│┃"), " ")
+	}
+	wantRows(t, rows, "a     va", "b     vb", "c     vc", "d     vd", "e     ve", "--", "x     vx", "after")
 }
 
 func TestRenderSplit(t *testing.T) {

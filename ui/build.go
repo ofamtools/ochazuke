@@ -365,13 +365,24 @@ func activeTab(n *ViewNode) int {
 // fills reports whether a node expands to the space it is given rather than
 // taking its content height.
 func fills(n *ViewNode) bool {
-	if n.Box.Flex > 0 {
-		return true
-	}
+	return n.Box.Flex > 0 || contentFills(n)
+}
+
+// contentFills reports whether a node's kind or content makes it fill its
+// height, whatever its own Box.Flex. A horizontal stack's children are
+// asked this way: their Flex weighs the width they share, so a flexible
+// cell in a one-line row leaves the row its content height.
+func contentFills(n *ViewNode) bool {
 	switch n.Kind {
 	case KindSplit, KindScroll, KindTerminal, KindTable, KindTree, KindPicker:
 		return true
-	case KindVStack, KindHStack, KindGrid, KindPanel:
+	case KindHStack:
+		for i := range n.Children {
+			if !isOverlay(&n.Children[i]) && contentFills(&n.Children[i]) {
+				return true
+			}
+		}
+	case KindVStack, KindGrid, KindPanel:
 		for i := range n.Children {
 			if !isOverlay(&n.Children[i]) && fills(&n.Children[i]) {
 				return true

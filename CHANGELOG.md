@@ -31,6 +31,15 @@
   columns around the cursor in single-line inputs and form text fields.
   `traits.ScrollConfig.SideScrollOff`, `traits.ScrollRevealX`,
   `traits.FilterRegistry.Each`.
+- Layout: a horizontal stack no longer fills the height it is given just
+  because one of its children has `Box.Flex` (in a row, Flex weighs the
+  width the children share). A stack of one-line rows of
+  `[fixed cell, flexible cell]` now keeps its content height; before, two
+  or more such stacks in one scroll split the leftover height evenly, so
+  a long stack showed only its first rows and a short one got blank lines
+  (matomeru's record page drew one field row, 2026-12-03). An HStack
+  still fills when a child fills by kind (scroll, table, tree, split,
+  terminal, picker) or when the HStack itself has `Box.Flex`.
 
 ## v1.30.0
 
