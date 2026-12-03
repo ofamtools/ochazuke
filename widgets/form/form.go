@@ -153,8 +153,11 @@ type Model struct {
 	// the node's "scrollOff" prop so the renderer pads by the same margin.
 	PageSize  int
 	ScrollOff int
-	// GroupBy is "" (flat) or "prefix": an outline of foldable groups (groups.go).
-	GroupBy string
+	// GroupBy is "" (flat), "prefix" or "prefix-full": an outline of
+	// foldable groups (groups.go). GroupShortLabels draws each grouped field
+	// without its group's prefix (outline.go).
+	GroupBy          string
+	GroupShortLabels bool
 	// FilterSpec, when set, declares the form filterable (filter.go).
 	FilterSpec *ui.FilterSpec
 

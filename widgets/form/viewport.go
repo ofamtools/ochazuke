@@ -82,5 +82,8 @@ func (m *Model) viewTraits(props, facts map[string]any, groups []ui.FormGroup) {
 	}
 	if groups != nil {
 		props["groups"] = groups
+		if labels := m.fieldLabels(m.outline(m.shownIndices())); labels != nil {
+			props["labels"] = labels
+		}
 	}
 }

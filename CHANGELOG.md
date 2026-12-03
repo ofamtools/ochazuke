@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+- Forms adopt the list traits: a tall form windows through the renderer's
+  stateful scroll follow and keeps `Renderer.ScrollOff` (or the `scrollOff`
+  prop) lines around the active control; `Renderer.StatelessScrollFollow` or
+  the `followStateless` prop keep the old flush-to-bottom window byte for
+  byte. `form.Model.PageSize` and `ScrollOff` drive `motion.half.*` and
+  `motion.page.*`; `form.Model.FilterSpec` makes the form filterable
+  (`traits.Filterable`, non-matching fields leave the drawn and nav rows,
+  values and Submit untouched).
+- Grouped forms: `form.Model.GroupBy` `"prefix"` groups fields by the text
+  before the first dot; the new `"prefix-full"` (`form.GroupPrefixFull`)
+  groups them by everything before the last dot and nests the groups as an
+  outline by dotted prefix (`selfHosted.featuresPage.` under `selfHosted.`
+  when the parent has fields of its own or more than one child group; a
+  chain with one child collapses), at any depth. Headers show the prefix
+  with its dot and the count of fields under them, descendants included,
+  fold through the existing `tree.fold.*` / `fold.*` commands (folding a
+  parent hides its child groups), and stay while filtering when any field
+  below matches. `form.Model.GroupShortLabels` (default off) draws each
+  field without its group's prefix. `ui.FormGroup` gains `Level`; the form
+  node's new `labels` prop maps a field name to its drawn label; theme token
+  `form.group` in every built-in theme.
+- `traits.ViewportConfigurable` (`SetScrollOff`, `SetViewportHeight`) on
+  every list widget (picker, table, tree, markdown, diff, palette, bindings,
+  pathpicker, form); `modal.Stack.SetScrollOff` applies one margin to every
+  modal now and on later pushes. Pickers and multiline inputs follow the
+  cursor with the same padding; `Renderer.SideScrollOff` (default 0) keeps
+  columns around the cursor in single-line inputs and form text fields.
+  `traits.ScrollConfig.SideScrollOff`, `traits.ScrollRevealX`,
+  `traits.FilterRegistry.Each`.
+
 ## v1.30.0
 
 - Boolean badge: `form.Model.BoolStyle` (`checkbox` default, `badge`)
