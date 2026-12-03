@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.32.0
 
 - Forms adopt the list traits: a tall form windows through the renderer's
   stateful scroll follow and keeps `Renderer.ScrollOff` (or the `scrollOff`
