@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.37.0
 
 - Query text shorthands: `query.ParseTextWith(s, fields, query.TextOptions{Shorthands: ...})`
   takes a host's table of word prefixes, each standing for a field, so with
