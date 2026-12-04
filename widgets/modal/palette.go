@@ -148,7 +148,7 @@ func (m *PaletteModal) View(w, h int) ui.ViewNode {
 		HeightPct: m.opts.HeightPct,
 		Badges:    badges,
 		Facts:     facts,
-	}.WithDefaults(Frame{Title: fallbackTitle, WidthPct: 70, HeightPct: 75})
+	}.WithDefaults(Frame{Title: fallbackTitle}).WithDefaults(kindFrame(KindPalette))
 	return BuildOverlay(frame, body)
 }
 

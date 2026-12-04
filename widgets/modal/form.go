@@ -221,7 +221,7 @@ func (m *FormModal) View(w, h int) ui.ViewNode {
 		Ref:       ref,
 		Badges:    badges,
 		Facts:     facts,
-	}.WithDefaults(Frame{Title: fallbackTitle, WidthPct: 70})
+	}.WithDefaults(Frame{Title: fallbackTitle}).WithDefaults(kindFrame(KindForm))
 	return frame.Overlay(children...)
 }
 

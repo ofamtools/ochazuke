@@ -169,7 +169,7 @@ func (m *PickerModal) View(w, h int) ui.ViewNode {
 		Ref:       m.opts.Ref,
 		Badges:    badges,
 		Facts:     facts,
-	}.WithDefaults(Frame{Title: fallbackTitle, WidthPct: 64, HeightPct: 70})
+	}.WithDefaults(Frame{Title: fallbackTitle}).WithDefaults(kindFrame(KindPicker))
 	return BuildOverlay(frame, m.pm.View(m.focusID))
 }
 

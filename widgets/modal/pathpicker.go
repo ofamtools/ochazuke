@@ -92,7 +92,7 @@ func (m *PathPickerModal) View(w, h int) ui.ViewNode {
 		Tone:      m.opts.Tone,
 		WidthPct:  m.opts.WidthPct,
 		HeightPct: m.opts.HeightPct,
-	}.WithDefaults(Frame{WidthPct: 70, HeightPct: 70})
+	}.WithDefaults(kindFrame(KindPathPicker))
 	if m.pp == nil {
 		return frame.WithDefaults(Frame{Title: m.id}).Overlay()
 	}

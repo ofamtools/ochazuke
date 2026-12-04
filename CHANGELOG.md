@@ -50,6 +50,24 @@
   (`SetStartInFilter`) is implemented by `PickerModal`, `PaletteModal` and
   `PathPickerModal`, so the library's own enum and ref pickers follow it
   too. Nothing changes until a host calls `SetPickerStart`.
+- Modal sizes are data. `widgets/modal/sizes.json` holds one row per
+  modal kind (`picker`, `palette`, `pathpicker`, `markdown`, `form`,
+  `content`, `confirm`, `commandline`) with its width and height as
+  percents of the terminal and a `sizing` (`fixed`, `content`, or empty:
+  fixed while the host's policy is on). `modal.DefaultSizes`,
+  `modal.SizeRule` (`match` by modal ID glob or `kind`), `modal.Kinded`
+  (`ModalKind()`, implemented by every adapter). The adapters take their
+  kind's row as frame defaults instead of literals (same sizes as before,
+  except the enum picker, which now uses the picker row: 64x70 instead of
+  50x60). `modal.Stack.SetSizes(rules, fixed)`: a host row matching a
+  modal overrides its own size, and with `fixed` on every modal whose kind
+  row has an empty `sizing` and no height of its own (forms, content
+  modals) gets the row's height, so filtering or scrolling it never resizes
+  it and a terminal resize scales it. `Stack.View(m, w, h)` draws one modal
+  with the sizes applied; `Stack.Views` applies them to every modal.
+  Confirmation dialogs and the command line keep their content height
+  (row `sizing: "content"`): their content never changes while open.
+  Nothing changes until a host calls `SetSizes`.
 
 ## v1.33.0
 

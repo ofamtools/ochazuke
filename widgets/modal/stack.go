@@ -25,6 +25,11 @@ type Stack struct {
 	// focus starts (picker_start.go).
 	pickerStart      string
 	pickerStartRules []PickerStartRule
+
+	// sizeRules and fixedSize are the host's size rows and fixed-size
+	// policy (sizes.go).
+	sizeRules []SizeRule
+	fixedSize bool
 }
 
 // NewStack returns an empty modal Stack.

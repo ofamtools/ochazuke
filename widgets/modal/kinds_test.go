@@ -222,6 +222,78 @@ func TestStackPickerStartReachesEveryPicker(t *testing.T) {
 	}
 }
 
+// overlayRect is m's overlay rect drawn by st on a w x h terminal.
+func overlayRect(st *modal.Stack, m modal.Modal, w, h int) (rw, rh int) {
+	ov := st.View(m, w, h)
+	r := ui.Measure(ov, ui.Theme{}, "", w, h).Rects[ov.ID]
+	return r.W, r.H
+}
+
+// TestStackSizesEveryModalKind runs over every modal kind (modalKinds) and
+// the size table (modal.DefaultSizes): every kind has a row; with the
+// fixed-size policy on, a modal holding 2 rows and one holding 40 are drawn
+// the same size (only rows marked "content" keep their content height),
+// and that size is the row's percent of the terminal, so a bigger terminal
+// draws it proportionally bigger. With the policy off, the policy rows
+// (form, content) size to their content again.
+func TestStackSizesEveryModalKind(t *testing.T) {
+	rows := map[string]modal.SizeRule{}
+	for _, r := range modal.DefaultSizes() {
+		rows[r.Kind] = r
+	}
+	for _, fixed := range []bool{true, false} {
+		st := modal.NewStack()
+		st.SetSizes(nil, fixed)
+		for name, mk := range modalKinds() {
+			kind := mk(2).(modal.Kinded).ModalKind()
+			row, ok := rows[kind]
+			if !ok {
+				t.Errorf("%s: kind %q has no row in sizes.json", name, kind)
+				continue
+			}
+			sw, sh := overlayRect(st, mk(2), 100, 40)
+			bw, bh := overlayRect(st, mk(40), 100, 40)
+			fixedHeight := row.Sizing == modal.SizingFixed || (row.Sizing == modal.SizingPolicy && fixed)
+			if sw != bw || sw != 100*row.WidthPct/100 {
+				t.Errorf("fixed=%v %s: width %d (2 rows) / %d (40 rows), want %d", fixed, name, sw, bw, row.WidthPct)
+			}
+			switch {
+			case fixedHeight && (sh != bh || sh != 40*row.HeightPct/100):
+				t.Errorf("fixed=%v %s: height %d (2 rows) / %d (40 rows), want %d%% of 40", fixed, name, sh, bh, row.HeightPct)
+			case !fixedHeight && row.Sizing == modal.SizingPolicy && sh == bh:
+				t.Errorf("fixed=%v %s: content-sized but 2 rows and 40 rows both draw %d high", fixed, name, sh)
+			}
+			if fixedHeight {
+				if w2, h2 := overlayRect(st, mk(2), 200, 80); w2 != 200*row.WidthPct/100 || h2 != 80*row.HeightPct/100 {
+					t.Errorf("fixed=%v %s: on 200x80 drawn %dx%d, want %d%% x %d%%", fixed, name, w2, h2, row.WidthPct, row.HeightPct)
+				}
+			}
+		}
+	}
+}
+
+// TestStackSizeRulesOverride: a host row by modal ID wins over a row by
+// kind, both win over the modal's own size, and a "content" row lets a
+// modal size to its content even under the fixed-size policy.
+func TestStackSizeRulesOverride(t *testing.T) {
+	kinds := modalKinds()
+	st := modal.NewStack()
+	st.SetSizes([]modal.SizeRule{
+		{Match: "kind.picker", WidthPct: 50, HeightPct: 40},
+		{Kind: modal.KindPicker, WidthPct: 90, HeightPct: 90},
+		{Kind: modal.KindForm, Sizing: modal.SizingContent},
+	}, true)
+	if w, h := overlayRect(st, kinds["picker"](3), 100, 40); w != 50 || h != 16 {
+		t.Errorf("ID row: picker drawn %dx%d, want 50x16", w, h)
+	}
+	if w, h := overlayRect(st, kinds["enum"](3), 100, 40); w != 90 || h != 36 {
+		t.Errorf("kind row: enum picker drawn %dx%d, want 90x36", w, h)
+	}
+	if _, sh := overlayRect(st, kinds["form"](2), 100, 40); sh == 28 {
+		t.Errorf("content row: form drawn %d high, want its content height", sh)
+	}
+}
+
 func selectedRow(t *testing.T, m modal.Modal) (sel, rows int) {
 	t.Helper()
 	n := pickerNode(m.View(100, 40))

@@ -212,7 +212,7 @@ func (m *ContentModal) overlay(w, h int) ui.ViewNode {
 		HeightPct: m.spec.HeightPct,
 		Badges:    m.spec.Badges,
 		Ref:       m.spec.Ref,
-	}.Overlay(kids...)
+	}.WithDefaults(kindFrame(KindContent)).Overlay(kids...)
 	// The overlay carries only its own facts: each content node keeps its
 	// facts on its own context frame.
 	ov.Facts = maps.Clone(m.spec.Facts)

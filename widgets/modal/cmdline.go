@@ -106,7 +106,7 @@ func (m *CommandLineModal) View(w, h int) ui.ViewNode {
 		HeightPct: m.opts.HeightPct,
 		Badges:    m.opts.Badges,
 		Facts:     m.opts.Facts,
-	}.WithDefaults(Frame{WidthPct: 78})
+	}.WithDefaults(kindFrame(KindCommandLine))
 	return frame.Overlay(children...)
 }
 

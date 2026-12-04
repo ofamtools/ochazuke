@@ -1,0 +1,15 @@
+[
+  {"kind": "picker", "widthPct": 64, "heightPct": 70, "sizing": "fixed",
+   "note": "pickers, nested pickers, the ref and enum pickers"},
+  {"kind": "palette", "widthPct": 70, "heightPct": 75, "sizing": "fixed"},
+  {"kind": "pathpicker", "widthPct": 70, "heightPct": 70, "sizing": "fixed"},
+  {"kind": "markdown", "widthPct": 92, "heightPct": 90, "sizing": "fixed"},
+  {"kind": "form", "widthPct": 70, "heightPct": 70,
+   "note": "fixed while the host's fixed-size policy is on (filtering the fields never resizes it); sized to its fields when off"},
+  {"kind": "content", "widthPct": 60, "heightPct": 70,
+   "note": "fixed while the host's fixed-size policy is on; sized to its content when off"},
+  {"kind": "confirm", "widthPct": 70, "sizing": "content",
+   "note": "a question and its two answers: its content never changes while it is open, so it keeps its content height"},
+  {"kind": "commandline", "widthPct": 78, "sizing": "content",
+   "note": "one input line: its height never changes while it is open"}
+]

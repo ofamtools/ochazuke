@@ -34,7 +34,7 @@ func TestStackPickerFromFormWalksOut(t *testing.T) {
 		t.Fatalf("enum pick: len=%d frames=%+v", st.Len(), s.Modals)
 	}
 	views := st.Views(100, 30, modal.StackUnderVisible)
-	if len(views) != 2 || views[0].Props["borderToken"] != "unfocused.border" || views[0].Props["heightPct"] != 64 || views[1].Props["borderToken"] != nil {
+	if len(views) != 2 || views[0].Props["borderToken"] != "unfocused.border" || views[0].Props["heightPct"] != 74 || views[1].Props["borderToken"] != nil {
 		t.Fatalf("visible under: %+v / %+v", views[0].Props, views[1].Props)
 	}
 	if got := st.Views(100, 30, modal.StackUnderHidden); len(got) != 1 {
