@@ -20,6 +20,7 @@ type Mode struct {
 	Name        string `json:"name"`
 	Base        string `json:"base,omitempty"`        // parent mode ("visual" -> "normal")
 	Passthrough bool   `json:"passthrough,omitempty"` // unmatched keys emit PassToWidget; skips the capture pass
+	Label       string `json:"label,omitempty"`       // the mode's name in the owner's terms ("Normal mode"); help section titles
 }
 
 // Layer is a transient key map pushed by a binding.
@@ -239,9 +240,11 @@ type Resolution struct {
 
 type cand struct {
 	*rule
-	frame ContextFrame
-	facts map[string]any
-	level string
+	frame   ContextFrame
+	facts   map[string]any
+	level   string
+	index   int  // position of the level in q.Chain; len(q.Chain) for the any-scope level
+	capture bool // collected in the capture pass
 }
 
 // resolve applies one key without alias rows (Resolve adds them). explicit
@@ -408,6 +411,7 @@ type level struct {
 	scope string
 	frame ContextFrame
 	facts map[string]any
+	index int // position in q.Chain; len(q.Chain) for the any-scope level
 }
 
 // collect returns eligible bindings in priority order: capture pass
@@ -419,13 +423,13 @@ func (km *Keymap) collect(q KeyQuery, modes, exclude []string, pass bool, tr *Ke
 	for i := n - 1; i >= 0; i-- {
 		merged[i] = mergeFacts(merged[i+1], q.Chain[i].Facts)
 	}
-	anyLevel := level{facts: merged[0]}
+	anyLevel := level{facts: merged[0], index: n}
 	if n > 0 {
 		anyLevel.frame = q.Chain[0]
 	}
 	var bubble, capture []level
 	for i, f := range q.Chain {
-		bubble = append(bubble, level{scope: f.Scope, frame: f, facts: merged[i]})
+		bubble = append(bubble, level{scope: f.Scope, frame: f, facts: merged[i], index: i})
 	}
 	capture = append([]level{anyLevel}, bubble...)
 	slices.Reverse(capture[1:])
@@ -450,7 +454,7 @@ func (km *Keymap) collect(q KeyQuery, modes, exclude []string, pass bool, tr *Ke
 					tr.Candidates = append(tr.Candidates, c)
 				}
 				if c.WhenOK && !c.Excluded {
-					here = append(here, &cand{rule: r, frame: lv.frame, facts: lv.facts, level: lv.scope})
+					here = append(here, &cand{rule: r, frame: lv.frame, facts: lv.facts, level: lv.scope, index: lv.index, capture: capturePhase})
 				}
 			}
 			sort.SliceStable(here, func(i, j int) bool {

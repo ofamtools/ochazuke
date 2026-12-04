@@ -32,6 +32,7 @@ type ContextFrame struct {
 	Subject  *Ref           `json:"subject,omitempty"`  // active record at this scope
 	Subjects []Ref          `json:"subjects,omitempty"` // active multi-selection
 	Facts    map[string]any `json:"facts,omitempty"`    // plain data read by Binding.When
+	Label    string         `json:"label,omitempty"`    // the frame's own name (its node's Title); help section titles
 }
 
 // ParamType is the declared type of a command parameter.

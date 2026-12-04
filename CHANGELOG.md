@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+- Bindings help as an outline, ordered by the context chain. `Keymap.Listing(q)`
+  returns every row that applies under a query in the order `Resolve` tries
+  them (capture pass, then the chain from the focused frame out to the
+  any-scope level), each with its chain level and the earlier row that takes
+  its keys (`Listed.Over`). `bindings.NewHelp(km, sources, labels, options)`
+  builds the help from it on the shared tree widget: one section per chain
+  level (the any-scope level one per mode), most specific first, a dimmed
+  `prefix.*` heading per verb id prefix, one row per verb with all its keys,
+  and rows a more specific row overrides still listed, dimmed, with what
+  overrides them. Folding, motions, `/` (fields `key verb mode scope when
+  hint status as section group`) and cursor-on-match are the tree's.
+  `HelpOptions` (`GroupByVerb`, `Order` specific-first or general-first,
+  `ShowOverridden`; `DefaultHelpOptions` turns grouping and overridden rows on,
+  most specific first) change grouping and order inside the one outline.
+  `Model.HelpView` now returns this outline (it was a table that left
+  overridden rows out).
+- Section titles are data: `core.Mode.Label` (`"label"` in a modes file),
+  `core.ContextFrame.Label` (set by `ui.ContextChain` from the node's Title),
+  and `widgets/bindings/help_labels.json` (`DefaultHelpLabels`, scope rows with
+  `prefix*` keys and `{title} {scope} {kind}` templates; a host adds rows with
+  `HelpLabels.Merge`).
+
 ## v1.37.0
 
 - Query text shorthands: `query.ParseTextWith(s, fields, query.TextOptions{Shorthands: ...})`

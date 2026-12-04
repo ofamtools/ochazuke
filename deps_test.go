@@ -129,7 +129,7 @@ var policies = map[string]policy{
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/widgets/bindings": {
-		allow:      []string{mod + "/core", mod + "/traits", mod + "/query", mod + "/ui", mod + "/expr", mod + "/config", mod + "/widgets/table"},
+		allow:      []string{mod + "/core", mod + "/traits", mod + "/query", mod + "/ui", mod + "/expr", mod + "/config", mod + "/widgets/table", mod + "/widgets/tree"},
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/widgets/diff": {

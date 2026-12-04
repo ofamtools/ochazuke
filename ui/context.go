@@ -196,6 +196,7 @@ func (n *ViewNode) contextFrame(scope string) core.ContextFrame {
 		NodeID:  n.ID,
 		Subject: subject,
 		Facts:   n.Facts,
+		Label:   n.Title,
 	}
 }
 
