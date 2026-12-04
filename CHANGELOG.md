@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.36.0
 
 - One "/" line for every list. `query.CompileRowQuery` compiles a list's
   filter line with the query text syntax (`ParseText`) over the fields its
