@@ -20,6 +20,11 @@ type Stack struct {
 	// hasWrap is false until it is called.
 	wrap    bool
 	hasWrap bool
+
+	// pickerStart and pickerStartRules decide where a pushed picker's
+	// focus starts (picker_start.go).
+	pickerStart      string
+	pickerStartRules []PickerStartRule
 }
 
 // NewStack returns an empty modal Stack.

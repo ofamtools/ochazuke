@@ -40,6 +40,16 @@
   `CTRL-N`/`CTRL-P` around its list (`:help popupmenu-keys`): same; Vim's
   `j`/`k` in a buffer stop at the ends: ours wrap only in pickers whose
   host turns it on.
+- Where a picker's keyboard focus starts is decided by the stack for
+  every picker pushed on it: `modal.Stack.SetPickerStart(global, rules)`
+  with `global` one of `modal.PickerStartOwn` ("normal": each picker's own
+  `StartInFilter`), `PickerStartList` ("all-normal") or
+  `PickerStartFilter` ("filter"), and `[]modal.PickerStartRule`
+  (`{match: modal ID glob, start: "list"|"filter"}`) whose first match
+  wins over `global` for that picker. `modal.FilterStarter`
+  (`SetStartInFilter`) is implemented by `PickerModal`, `PaletteModal` and
+  `PathPickerModal`, so the library's own enum and ref pickers follow it
+  too. Nothing changes until a host calls `SetPickerStart`.
 
 ## v1.33.0
 

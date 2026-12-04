@@ -189,6 +189,39 @@ func pickerKinds(t *testing.T) map[string]func(n int) modal.Modal {
 	return out
 }
 
+// TestStackPickerStartReachesEveryPicker: the stack decides where every
+// picker modal kind (from modalKinds) starts, one case per global value
+// (own start, all in the list, all in the filter line), and a per-picker
+// rule matching the modal ID wins over the global value.
+func TestStackPickerStartReachesEveryPicker(t *testing.T) {
+	inFilter := func(m modal.Modal) bool { return m.Mode() == modal.ModePickerFilter }
+	for name, mk := range pickerKinds(t) {
+		own := inFilter(mk(5))
+		for _, c := range []struct {
+			global string
+			rules  []modal.PickerStartRule
+			want   bool
+		}{
+			{modal.PickerStartOwn, nil, own},
+			{modal.PickerStartList, nil, false},
+			{modal.PickerStartFilter, nil, true},
+			{modal.PickerStartList, []modal.PickerStartRule{{Match: "kind.*", Start: modal.StartFilter}}, true},
+			{modal.PickerStartFilter, []modal.PickerStartRule{{Match: "other", Start: modal.StartList}, {Match: "kind.*", Start: modal.StartList}}, false},
+		} {
+			st := modal.NewStack()
+			st.SetPickerStart(c.global, c.rules)
+			m := mk(5)
+			s := st.Push(core.State{}, m)
+			if got := inFilter(m); got != c.want {
+				t.Errorf("%s global=%q rules=%v: starts in filter=%v, want %v", name, c.global, c.rules, got, c.want)
+			}
+			if frame := s.Modals[len(s.Modals)-1]; frame.Mode != m.Mode() {
+				t.Errorf("%s global=%q: pushed frame mode %q, modal mode %q", name, c.global, frame.Mode, m.Mode())
+			}
+		}
+	}
+}
+
 func selectedRow(t *testing.T, m modal.Modal) (sel, rows int) {
 	t.Helper()
 	n := pickerNode(m.View(100, 40))

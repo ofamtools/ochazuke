@@ -34,8 +34,9 @@ func (st *Stack) ScrollOff() (int, bool) {
 }
 
 // applyStored gives a modal being pushed every value the stack holds: the
-// scroll margin and the list wrap.
+// scroll margin, the list wrap and where a picker's focus starts.
 func (st *Stack) applyStored(m Modal) {
+	st.applyPickerStart(m)
 	if st.hasScrollOff {
 		applyScrollOff(m, st.scrollOff)
 	}
