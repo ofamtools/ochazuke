@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.41.0
 
 - Breadcrumb trails for regions that swap their content as the user drills
   in. A region states where it stands as data, its `trail` prop
