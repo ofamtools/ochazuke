@@ -14,9 +14,11 @@
   `crumb.ancestor`, `crumb.current` and `crumb.sep` (in `tokens.json` and
   every preset). A narrow trail collapses from the middle to `…`, keeping
   the root and the current level. A region inside another region with a
-  trail adds its crumbs to the outer ones; one line is drawn per outermost
-  trail, at the innermost trail on the focus path. Nodes with a trail get
-  trait scope `trait.trail` and facts `trailDepth`, `trailPath`.
+  trail adds its crumbs to the outer ones: one line is drawn per outermost
+  trail, above it, holding every crumb down to the innermost trail on the
+  focus path (an overlay starts its own trail). A trail of one crumb is
+  not drawn. Nodes with a trail get trait scope `trait.trail` and facts
+  `trailDepth`, `trailPath`.
 - New verb `trail.to {level}` (`traits.CmdTrailTo`, `TrailCommandSpecs`):
   runs the verb of a crumb of the focused region's trail (0 is the root, a
   negative level counts back from the current one; without a level a count
