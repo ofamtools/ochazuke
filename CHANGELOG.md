@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.34.0
 
 - Text editing is bound once and runs one implementation. `input.TextEntryMode`
   (`"text-entry"`) names the shared base mode every typing mode inherits
