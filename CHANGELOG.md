@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.40.0
 
 - One finite theme token set, as data: `ui/tokens.json` lists the 13
   colour names (roles) every theme gives a value and the 80 tone names
