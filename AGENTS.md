@@ -24,4 +24,5 @@ ochazuke is the o-family's TUI library: a modal key engine, the ViewNode schema 
 
 - Name files after their domain (`TestDomainFilenames`); never `wave*`, `sprint*`, `phase*` or `milestone*`.
 - Keep non-test files under 1,000 lines (`TestNoGodFiles`) and functions under the cyclomatic limit. The ceilings in `hygiene_ceilings_test.go` only move down; never add or raise one without the owner's approval.
+- Every colour comes from the theme by name: colour values live only in a theme's `roles`, tones name roles, and code names tones from `ui/tokens.json`. `TestNoColourLiterals` (`theme_colours_test.go`, via `ui/themecheck`) fails on a hex or ANSI colour, a raw SGR escape or a Lip Gloss colour outside theme data, and on a tone name the token set lacks; justified exceptions go in `theme_colours_allow.json` with a reason. Text styled outside the renderer uses `Theme.SGR(tone)`.
 - Build and test serially with `~/bin/heavy env GOWORK=off GOFLAGS=-trimpath go test ...`. Run `gofmt -l .` before committing. Never bypass hooks with `--no-verify`.
