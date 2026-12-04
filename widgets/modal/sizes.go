@@ -132,6 +132,35 @@ func (st *Stack) View(m Modal, w, h int) ui.ViewNode {
 	return st.sized(m, m.View(w, h))
 }
 
+// hostRule is the first host row matching the modal with ID id of kind.
+func (st *Stack) hostRule(id, kind string) (SizeRule, bool) {
+	for _, r := range st.sizeRules {
+		if r.matches(id, kind) {
+			return r, true
+		}
+	}
+	return SizeRule{}, false
+}
+
+// applyHostRule writes r's sizes into props (v's props) and returns the
+// sizing in effect: r's when it sets one, else sizing.
+func applyHostRule(r SizeRule, sizing string, props map[string]any, v *ui.ViewNode) string {
+	if r.WidthPct > 0 {
+		props["widthPct"] = r.WidthPct
+	}
+	if r.Sizing != "" {
+		sizing = r.Sizing
+	}
+	switch {
+	case sizing == SizingContent:
+		delete(props, "heightPct")
+	case r.HeightPct > 0:
+		props["heightPct"] = r.HeightPct
+		v.Box.FixedH = 0
+	}
+	return sizing
+}
+
 // sized applies the host's size rows and the fixed-size policy to v, m's
 // overlay.
 func (st *Stack) sized(m Modal, v ui.ViewNode) ui.ViewNode {
@@ -145,24 +174,8 @@ func (st *Stack) sized(m Modal, v ui.ViewNode) ui.ViewNode {
 		props = map[string]any{}
 	}
 	sizing := def.Sizing
-	for _, r := range st.sizeRules {
-		if !r.matches(id, kind) {
-			continue
-		}
-		if r.WidthPct > 0 {
-			props["widthPct"] = r.WidthPct
-		}
-		if r.Sizing != "" {
-			sizing = r.Sizing
-		}
-		switch {
-		case sizing == SizingContent:
-			delete(props, "heightPct")
-		case r.HeightPct > 0:
-			props["heightPct"] = r.HeightPct
-			v.Box.FixedH = 0
-		}
-		break
+	if r, ok := st.hostRule(id, kind); ok {
+		sizing = applyHostRule(r, sizing, props, &v)
 	}
 	if _, ok := props["heightPct"]; !ok && st.fixedSize && sizing == SizingPolicy && def.HeightPct > 0 {
 		props["heightPct"] = def.HeightPct
