@@ -93,8 +93,14 @@ func (m *FormModal) Mode() string {
 // Scope returns the modal overlay scope.
 func (m *FormModal) Scope() string { return m.scope }
 
-// FocusID returns the focused ViewNode ID inside the form modal.
-func (m *FormModal) FocusID() string { return m.focusID }
+// FocusID returns the focused ViewNode ID inside the form modal: the form's
+// node, or its section list's while the focus is on it (form.Model.Sections).
+func (m *FormModal) FocusID() string {
+	if m.fm == nil {
+		return m.focusID
+	}
+	return m.fm.FocusNodeID(m.focusID)
+}
 
 // Filterable returns the registry ID and the form when the form has a
 // FilterSpec (its ID, else the form node's ID), else "" and nil.
@@ -266,6 +272,7 @@ func (m *FormModal) Handle(cmd core.Command) Result {
 	}
 
 	wasEditing := m.fm.Editing
+	onSections := m.fm.OnSections()
 	prevDraftIdx := m.fm.ActiveDraftIndex()
 	fr, handled := m.fm.HandleCommand(cmd)
 	if !handled {
@@ -324,7 +331,7 @@ func (m *FormModal) Handle(cmd core.Command) Result {
 		}
 	}
 
-	if m.opts.OnChange != nil && isFormCommitChange(id, wasEditing) {
+	if m.opts.OnChange != nil && isFormCommitChange(id, wasEditing, onSections) {
 		field := ""
 		if id == form.CmdSet {
 			field = cmd.Arg("field")
@@ -368,7 +375,10 @@ func currentFieldValue(fm *form.Model, field string) any {
 	return v
 }
 
-func isFormCommitChange(cmdID string, wasEditing bool) bool {
+func isFormCommitChange(cmdID string, wasEditing, onSections bool) bool {
+	if onSections && cmdID != form.CmdSet {
+		return false // field commands on the section list change nothing
+	}
 	switch cmdID {
 	case form.CmdToggle, form.CmdCycle, form.CmdSet, form.CmdItemAdd, form.CmdItemRemove:
 		return true

@@ -69,6 +69,9 @@ func isScrollMotion(id string) bool { return id == "motion.scroll.down" || id ==
 // moves the active row stops editing. HandleCommand routes these commands
 // here.
 func (m *Model) HandleMotion(cmd core.Command) bool {
+	if m.spillSection(cmd) {
+		return true
+	}
 	next, _, handled := traits.ViewportStep(m.viewportState(), m.viewportConfig(), cmd)
 	if !handled {
 		return m.stepBlock(cmd)

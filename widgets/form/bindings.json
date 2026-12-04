@@ -1,4 +1,8 @@
 [
   {"scope": "form", "mode": "form", "keys": ["enter"], "command": "form.pick", "hint": "choose",
-   "when": "facts.fieldKind == \"enum\" && facts.fieldStyle != \"badge\" && !facts.onAddRow && settings.form.enumAutocomplete != false"}
+   "when": "facts.fieldKind == \"enum\" && facts.fieldStyle != \"badge\" && !facts.onAddRow && settings.form.enumAutocomplete != false"},
+  {"scope": "form", "mode": "form", "keys": ["esc"], "command": "focus.prev", "hint": "sections",
+   "when": "facts.sectioned && !facts.editing"},
+  {"scope": "form.sections", "mode": "form", "keys": ["enter"], "command": "focus.next", "hint": "open section"},
+  {"scope": "form.sections", "mode": "form", "keys": ["l"], "command": "focus.next"}
 ]

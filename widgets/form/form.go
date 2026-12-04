@@ -164,8 +164,15 @@ type Model struct {
 	GroupShortLabels bool
 	// FilterSpec, when set, declares the form filterable (filter.go).
 	FilterSpec *ui.FilterSpec
+	// Sections name parts of the fields; SectionWidth > 0 draws them as a
+	// list of that width ratio beside the selected section's fields, and
+	// SectionOther titles the fields no section names (sections.go).
+	Sections     []Section
+	SectionWidth float64
+	SectionOther string
 
 	filter       filterState
+	sec          sectionState
 	fold         traits.FoldState
 	compiledWhen map[string]expr.Expr
 	line         input.Line
@@ -761,7 +768,7 @@ func (m *Model) rowAction() (FormResult, bool) {
 // HandleCommand applies a form or motion command. ok is false for commands
 // the form does not handle.
 func (m *Model) HandleCommand(cmd core.Command) (FormResult, bool) {
-	if m.HandleMotion(cmd) || m.handleFold(cmd) {
+	if m.handleView(cmd) {
 		return FormResult{}, true
 	}
 	switch cmd.ID {
@@ -835,8 +842,18 @@ func (m *Model) HandleCommand(cmd core.Command) (FormResult, bool) {
 	return FormResult{}, true
 }
 
-// View renders the form as a ui.KindForm node matching ui's props contract.
+// View renders the form as a ui.KindForm node matching ui's props contract;
+// with a section pane, as a split of the section list and that node
+// (sections.go).
 func (m *Model) View(id string) ui.ViewNode {
+	if m.paned() {
+		return m.sectionsView(id, m.fieldsView(id))
+	}
+	return m.fieldsView(id)
+}
+
+// fieldsView renders the form's fields as a ui.KindForm node.
+func (m *Model) fieldsView(id string) ui.ViewNode {
 	active := ""
 	kind := ""
 	repeatable := false
