@@ -35,3 +35,7 @@ func (m *Model) viewportProps(p map[string]any) {
 	}
 	p["scrollOff"] = m.ScrollOff
 }
+
+// SetWrap sets whether motion.down/motion.up wrap at the ends
+// (traits.WrapConfigurable).
+func (m *Model) SetWrap(on bool) { m.Wrap = on }

@@ -70,6 +70,10 @@ type Model struct {
 	SelectedIdx int    // index into Filtered()
 	Offset      int    // first visible row index
 	ScrollOff   int    // vertical context rows kept around selection
+	// Wrap makes motion.down on the last row go to the first and motion.up
+	// on the first row go to the last (traits.ViewportConfig.Wrap). Every
+	// key bound to those motions (j/k, arrows, ctrl+n/ctrl+p) wraps alike.
+	Wrap        bool
 	MultiSelect bool
 	Marked      map[string]bool
 	// VisualActive and VisualAnchor hold the standard trait.select visual
@@ -219,7 +223,7 @@ func (m *Model) viewportState(n int) traits.ViewportState {
 }
 
 func (m *Model) viewportConfig() traits.ViewportConfig {
-	return traits.ViewportConfig{ScrollOff: m.ScrollOff}
+	return traits.ViewportConfig{ScrollOff: m.ScrollOff, Wrap: m.Wrap}
 }
 
 func (m *Model) clamp() { m.clampTo(m.rows()) }

@@ -20,3 +20,11 @@ func (m *Model) SetViewportHeight(h int) {
 		m.Picker.SetViewportHeight(h)
 	}
 }
+
+// SetWrap makes the command list's up/down motions wrap at the ends
+// (traits.WrapConfigurable).
+func (m *Model) SetWrap(on bool) {
+	if m.Picker != nil {
+		m.Picker.SetWrap(on)
+	}
+}

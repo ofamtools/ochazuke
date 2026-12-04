@@ -26,6 +26,20 @@
   editing command to every text input and requires the same text and cursor;
   `TestReadlineRowsBindToTheTypingBase` fails when an editing command is bound
   to one scope, in Go or in a shipped binding file.
+- Picker lists can wrap around. `picker.Model` gains `Wrap` (fed to
+  `traits.ViewportConfig.Wrap`) and `SetWrap`; `traits.WrapConfigurable`
+  (`SetWrap(bool)`) is implemented by the picker, the palette, the path
+  picker and their modals. `modal.Stack.SetWrap(on)` applies it to every
+  modal on the stack and every modal pushed later (the same way as
+  `SetScrollOff`), so the pickers the library opens itself (a form's enum
+  picker, the ref picker, nested pickers) wrap too. With it on,
+  `motion.up` on the first row goes to the last and `motion.down` on the
+  last row goes to the first, for every key bound to them (`j`/`k`,
+  arrows, `ctrl+n`/`ctrl+p`). Nothing changes until a host calls
+  `SetWrap`. Compared with Vim: Vim's insert-completion popup wraps
+  `CTRL-N`/`CTRL-P` around its list (`:help popupmenu-keys`): same; Vim's
+  `j`/`k` in a buffer stop at the ends: ours wrap only in pickers whose
+  host turns it on.
 
 ## v1.33.0
 

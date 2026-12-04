@@ -15,6 +15,11 @@ type Stack struct {
 	// hasScrollOff is false until it is called.
 	scrollOff    int
 	hasScrollOff bool
+
+	// wrap is the list wrap SetWrap gave every modal (viewport.go);
+	// hasWrap is false until it is called.
+	wrap    bool
+	hasWrap bool
 }
 
 // NewStack returns an empty modal Stack.
@@ -87,7 +92,7 @@ func (st *Stack) Push(s core.State, m Modal) core.State {
 		s = removeModalFrame(s, id)
 		old.OnClose(CloseCancel)
 	}
-	st.applyStoredScrollOff(m)
+	st.applyStored(m)
 	st.modals = append(st.modals, m)
 	frame := core.Frame{
 		ID:      id,

@@ -12,3 +12,7 @@ func (m *Model) SetViewportHeight(h int) {
 	}
 	m.list.SetViewportHeight(h)
 }
+
+// SetWrap makes the entry list's up/down motions wrap at the ends
+// (traits.WrapConfigurable).
+func (m *Model) SetWrap(on bool) { m.list.SetWrap(on) }

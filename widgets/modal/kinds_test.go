@@ -1,0 +1,235 @@
+package modal_test
+
+import (
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"maps"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/ui"
+	"ofam.dev/ochazuke/widgets/commandline"
+	"ofam.dev/ochazuke/widgets/form"
+	"ofam.dev/ochazuke/widgets/markdown"
+	"ofam.dev/ochazuke/widgets/modal"
+	"ofam.dev/ochazuke/widgets/palette"
+	"ofam.dev/ochazuke/widgets/pathpicker"
+	"ofam.dev/ochazuke/widgets/picker"
+)
+
+// modalKinds builds one modal of every kind the package can open, holding n
+// rows of content (items, fields, lines, entries). It is the registry the
+// cross-kind tests below run over; TestModalKindsCoverEveryAdapter fails
+// when an adapter type is missing from it.
+func modalKinds() map[string]func(n int) modal.Modal {
+	names := func(n int) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = fmt.Sprintf("item%02d", i)
+		}
+		return out
+	}
+	items := func(n int) []picker.Item {
+		var out []picker.Item
+		for _, name := range names(n) {
+			out = append(out, picker.Item{ID: name, Title: name})
+		}
+		return out
+	}
+	return map[string]func(n int) modal.Modal{
+		"picker": func(n int) modal.Modal {
+			return modal.NewPickerModal(picker.New("p", items(n)), modal.PickerOptions{ID: "kind.picker"})
+		},
+		"nested": func(n int) modal.Modal {
+			pm := picker.New("p", items(n))
+			pm.Children = func(it picker.Item) (picker.Level, bool) { return picker.Level{Items: items(2)}, true }
+			return modal.NewPickerModal(pm, modal.PickerOptions{ID: "kind.nested"})
+		},
+		"enum": func(n int) modal.Modal {
+			return modal.EnumPicker("kind.enum", form.EnumRequest{Field: "f", Choices: names(n), Required: true, ItemIndex: -1}, nil)
+		},
+		"ref": func(n int) modal.Modal {
+			kinds := make([]modal.RefKindChoice, n)
+			for i, name := range names(n) {
+				kinds[i] = modal.RefKindChoice{Kind: name}
+			}
+			return modal.NewRefPicker(modal.RefPickerOptions{ID: "kind.ref", Resolver: modal.RefResolverFuncs{
+				Kinds: func([]string) []modal.RefKindChoice { return kinds },
+				Items: func(string) []picker.Item { return items(2) },
+			}})
+		},
+		"palette": func(n int) modal.Modal {
+			var entries []palette.Entry
+			for _, name := range names(n) {
+				entries = append(entries, palette.Entry{Spec: core.CommandSpec{ID: "cmd." + name}, Item: picker.Item{ID: "cmd." + name, Title: name}})
+			}
+			return modal.NewPaletteModal(palette.New("pal", entries), modal.PaletteOptions{ID: "kind.palette"})
+		},
+		"pathpicker": func(n int) modal.Modal {
+			var es []pathpicker.DirEntry
+			for _, name := range names(n) {
+				es = append(es, pathpicker.DirEntry{Name: name, Path: "/w/" + name})
+			}
+			pp, err := pathpicker.New(memFS{home: "/w", dirs: map[string][]pathpicker.DirEntry{"/w": es}}, "/w", pathpicker.PickFile)
+			if err != nil {
+				panic(err)
+			}
+			return modal.NewPathPickerModal(pp, modal.PathPickerOptions{ID: "kind.pathpicker"})
+		},
+		"form": func(n int) modal.Modal {
+			var specs []core.ParamSpec
+			for _, name := range names(n) {
+				specs = append(specs, core.ParamSpec{Name: name, Type: core.ParamString})
+			}
+			return modal.NewFormModal(form.New("f", specs, nil), modal.FormOptions{ID: "kind.form"})
+		},
+		"confirm": func(n int) modal.Modal {
+			return modal.NewConfirmModal(modal.ConfirmOptions{ID: "kind.confirm", Message: strings.Join(names(n), "\n")})
+		},
+		"markdown": func(n int) modal.Modal {
+			return modal.NewMarkdownModal(markdown.New("m", strings.Join(names(n), "\n\n")), modal.MarkdownOptions{ID: "kind.markdown"})
+		},
+		"content": func(n int) modal.Modal {
+			var rows []ui.ViewNode
+			for _, name := range names(n) {
+				rows = append(rows, ui.ViewNode{ID: name, Kind: ui.KindText, Props: map[string]any{"text": name}, Focusable: true})
+			}
+			return modal.NewContent(modal.ContentSpec{ID: "kind.content", Children: rows})
+		},
+		"cmdline": func(n int) modal.Modal {
+			cl := commandline.New(commandline.PrefixShell)
+			cl.Insert(strings.Join(names(n), " "))
+			return modal.NewCommandLineModal(cl, modal.CommandLineOptions{ID: "kind.cmdline"})
+		},
+	}
+}
+
+// TestModalKindsCoverEveryAdapter: every type in package modal with a
+// Handle(core.Command) Result method (a Modal adapter) is built by some
+// entry of modalKinds, so the cross-kind tests reach every modal kind.
+func TestModalKindsCoverEveryAdapter(t *testing.T) {
+	fset := token.NewFileSet()
+	pkgs, err := parser.ParseDir(fset, ".", func(fi os.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var adapters []string
+	for _, pkg := range pkgs {
+		for _, f := range pkg.Files {
+			for _, d := range f.Decls {
+				fn, ok := d.(*ast.FuncDecl)
+				if !ok || fn.Recv == nil || fn.Name.Name != "Handle" || fn.Type.Results == nil {
+					continue
+				}
+				res, ok := fn.Type.Results.List[0].Type.(*ast.Ident)
+				if !ok || res.Name != "Result" {
+					continue
+				}
+				recv := fn.Recv.List[0].Type
+				if star, ok := recv.(*ast.StarExpr); ok {
+					recv = star.X
+				}
+				if id, ok := recv.(*ast.Ident); ok && ast.IsExported(id.Name) {
+					adapters = append(adapters, id.Name)
+				}
+			}
+		}
+	}
+	built := map[string]bool{}
+	for _, mk := range modalKinds() {
+		built[reflect.TypeOf(mk(3)).Elem().Name()] = true
+	}
+	slices.Sort(adapters)
+	for _, name := range adapters {
+		if !built[name] {
+			t.Errorf("modal adapter %s has no entry in modalKinds", name)
+		}
+	}
+}
+
+// pickerNode is the picker list inside a modal's view: the KindPicker node.
+func pickerNode(v ui.ViewNode) *ui.ViewNode {
+	var out *ui.ViewNode
+	var walk func(n *ui.ViewNode)
+	walk = func(n *ui.ViewNode) {
+		if out != nil {
+			return
+		}
+		if n.Kind == ui.KindPicker {
+			out = n
+			return
+		}
+		for i := range n.Children {
+			walk(&n.Children[i])
+		}
+	}
+	walk(&v)
+	return out
+}
+
+// pickerKinds are the modal kinds whose view holds a picker list.
+func pickerKinds(t *testing.T) map[string]func(n int) modal.Modal {
+	out := map[string]func(n int) modal.Modal{}
+	for name, mk := range modalKinds() {
+		if pickerNode(mk(3).View(100, 40)) != nil {
+			out[name] = mk
+		}
+	}
+	if len(out) == 0 {
+		t.Fatal("no modal kind holds a picker")
+	}
+	names := slices.Sorted(maps.Keys(out))
+	t.Logf("picker kinds: %v", names)
+	return out
+}
+
+func selectedRow(t *testing.T, m modal.Modal) (sel, rows int) {
+	t.Helper()
+	n := pickerNode(m.View(100, 40))
+	items, _ := n.Props["items"].([]any)
+	sel, _ = n.Props["selected"].(int)
+	return sel, len(items)
+}
+
+// TestStackWrapReachesEveryPicker: with the stack's wrap on, every picker
+// modal kind (from modalKinds) moves from its first row to its last on
+// motion.up right after it opens, and from the last back to the first on
+// motion.down; with wrap off both motions stop at the ends.
+func TestStackWrapReachesEveryPicker(t *testing.T) {
+	for _, wrap := range []bool{true, false} {
+		for name, mk := range pickerKinds(t) {
+			st := modal.NewStack()
+			st.SetWrap(wrap)
+			var s core.State
+			m := mk(5)
+			s = st.Push(s, m)
+			first, rows := selectedRow(t, m)
+			m.Handle(core.Command{ID: "motion.up"})
+			got, _ := selectedRow(t, m)
+			want := first
+			if wrap {
+				want = rows - 1
+			}
+			if got != want {
+				t.Errorf("wrap=%v %s: motion.up from row %d of %d -> %d, want %d", wrap, name, first, rows, got, want)
+			}
+			m.Handle(core.Command{ID: "motion.bottom"})
+			m.Handle(core.Command{ID: "motion.down"})
+			got, _ = selectedRow(t, m)
+			want = rows - 1
+			if wrap {
+				want = 0
+			}
+			if got != want {
+				t.Errorf("wrap=%v %s: motion.down from the last row -> %d, want %d", wrap, name, got, want)
+			}
+			_ = s
+		}
+	}
+}
