@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/query"
 	"ofam.dev/ochazuke/traits"
 	"ofam.dev/ochazuke/ui"
 )
@@ -65,6 +66,10 @@ type Row struct {
 	CellIcons map[string]string
 	IconTones map[string]string
 	CellSpans map[string][]ui.ToneSpan
+	// Values are the properties of the thing the row shows, by name, drawn
+	// or not (a record's fields, relations, statuses): a "/" clause reads a
+	// name here before Cells and Facts.
+	Values map[string]any
 }
 
 // Item is one display line: a group header or a row.
@@ -85,6 +90,10 @@ type Model struct {
 	FilterField string // "" = all columns
 	MatchMode   MatchMode
 	FilterErr   string
+	// QueryFields declare the fields a "/" clause can name, with their types
+	// (an enum matches equal values, a time by date words); names the rows
+	// carry beyond these are untyped strings.
+	QueryFields []query.FieldDef
 
 	SortField string
 	SortDir   SortDir
@@ -213,25 +222,6 @@ func compare(a, b any) int {
 		}
 	}
 	return strings.Compare(strings.ToLower(Text(a)), strings.ToLower(Text(b)))
-}
-
-// matcher builds the row predicate and records any regex error.
-func (m *Model) matcher() traits.Matcher {
-	mat, err := traits.CompileFilter(m.Query, m.MatchMode, traits.FilterConfig{})
-	m.FilterErr = err
-	return mat
-}
-
-func (m *Model) rowMatches(r Row, match traits.Matcher) bool {
-	if m.FilterField != "" {
-		return match.Match(Text(r.Cells[m.FilterField]))
-	}
-	for _, c := range m.Columns {
-		if match.Match(Text(r.Cells[c.Key])) {
-			return true
-		}
-	}
-	return false
 }
 
 func (m *Model) effectiveSortKeys() []SortKey {

@@ -1,5 +1,52 @@
 # Changelog
 
+## Unreleased
+
+- One "/" line for every list. `query.CompileRowQuery` compiles a list's
+  filter line with the query text syntax (`ParseText`) over the fields its
+  rows carry, and the table, tree, picker, form and bindings widgets all run
+  it: free text matches what a row draws in the list's match mode, and a
+  `name:value` clause (any `query` operator: `~`, `=`, `<`, `..`, `!name:`,
+  groups) matches any field or fact of the row, drawn or not, plus `id`,
+  `kind` and `scope`. A row's `"*"` field, when it has one, is the text free
+  words match (an app's every-property text). A sectioned form's fields
+  answer `section:` too, and its section list keeps the sections the one
+  query matches.
+- The query text syntax takes the table's former shorthand: `!word` (text
+  that must not match), `a|b` (either), `field!=v` and `field:!v` (not), and
+  `|` between clause values. The table widget's private matcher (`foldTerm`,
+  field expressions) and the bindings widget's own `field:value` parser are
+  removed; the zero-allocation ASCII case folding now serves every substring
+  `traits.Matcher`.
+- `traits.RowSubject` gains `Texts` (the strings a row draws);
+  `picker.Item` gains `Fields`, so picker rows of records can be matched by
+  any property.
+- After a filter, row filter or query spec narrows a tree, the cursor lands
+  on the first match when it rested on a row kept only as context (an
+  ancestor of matches or a group node); a matching selection stays.
+- Behaviour change: picker free text is now space-separated terms that each
+  must match (as in tables and trees), not one contiguous substring. With no
+  `Rank`, items whose title holds the whole line as one phrase sort first, so
+  `inspect actions` still puts that entry on top.
+- Every collection filters by default: `ui/kind_traits.json` gives the
+  `table`, `tree` and `picker` kinds the `filter` trait beside `nav` and
+  `scroll`, so a focusable list node that declares no traits gets the
+  `trait.filter` keys (`/`, `M`). A node that declares its own `Traits`
+  keeps exactly those; `ui.KindDefaultTraits = false` turns kind defaults off.
+- The Markdown reader filters: `markdown.Model` implements
+  `traits.Filterable` (`Query`, `MatchMode`, `FilterErr`, `FullSource`,
+  `Document()`), narrowing the document to the lines that match under their
+  headings; its node declares the filter trait and filter facts.
+  `markdown.FilterLines` is the one line filter for any Markdown text.
+  `modal.MarkdownModal.Filterable()` mounts it; navigating clears it.
+- `table.Row.Values` and `traits.RowSubject.Values` carry the properties of
+  the thing a row shows (drawn or not); a clause reads them first.
+  `table.Model.QueryFields` declares typed fields (an enum matches equal
+  values) as `tree.Model.QueryFields` does.
+- `query.ToggleWord(line, word)` adds or removes a word; `picker.insert`
+  takes `toggle: true` to toggle its text in the query, so one key turns a
+  clause such as `starStatus=starred` on and off.
+
 ## v1.35.0
 
 - Forms can draw in sections: `form.Model.Sections` (`[]form.Section{ID,

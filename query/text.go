@@ -23,10 +23,16 @@ import (
 //	any( a b )  all( a b ) a group whose members join by OR / AND
 //	@sort:priority,-updatedAt   @group:project,+status,-due
 //	@mode:fuzzy  @field:title   the text clause's match mode and field
+//	status!=done  status:!done  same as !status:done
+//	prio:P1|P2                  same as prio:P1,P2
+//	!draft                      text that must not match
+//	P1|P2                       text matching either word
 //
 // Bare words (and "quoted phrases") are the text clause. A word shaped like
 // a clause whose field is not declared stays text, so free text with
 // colons still works; with no declared fields every such word is a clause.
+// A text word that starts with "!" or holds "|" becomes clauses on
+// AnyField (the item's whole text), so it can be negated or OR'd.
 
 // ParseText parses s against fields (nil: any field name is accepted).
 func ParseText(s string, fields []FieldDef) Spec {
@@ -71,7 +77,59 @@ func (p *textParser) word(w string) {
 	if rest, ok := strings.CutPrefix(w, "!"); ok && p.negatesStructure(rest) {
 		return
 	}
+	if p.textWord(w) {
+		return
+	}
 	p.text = append(p.text, w)
+}
+
+// textWord reads a free-text word that negates ("!draft", "!=draft") or
+// offers alternatives ("P1|P2") as clauses on AnyField; it reports false
+// for a plain word, which joins the text clause.
+func (p *textParser) textWord(w string) bool {
+	if strings.HasPrefix(w, `"`) {
+		return false
+	}
+	rest, neg := strings.CutPrefix(w, "!=")
+	if !neg {
+		rest, neg = strings.CutPrefix(w, "!")
+	}
+	alts := splitAlternatives(rest)
+	if len(alts) == 0 || (!neg && !strings.Contains(rest, "|")) {
+		return false
+	}
+	if neg {
+		p.spec.Tokens = append(p.spec.Tokens, Token{Kind: TokenOp, Op: OpNot})
+	}
+	if len(alts) == 1 {
+		p.spec.Tokens = append(p.spec.Tokens, anyFieldClause(alts[0]))
+		return true
+	}
+	p.spec.Tokens = append(p.spec.Tokens, Token{Kind: TokenLParen})
+	for i, alt := range alts {
+		if i > 0 {
+			p.spec.Tokens = append(p.spec.Tokens, Token{Kind: TokenOp, Op: OpOr})
+		}
+		p.spec.Tokens = append(p.spec.Tokens, anyFieldClause(alt))
+	}
+	p.spec.Tokens = append(p.spec.Tokens, Token{Kind: TokenRParen})
+	return true
+}
+
+// anyFieldClause matches v against the item's whole text, as the text
+// clause does.
+func anyFieldClause(v string) Token {
+	return Token{Kind: TokenClause, Field: AnyField, Op: ClauseContains, Values: []string{v}}
+}
+
+func splitAlternatives(s string) []string {
+	var out []string
+	for _, part := range strings.Split(s, "|") {
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
 }
 
 // negatesStructure handles "!(" and "!any(" written as one word.
@@ -126,7 +184,7 @@ func parseKeys(s, def string) []Key {
 var clauseOperators = []struct {
 	sym, op string
 }{
-	{"~~", ClauseFuzzy}, {"<=", ClauseLte}, {">=", ClauseGte},
+	{"~~", ClauseFuzzy}, {"<=", ClauseLte}, {">=", ClauseGte}, {"!=", clauseNotIn},
 	{"~", ClauseContains}, {"^", ClausePrefix}, {"<", ClauseLt}, {">", ClauseGt},
 	{"=", ClauseEq}, {":", ClauseIn},
 }
@@ -139,6 +197,9 @@ func (p *textParser) clause(w string) (Token, bool) {
 	field, sym, op, val, ok := splitClause(w)
 	if !ok || !p.knows(field) {
 		return Token{}, false
+	}
+	if op == clauseNotIn {
+		sym, op, invert = ":", ClauseIn, !invert
 	}
 	tok := Token{Kind: TokenClause, Field: p.fieldName(field), Op: op, Invert: invert}
 	if sym == ":" {
@@ -197,6 +258,9 @@ func (p *textParser) fieldName(field string) string {
 // colonValue reads the value after ":": empty, all(...), a..b, a relative
 // date on a time field, or a list of values.
 func (p *textParser) colonValue(tok *Token, val string) {
+	if rest, ok := strings.CutPrefix(val, "!"); ok && rest != "" {
+		val, tok.Invert = rest, !tok.Invert
+	}
 	switch {
 	case val == "":
 		tok.Op = ClauseEmpty
@@ -312,7 +376,11 @@ func (lx *lexer) rune(r rune) {
 	}
 }
 
-// splitValues splits a comma list, keeping "quoted, values" whole.
+// clauseNotIn marks the "!=" spelling of an inverted "in" clause while
+// parsing; no token carries it.
+const clauseNotIn = "!in"
+
+// splitValues splits a list at "," or "|", keeping "quoted, values" whole.
 func splitValues(s string) []string {
 	var out []string
 	var cur strings.Builder
@@ -327,7 +395,7 @@ func splitValues(s string) []string {
 		switch {
 		case r == '"':
 			inQuote = !inQuote
-		case r == ',' && !inQuote:
+		case (r == ',' || r == '|') && !inQuote:
 			flush()
 		default:
 			cur.WriteRune(r)

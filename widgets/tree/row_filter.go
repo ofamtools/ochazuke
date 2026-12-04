@@ -11,6 +11,7 @@ func (m *Model) SetRowFilter(f traits.RowFilter) {
 	m.RowFilter = f
 	m.Offset = 0
 	m.Clamp()
+	m.landOnMatch()
 }
 
 // ActiveRowFilter implements traits.RowFilterable.

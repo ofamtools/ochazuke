@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/query"
 	"ofam.dev/ochazuke/traits"
 	"ofam.dev/ochazuke/ui"
 	"ofam.dev/ochazuke/widgets/input"
@@ -54,6 +55,10 @@ type Item struct {
 	Scope    string
 	Data     any
 	Keywords []string
+	// Fields are the item's properties by name, drawn or not: the "/" query
+	// matches "name:value" clauses against them (a record's status, star,
+	// tags, relations), while free text matches Title, Subtitle and Keywords.
+	Fields map[string]any
 	// HasChildren marks an item a nested picker can drill into (see
 	// Model.Children).
 	HasChildren bool
@@ -234,48 +239,67 @@ func (m *Model) clampTo(n int) {
 }
 
 func haystack(it Item) string {
-	parts := append([]string{it.Title, it.Subtitle}, it.Keywords...)
-	return strings.Join(parts, " ")
+	return strings.Join(itemTexts(it), " ")
+}
+
+// itemTexts are the strings an item draws: title, subtitle, keywords.
+func itemTexts(it Item) []string {
+	return append([]string{it.Title, it.Subtitle}, it.Keywords...)
 }
 
 // match returns the matching items in Items order and a regex error message
 // ("" when none). An invalid regex matches everything so the list never
-// blanks mid-typing.
+// blanks mid-typing. The query runs through the row query every list shares
+// (query.CompileRowQuery): free text over what the item draws, clauses
+// such as "status:open" over its Fields.
 func (m *Model) match() ([]Item, string) {
 	items := m.rowFiltered()
 	if m.Query == "" {
 		return items, ""
 	}
-	mode := m.mode()
-	matcher, errMsg := traits.CompileFilter(m.Query, mode, traits.FilterConfig{})
-	if errMsg != "" {
-		return items, errMsg
+	fields := query.RowFieldDefs(m.Query, nil, func(yield func(traits.RowSubject) bool) {
+		for _, it := range items {
+			if !yield(traits.RowSubject{Fields: it.Fields}) {
+				return
+			}
+		}
+	})
+	q := query.CompileRowQuery(m.Query, m.mode(), "", fields)
+	if q.Err() != "" {
+		return items, q.Err()
 	}
 	var out []Item
 	for _, it := range items {
-		if mode == MatchRegex {
-			parts := append([]string{it.Title, it.Subtitle}, it.Keywords...)
-			if matcher.MatchAny(parts...) {
-				out = append(out, it)
-			}
-		} else if matcher.Match(haystack(it)) {
+		if q.Match(itemSubject(it)) {
 			out = append(out, it)
 		}
 	}
 	return out, ""
 }
 
-// filter is match ordered by Rank when it applies.
+// filter is match ordered by Rank when it applies; with no Rank, items
+// whose title holds the whole query as one phrase come first, so a line of
+// several words still puts the entry it names on top.
 func (m *Model) filter() ([]Item, string) {
 	out, errMsg := m.match()
-	if m.Rank != nil && m.Query != "" && m.mode() != MatchRegex {
+	if m.Query != "" && m.mode() != MatchRegex {
 		q := strings.ToLower(m.Query)
+		rank := m.Rank
+		if rank == nil {
+			phrase, _ := traits.CompileFilter(m.Query, MatchSubstring, traits.FilterConfig{})
+			rank = func(it Item, _ string) int {
+				if phrase.Match(it.Title) {
+					return 0
+				}
+				return 1
+			}
+		}
 		ranked := make([]struct {
 			it   Item
 			rank int
 		}, len(out))
 		for i, it := range out {
-			ranked[i].it, ranked[i].rank = it, m.Rank(it, q)
+			ranked[i].it, ranked[i].rank = it, rank(it, q)
 		}
 		sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].rank < ranked[j].rank })
 		for i := range ranked {

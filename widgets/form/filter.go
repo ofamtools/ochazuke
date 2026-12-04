@@ -5,13 +5,13 @@ import (
 	"strings"
 
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/query"
 	"ofam.dev/ochazuke/traits"
 )
 
 // Filtering: Model implements traits.Filterable. A field is shown when it is
 // visible under VisibleWhen (reactive.go) and its name, description and
-// displayed value match the query (traits.CompileMultiTerm over
-// traits.FormatFilterableText). Filtering only hides rows: Values never
+// displayed value match the query (query.CompileRowQuery; see Filter). Filtering only hides rows: Values never
 // change, Validate, TypedValues and Submit still cover every visible field,
 // and clearing the query shows every field again. A form declares the
 // filter trait on its node only when FilterSpec is set.
@@ -22,18 +22,27 @@ type filterState struct {
 	query string
 	mode  traits.MatchMode
 	err   string
-	mm    traits.MultiMatcher
+	rq    query.RowQuery
 }
 
-// Filter applies query under mode (the current mode when empty), keeps the
-// active row when it still shows, and reports whether any field shows.
-func (m *Model) Filter(query string, mode traits.MatchMode) bool {
+// fieldRowNames are the names a form row answers in a "/" clause
+// ("type:bool", "value:true", "name~auto").
+var fieldRowNames = []query.FieldDef{{Name: "name"}, {Name: "description"}, {Name: "value"}, {Name: "type"}, {Name: "section"}}
+
+// Filter applies line under mode (the current mode when empty), keeps the
+// active row when it still shows, and reports whether any field shows. The
+// line runs through the row query every list shares
+// (query.CompileRowQuery): free text over a field's name, description and
+// shown value (and its section's title); clauses over name, description,
+// value, type and section.
+func (m *Model) Filter(line string, mode traits.MatchMode) bool {
 	anchor, hadAnchor := m.activeRow()
-	m.filter.query = query
+	m.filter.query = line
 	if mode != "" {
 		m.filter.mode = mode
 	}
-	m.filter.mm, m.filter.err = traits.CompileMultiTerm(query, m.FilterMode(), traits.FilterConfig{})
+	m.filter.rq = query.CompileRowQuery(line, m.FilterMode(), "", fieldRowNames)
+	m.filter.err = m.filter.rq.Err()
 	if m.paned() {
 		m.sec.selected = m.SelectedSection() // a section with no match gives way to the first with one
 	}
@@ -42,6 +51,24 @@ func (m *Model) Filter(query string, mode traits.MatchMode) bool {
 		m.firstField()
 	}
 	return len(m.shownIndices()) > 0
+}
+
+// fieldSubject is what the query sees of field idx; with a section pane
+// (index non-nil) its section's title is part of it.
+func (m *Model) fieldSubject(idx int, index map[string]string) traits.RowSubject {
+	s := m.Specs[idx]
+	shown := m.displayedValue(s)
+	subj := traits.RowSubject{
+		ID:     s.Name,
+		Fields: map[string]any{"name": s.Name, "description": s.Description, "value": shown, "type": string(s.Type)},
+		Texts:  []string{s.Name, s.Description, shown},
+	}
+	if index != nil {
+		section := m.sectionTitle(m.sectionOf(idx, index))
+		subj.Fields["section"] = section
+		subj.Texts = append(subj.Texts, section)
+	}
+	return subj
 }
 
 // FilterQuery returns the current filter query.
@@ -120,7 +147,7 @@ func (m *Model) matchedIndices() []int {
 	}
 	out := vis[:0]
 	for _, i := range vis {
-		if m.filter.mm.Match(m.filterText(i, index)) {
+		if m.filter.rq.Match(m.fieldSubject(i, index)) {
 			out = append(out, i)
 		}
 	}

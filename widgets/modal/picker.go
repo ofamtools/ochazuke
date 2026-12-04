@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/query"
 	"ofam.dev/ochazuke/traits"
 	"ofam.dev/ochazuke/ui"
 	"ofam.dev/ochazuke/widgets/input"
@@ -173,6 +174,16 @@ func (m *PickerModal) View(w, h int) ui.ViewNode {
 	return BuildOverlay(frame, m.pm.View(m.focusID))
 }
 
+// insert types cmd's text into the query, or with toggle: true adds or
+// removes it as a word (a common filter clause such as starStatus=starred).
+func (m *PickerModal) insert(cmd core.Command) {
+	if cmd.Args["toggle"] == true {
+		m.pm.SetQuery(query.ToggleWord(m.pm.Query, cmd.Arg("text")))
+		return
+	}
+	m.pm.AppendQuery(cmd.Arg("text"))
+}
+
 // Handle dispatches a command to the picker modal.
 func (m *PickerModal) Handle(cmd core.Command) Result {
 	if m.opts.OnCommand != nil {
@@ -211,7 +222,7 @@ func (m *PickerModal) Handle(cmd core.Command) Result {
 		m.pm.Filtering = false
 		return Result{Handled: true, Mode: m.Mode()}
 	case CmdPickerInsert, input.CmdInsert:
-		m.pm.AppendQuery(cmd.Arg("text"))
+		m.insert(cmd)
 		m.syncCreateItem()
 		return Result{Handled: true, Mode: m.Mode()}
 	case CmdPickerBackspace, input.CmdBackspace:

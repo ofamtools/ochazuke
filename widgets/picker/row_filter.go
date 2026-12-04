@@ -16,9 +16,9 @@ func (m *Model) SetRowFilter(f traits.RowFilter) {
 func (m *Model) ActiveRowFilter() traits.RowFilter { return m.RowFilter }
 
 // itemSubject returns what a row predicate sees of it: its ID, Ref, Scope,
-// Data and the text the query matches.
+// Fields, Data and the text the query matches.
 func itemSubject(it Item) traits.RowSubject {
-	return traits.RowSubject{ID: it.ID, Ref: it.Ref, Scope: it.Scope, Data: it.Data, Text: haystack(it)}
+	return traits.RowSubject{ID: it.ID, Ref: it.Ref, Scope: it.Scope, Fields: it.Fields, Data: it.Data, Text: haystack(it), Texts: itemTexts(it)}
 }
 
 // rowFiltered returns the Items RowFilter keeps, or Items itself when it is

@@ -3,13 +3,13 @@ package bindings
 import (
 	"maps"
 	"reflect"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/query"
 	"ofam.dev/ochazuke/traits"
 	"ofam.dev/ochazuke/ui"
 	"ofam.dev/ochazuke/widgets/table"
@@ -276,71 +276,33 @@ func (m *Model) FilterMode() traits.MatchMode {
 
 func (m *Model) IsFiltered() bool { return strings.TrimSpace(m.query) != "" }
 
-var queryTokens = regexp.MustCompile(`[^[:space:]:]+:"[^"]*"|[^[:space:]]+`)
-
 var filterFields = []string{"key", "scope", "mode", "verb", "hint", "status", "when", "as"}
 
+// filter narrows the rows through the row query every list shares
+// (query.CompileRowQuery): free text over the drawn binding fields, clauses
+// such as key:"g g" or mode:normal over any cell of the row.
 func (m *Model) filter() {
-	type term struct{ field, value string }
-	var terms []term
-	var words []string
-	for _, token := range queryTokens.FindAllString(m.query, -1) {
-		field, value, ok := strings.Cut(token, ":")
-		if ok && slices.Contains([]string{"key", "verb", "mode", "scope", "when", "conflict", "as"}, field) {
-			if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
-				value = value[1 : len(value)-1]
-			}
-			terms = append(terms, term{field, value})
-		} else {
-			words = append(words, token)
-		}
-	}
-	free := m.query
-	if len(terms) > 0 {
-		free = strings.Join(words, " ")
-	}
-	if free != "" {
-		terms = append(terms, term{"", free})
-	}
-
-	type compiledTerm struct {
-		field   string
-		matcher traits.MultiMatcher
-	}
-	compiled := make([]compiledTerm, 0, len(terms))
-	m.filterErr = ""
-	for _, t := range terms {
-		mat, errMsg := traits.CompileMultiTerm(t.value, m.list.MatchMode, traits.FilterConfig{})
-		if errMsg != "" {
-			m.filterErr = errMsg
-		}
-		compiled = append(compiled, compiledTerm{field: t.field, matcher: mat})
-	}
-	if len(compiled) == 0 {
+	if strings.TrimSpace(m.query) == "" {
+		m.filterErr = ""
 		m.list.Rows = slices.Clone(m.rows)
 		return
 	}
-	out := make([]table.Row, 0, len(m.rows))
-	for _, r := range m.rows {
-		ok := true
-		for _, ct := range compiled {
-			if ct.field != "" {
-				if !ct.matcher.Match(table.Text(r.Cells[ct.field])) {
-					ok = false
-					break
-				}
-				continue
-			}
-			vals := make([]string, len(filterFields))
-			for i, f := range filterFields {
-				vals[i] = table.Text(r.Cells[f])
-			}
-			if !ct.matcher.MatchAny(vals...) {
-				ok = false
-				break
+	fields := query.RowFieldDefs(m.query, nil, func(yield func(traits.RowSubject) bool) {
+		for _, r := range m.rows {
+			if !yield(traits.RowSubject{Fields: r.Cells}) {
+				return
 			}
 		}
-		if ok {
+	})
+	q := query.CompileRowQuery(m.query, m.list.MatchMode, "", fields)
+	m.filterErr = q.Err()
+	out := make([]table.Row, 0, len(m.rows))
+	for _, r := range m.rows {
+		texts := make([]string, len(filterFields))
+		for i, f := range filterFields {
+			texts[i] = table.Text(r.Cells[f])
+		}
+		if q.Match(traits.RowSubject{ID: r.ID, Fields: r.Cells, Texts: texts}) {
 			out = append(out, r)
 		}
 	}

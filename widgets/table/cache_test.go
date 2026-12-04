@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"unicode"
 
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/ui"
@@ -115,51 +114,6 @@ func TestTableFilteredCountZeroAllocOnCacheHit(t *testing.T) {
 	})
 	if allocs != 0 {
 		t.Fatalf("warm FilteredCount allocated %.1f times/op, want 0", allocs)
-	}
-}
-
-func TestContainsFoldASCIIExhaustiveUnicode(t *testing.T) {
-	needles := []string{"a", "i", "k", "s", "z", "go", "pk", "in", "kit"}
-	terms := make([]foldTerm, len(needles))
-	for i, n := range needles {
-		terms[i] = makeFoldTerm(n)
-	}
-	// Check every Unicode rune against single-char ASCII needles that could fold.
-	for r := rune(0); r <= unicode.MaxRune; r++ {
-		if !unicode.IsPrint(r) && r > 0x7f {
-			continue
-		}
-		if r >= 0xd800 && r <= 0xdfff {
-			continue
-		}
-		s := "x" + string(r) + "y"
-		ls := strings.ToLower(s)
-		for idx := 0; idx < 5; idx++ {
-			want := strings.Contains(ls, terms[idx].lower)
-			got := terms[idx].match(s)
-			if got != want {
-				t.Fatalf("rune U+%04X (%q) needle %q: got %v, want %v", r, s, needles[idx], got, want)
-			}
-		}
-	}
-	// Extra explicit cases: Turkish İ, Kelvin K, emojis, CJK, accented.
-	cases := []struct{ hay, needle string }{
-		{"İstanbul", "istanbul"},
-		{"Kelvin", "kelvin"},
-		{"● Context · Entry — Alpha", "alpha"},
-		{"● Context · Entry — Alpha", "BETA"},
-		{"日本語テスト", "テスト"},
-		{"Café résumé", "café"},
-		{"", ""},
-		{"abc", ""},
-		{"a", "ab"},
-	}
-	for _, tc := range cases {
-		ft := makeFoldTerm(tc.needle)
-		want := strings.Contains(strings.ToLower(tc.hay), strings.ToLower(tc.needle))
-		if got := ft.match(tc.hay); got != want {
-			t.Errorf("foldTerm(%q).match(%q) = %v, want %v", tc.needle, tc.hay, got, want)
-		}
 	}
 }
 
