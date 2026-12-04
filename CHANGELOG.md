@@ -25,7 +25,9 @@
   on the first match when it rested on a row kept only as context (an
   ancestor of matches or a group node); a matching selection stays.
 - Behaviour change: picker free text is now space-separated terms that each
-  must match (as in tables and trees), not one contiguous substring.
+  must match (as in tables and trees), not one contiguous substring. With no
+  `Rank`, items whose title holds the whole line as one phrase sort first, so
+  `inspect actions` still puts that entry on top.
 - Every collection filters by default: `ui/kind_traits.json` gives the
   `table`, `tree` and `picker` kinds the `filter` trait beside `nav` and
   `scroll`, so a focusable list node that declares no traits gets the

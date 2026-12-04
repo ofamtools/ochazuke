@@ -277,17 +277,29 @@ func (m *Model) match() ([]Item, string) {
 	return out, ""
 }
 
-// filter is match ordered by Rank when it applies.
+// filter is match ordered by Rank when it applies; with no Rank, items
+// whose title holds the whole query as one phrase come first, so a line of
+// several words still puts the entry it names on top.
 func (m *Model) filter() ([]Item, string) {
 	out, errMsg := m.match()
-	if m.Rank != nil && m.Query != "" && m.mode() != MatchRegex {
+	if m.Query != "" && m.mode() != MatchRegex {
 		q := strings.ToLower(m.Query)
+		rank := m.Rank
+		if rank == nil {
+			phrase, _ := traits.CompileFilter(m.Query, MatchSubstring, traits.FilterConfig{})
+			rank = func(it Item, _ string) int {
+				if phrase.Match(it.Title) {
+					return 0
+				}
+				return 1
+			}
+		}
 		ranked := make([]struct {
 			it   Item
 			rank int
 		}, len(out))
 		for i, it := range out {
-			ranked[i].it, ranked[i].rank = it, m.Rank(it, q)
+			ranked[i].it, ranked[i].rank = it, rank(it, q)
 		}
 		sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].rank < ranked[j].rank })
 		for i := range ranked {
