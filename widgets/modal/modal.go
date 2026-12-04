@@ -95,6 +95,10 @@ type Result struct {
 	Toast       *ToastSpec
 	Emit        []core.Command
 	Effects     []core.Effect
+	// Detach asks the host to take the top modal off the stack without
+	// closing it (Stack.Detach) and show it as a page (Docked); CmdTab
+	// answers with it.
+	Detach bool
 }
 
 // OverlaySpec describes a ui.KindOverlay wrapper built by Overlay.

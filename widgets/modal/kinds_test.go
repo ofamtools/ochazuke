@@ -294,6 +294,66 @@ func TestStackSizeRulesOverride(t *testing.T) {
 	}
 }
 
+// closeSpy records whether a modal was closed.
+type closeSpy struct {
+	modal.Modal
+	closed *bool
+}
+
+func (c closeSpy) OnClose(r modal.CloseReason) { *c.closed = true; c.Modal.OnClose(r) }
+
+// TestEveryModalKindPromotesToAPage: modal.tab on every modal kind
+// (modalKinds) comes back as a Detach result; Detach takes the modal off
+// the stack without closing it; Docked draws the very view the overlay
+// held (same node IDs) as a page panel with no overlay size; and the
+// detached modal keeps handling its commands (a picker's cursor moves).
+func TestEveryModalKindPromotesToAPage(t *testing.T) {
+	for name, mk := range modalKinds() {
+		var closed bool
+		m := mk(5)
+		st := modal.NewStack()
+		s := st.Push(core.State{}, closeSpy{Modal: m, closed: &closed})
+		res := st.HandleTop(core.Command{ID: modal.CmdTab})
+		if !res.Handled || !res.Detach {
+			t.Errorf("%s: modal.tab -> %+v, want Handled and Detach", name, res)
+			continue
+		}
+		s, got := st.Detach(s)
+		if got == nil || got.ID() != m.ID() || st.Len() != 0 || len(s.Modals) != 0 || closed {
+			t.Errorf("%s: Detach -> %v, stack %d, frames %d, closed %v", name, got, st.Len(), len(s.Modals), closed)
+			continue
+		}
+		ov := m.View(100, 40)
+		page := modal.Docked(m.View(100, 40))
+		if page.Kind != ui.KindPanel || page.Props["widthPct"] != nil || page.Props["heightPct"] != nil || page.Box.Flex != 1 {
+			t.Errorf("%s: docked page = kind %q props %v box %+v", name, page.Kind, page.Props, page.Box)
+		}
+		if !slices.Equal(nodeIDs(ov.Children), nodeIDs(page.Children)) || page.Scope != ov.Scope || page.Title != ov.Title {
+			t.Errorf("%s: docked page does not hold the overlay's view", name)
+		}
+		if pickerNode(ov) != nil {
+			before, _ := selectedRow(t, m)
+			m.Handle(core.Command{ID: "motion.down"})
+			if after, _ := selectedRow(t, m); after == before {
+				t.Errorf("%s: the detached picker no longer moves (row %d)", name, after)
+			}
+		}
+	}
+}
+
+func nodeIDs(ns []ui.ViewNode) []string {
+	var out []string
+	var walk func(ns []ui.ViewNode)
+	walk = func(ns []ui.ViewNode) {
+		for _, n := range ns {
+			out = append(out, n.ID)
+			walk(n.Children)
+		}
+	}
+	walk(ns)
+	return out
+}
+
 func selectedRow(t *testing.T, m modal.Modal) (sel, rows int) {
 	t.Helper()
 	n := pickerNode(m.View(100, 40))

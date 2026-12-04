@@ -68,6 +68,15 @@
   Confirmation dialogs and the command line keep their content height
   (row `sizing: "content"`): their content never changes while open.
   Nothing changes until a host calls `SetSizes`.
+- Any modal can become a page: `modal.CmdTab` (`modal.tab`, in
+  `modal.CommandSpecs`). `Stack.HandleTop(cmd)` offers a command to the top
+  modal and answers `modal.tab` for every modal kind that does not handle
+  it itself with `Result{Handled, Detach}` (new `Result.Detach`).
+  `Stack.Detach(s)` takes the top modal and its frame off the stack without
+  calling `OnClose`, and `modal.Docked(overlay)` turns the modal's overlay
+  into a page body (the same node as a bordered, flexing panel without the
+  overlay's size props), so a host shows the very same modal object, with
+  its state, keys and actions, as a page after the overlay is gone.
 
 ## v1.33.0
 
