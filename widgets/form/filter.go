@@ -104,10 +104,11 @@ func (m *Model) FilterableText(idx int) string {
 // (nil without a section pane): the section's title is part of the text.
 func (m *Model) filterText(idx int, index map[string]string) string {
 	s := m.Specs[idx]
+	value := m.labelledValue(s, m.displayedValue(s))
 	if index != nil {
-		return traits.FormatFilterableText("name", s.Name, "description", s.Description, "value", m.displayedValue(s), "section", m.sectionTitle(m.sectionOf(idx, index)))
+		return traits.FormatFilterableText("name", s.Name, "description", s.Description, "value", value, "section", m.sectionTitle(m.sectionOf(idx, index)))
 	}
-	return traits.FormatFilterableText("name", s.Name, "description", s.Description, "value", m.displayedValue(s))
+	return traits.FormatFilterableText("name", s.Name, "description", s.Description, "value", value)
 }
 
 func (m *Model) displayedValue(s core.ParamSpec) string {
