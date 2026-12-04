@@ -61,14 +61,7 @@ func (b *builder) planTrail(n *ViewNode, path string, frame *ViewNode) {
 	crumbs, titleFrame := n.TrailCrumbs(), frame
 	cur, curPath := n, path
 	for b.focusSet[nodeID(cur, curPath)] {
-		next := -1
-		for i := range cur.Children {
-			k := &cur.Children[i]
-			if !isOverlay(k) && b.focusSet[nodeID(k, curPath+"/"+strconv.Itoa(i))] {
-				next = i
-				break
-			}
-		}
+		next := b.focusChild(cur, curPath)
 		if next < 0 {
 			break
 		}
@@ -94,6 +87,18 @@ func (b *builder) planTrail(n *ViewNode, path string, frame *ViewNode) {
 		b.trails.header = map[*ViewNode][]Crumb{}
 	}
 	b.trails.header[n] = crumbs
+}
+
+// focusChild is the index of n's child on the focus path (not an overlay),
+// or -1.
+func (b *builder) focusChild(n *ViewNode, path string) int {
+	for i := range n.Children {
+		k := &n.Children[i]
+		if !isOverlay(k) && b.focusSet[nodeID(k, path+"/"+strconv.Itoa(i))] {
+			return i
+		}
+	}
+	return -1
 }
 
 // trailTitled returns n with its title replaced by the trail planned for it
