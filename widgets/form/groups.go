@@ -233,5 +233,6 @@ func (m *Model) layoutKey() string {
 	b.WriteString("\x00q:" + m.filter.query + "\x00m:" + string(m.FilterMode()))
 	b.WriteString("\x00so:" + strconv.Itoa(m.ScrollOff))
 	b.WriteString(m.offsetKey())
+	b.WriteString(m.sectionKey())
 	return b.String()
 }

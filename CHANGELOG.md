@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- Forms can draw in sections: `form.Model.Sections` (`[]form.Section{ID,
+  Title, Fields}`, data the host supplies) with `SectionWidth > 0` draws the
+  form as a split, a list of the sections on the left (title, count of shown
+  fields, a `•` on a section holding a value other than its default) and the
+  selected section's fields on the right with the form's `GroupBy` outline
+  inside. It is a geometry of the one form renderer: `SectionWidth` 0 draws
+  every field as before. The list is its own focus node
+  (`<form id>.sections`, scope `form.sections`, traits nav, scroll and filter
+  on the form's filter); viewport motions move the selection and the right
+  pane follows. `focus.next` / `focus.prev` move between the list and the
+  fields; the form's `bindings.json` binds `enter` and `l` on the list and
+  `esc` on the fields (`when: facts.sectioned`). `j` at the last row of a
+  section and `k` at the first spill into the next or previous section. The
+  filter stays one query over every field (the section title is part of each
+  field's text); the list keeps the sections with a match and a selection
+  without one moves to the first that has one. `FocusField` selects the
+  field's section. Fields no section names go to a last section titled
+  `SectionOther` ("Other"). `modal.FormModal.FocusID` follows the list, and
+  field commands on the list change nothing and do not call `OnChange`.
+  Consumer: matomeru's Settings (`settings.layout` `sections`).
+
 ## v1.34.0
 
 - Text editing is bound once and runs one implementation. `input.TextEntryMode`

@@ -287,8 +287,10 @@ func (m *Model) OnSubmitRow() bool {
 	return ok && row.Kind == rowSubmit
 }
 
-// FocusField moves ActiveIdx to the first visible row of the named field and stops editing.
+// FocusField moves ActiveIdx to the first visible row of the named field and stops editing;
+// with a section pane it first selects the field's section and focuses the fields.
 func (m *Model) FocusField(name string) bool {
+	m.selectFieldSection(name)
 	rows := m.navRows()
 	for i, r := range rows {
 		if r.SpecIdx >= 0 && r.SpecIdx < len(m.Specs) && m.Specs[r.SpecIdx].Name == name {

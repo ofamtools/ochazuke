@@ -146,7 +146,7 @@ var legacyCyclomaticCeilings = map[string]int{
 	"widgets/diff/diff.go:(*Model).applyFold":                   13,
 	"widgets/diff/diff.go:(*Model).setMode":                     19,
 	"widgets/diff/diff.go:(*Model).writeRow":                    13,
-	"widgets/form/form.go:(*Model).HandleCommand":               29,
+	"widgets/form/form.go:(*Model).HandleCommand":               28,
 	"widgets/form/form.go:(*Model).typed":                       26,
 	"widgets/form/repeatable.go:validateRepeatableItem":         14,
 	"widgets/hints/hints.go:(*Session).HandleKey":               16,

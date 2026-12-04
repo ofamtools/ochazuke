@@ -34,7 +34,13 @@ func (m *Model) Filter(query string, mode traits.MatchMode) bool {
 		m.filter.mode = mode
 	}
 	m.filter.mm, m.filter.err = traits.CompileMultiTerm(query, m.FilterMode(), traits.FilterConfig{})
+	if m.paned() {
+		m.sec.selected = m.SelectedSection() // a section with no match gives way to the first with one
+	}
 	m.reanchor(anchor, hadAnchor)
+	if row, _ := m.activeRow(); m.paned() && hadAnchor && row != anchor {
+		m.firstField()
+	}
 	return len(m.shownIndices()) > 0
 }
 
@@ -60,7 +66,20 @@ func (m *Model) FilterableText(idx int) string {
 	if idx < 0 || idx >= len(m.Specs) {
 		return ""
 	}
+	var index map[string]string
+	if m.paned() {
+		index = m.sectionIndex()
+	}
+	return m.filterText(idx, index)
+}
+
+// filterText is FilterableText with the section index built once per pass
+// (nil without a section pane): the section's title is part of the text.
+func (m *Model) filterText(idx int, index map[string]string) string {
 	s := m.Specs[idx]
+	if index != nil {
+		return traits.FormatFilterableText("name", s.Name, "description", s.Description, "value", m.displayedValue(s), "section", m.sectionTitle(m.sectionOf(idx, index)))
+	}
 	return traits.FormatFilterableText("name", s.Name, "description", s.Description, "value", m.displayedValue(s))
 }
 
@@ -79,15 +98,29 @@ func (m *Model) displayedValue(s core.ParamSpec) string {
 	}
 }
 
-// shownIndices returns VisibleIndices narrowed by the filter.
+// shownIndices returns VisibleIndices narrowed by the filter and, with a
+// section pane, to the selected section (sections.go).
 func (m *Model) shownIndices() []int {
+	matched := m.matchedIndices()
+	if !m.paned() {
+		return matched
+	}
+	return m.inSelectedSection(matched)
+}
+
+// matchedIndices returns VisibleIndices narrowed by the filter.
+func (m *Model) matchedIndices() []int {
 	vis := m.VisibleIndices()
 	if !m.IsFiltered() {
 		return vis
 	}
+	var index map[string]string
+	if m.paned() {
+		index = m.sectionIndex()
+	}
 	out := vis[:0]
 	for _, i := range vis {
-		if m.filter.mm.Match(m.FilterableText(i)) {
+		if m.filter.mm.Match(m.filterText(i, index)) {
 			out = append(out, i)
 		}
 	}
