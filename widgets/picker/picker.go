@@ -539,8 +539,9 @@ func (m *Model) View(id string) ui.ViewNode {
 	facts = traits.MergeFacts(facts, traits.FilterFacts(traits.FilterState{
 		Query: m.Query, Cursor: m.QueryCursor(), Active: m.Filtering, Mode: m.mode(), Err: m.FilterErr,
 	}, traits.FilterConfig{}))
-	facts["count"] = len(f) - m.pinnedRows() // matching Items; Pinned is not counted
-	facts["total"] = len(m.Items)            // all Items; Pinned is not one
+	facts["queryAtEnd"] = m.QueryCursor() >= len([]rune(m.Query)) // right/ctrl+f cannot move the query cursor
+	facts["count"] = len(f) - m.pinnedRows()                      // matching Items; Pinned is not counted
+	facts["total"] = len(m.Items)                                 // all Items; Pinned is not one
 	facts["pinned"] = m.Pinned != nil
 	facts = traits.MergeFacts(facts, m.rowFilterFacts())
 	facts["selected"] = sel

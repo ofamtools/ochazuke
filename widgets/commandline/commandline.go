@@ -472,34 +472,24 @@ func (m *Model) HandleCommand(cmd core.Command) (Submission, bool) {
 		}
 	case CmdBackspace:
 		m.PendingRegister = false
-		m.Backspace()
-	case CmdDelete:
-		m.Delete()
-	case CmdDeleteWord, input.CmdKillWordBack:
+		m.readline(cmd)
+	case CmdDeleteWord:
 		m.DeleteWord()
-	case input.CmdKillWordForward:
-		m.DeleteWordForward()
-	case CmdClear, input.CmdKillLineBack:
+	case CmdClear:
 		m.Clear()
-	case input.CmdKillLineForward:
-		m.KillToEnd()
-	case input.CmdTranspose:
-		m.Transpose()
-	case input.CmdYankKill:
-		m.YankKill()
 	case CmdRegister:
 		m.StartRegister()
-	case "motion.left", input.CmdCharLeft:
+	case "motion.left":
 		m.Left()
-	case "motion.right", input.CmdCharRight:
+	case "motion.right":
 		m.Right()
-	case "motion.start", "motion.home", input.CmdLineStart:
+	case "motion.start", "motion.home":
 		m.Home()
-	case "motion.end", input.CmdLineEnd:
+	case "motion.end":
 		m.End()
-	case "motion.word.next", input.CmdWordRight:
+	case "motion.word.next":
 		m.WordNext()
-	case "motion.word.prev", input.CmdWordLeft:
+	case "motion.word.prev":
 		m.WordPrev()
 	case CmdHistoryPrev, "motion.up":
 		m.HistoryPrev()
@@ -515,9 +505,24 @@ func (m *Model) HandleCommand(cmd core.Command) (Submission, bool) {
 	case CmdSubmit:
 		return m.Submit(), true
 	default:
-		return Submission{}, false
+		if !input.IsReadlineCommand(cmd.ID) {
+			return Submission{}, false
+		}
+		m.readline(cmd)
 	}
 	return Submission{}, true
+}
+
+// readline runs one Readline command through input.Line, the editing
+// implementation every text input shares, so ctrl+w, alt+f and the rest act
+// here exactly as in a filter, a form field or a picker query.
+func (m *Model) readline(cmd core.Command) {
+	l := input.Line{Text: m.Text, Cursor: min(max(m.CursorX, 0), len(m.Text)), Kill: m.kill}
+	changed, _ := l.HandleCommand(cmd)
+	m.Text, m.CursorX, m.kill = l.Text, l.Cursor, l.Kill
+	if changed {
+		m.edited()
+	}
 }
 
 // View builds the focusable input node. The prompt (prefix, plus a "\"" while

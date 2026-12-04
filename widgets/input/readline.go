@@ -11,7 +11,9 @@ import (
 )
 
 // Readline command IDs understood by input.Model (in insert mode), input.Line,
-// form.Model, picker.Model, pathpicker.Model and commandline.Model.
+// form.Model, picker.Model, pathpicker.Model, tree.Model's inline editor and
+// commandline.Model. Every one of them runs the command through
+// Line.HandleCommand, the one shared editing implementation.
 const (
 	CmdLineStart       = "input.line.start"
 	CmdLineEnd         = "input.line.end"
@@ -73,6 +75,13 @@ func ReadlineSpecs() []core.CommandSpec {
 		{ID: CmdYankKill, Description: "Insert the last killed text at the cursor", Tags: tags},
 	}
 }
+
+// TextEntryMode is the conventional name of the shared base mode that every
+// typing mode (insert, filter, search, command line, form edit, ...) inherits
+// through core.Mode.Base. A host binds ReadlineBindings(TextEntryMode, "")
+// once and gives each typing mode Base: TextEntryMode; a typing mode's own
+// rows still win over the base for the keys they claim.
+const TextEntryMode = "text-entry"
 
 //go:embed readline_bindings.json
 var readlineBindingsJSON []byte
@@ -282,73 +291,40 @@ func (l *Line) HandleCommand(cmd core.Command) (changed, handled bool) {
 	}
 }
 
-// handleReadline applies a Readline command while input.Model is in insert mode.
-// Line-bounded commands stay within the current line in multiline buffers.
+// handleReadline applies a Readline command while input.Model is in insert
+// mode, through the one shared implementation (Line.HandleCommand), so every
+// text input edits the same way. Line-bounded commands stay within the
+// current line in multiline buffers. Backspace and yank go through the insert
+// session so "." repeats them.
 func (m *Model) handleReadline(id string) bool {
-	if id == CmdBackspace {
+	switch id {
+	case CmdBackspace:
 		m.typeIn(insertion{backspace: true})
 		return true
-	}
-	lo := m.lineStart(m.cursor)
-	hi := m.lineEnd(m.cursor)
-	cut := func(from, to int, saveKill bool) {
-		if from >= to {
-			return
-		}
-		if saveKill {
-			m.kill = string(m.text[from:to])
-			m.registers[0] = register{text: m.kill}
-		}
-		m.splice(from, to, "")
-		m.cursor = from
-	}
-	switch id {
-	case CmdLineStart:
-		m.cursor = lo
-	case CmdLineEnd:
-		m.cursor = hi
-	case CmdCharLeft:
-		if m.cursor > 0 {
-			m.cursor--
-		}
-	case CmdCharRight:
-		if m.cursor < len(m.text) {
-			m.cursor++
-		}
-	case CmdWordLeft:
-		m.cursor = readlineWordPrev(m.text, lo, m.cursor, m.WordScope)
-	case CmdWordRight:
-		m.cursor = readlineWordNext(m.text, m.cursor, hi, m.WordScope)
-	case CmdDeleteChar:
-		if m.cursor < len(m.text) {
-			cut(m.cursor, m.cursor+1, false)
-		}
-	case CmdKillWordBack:
-		from := readlineWordPrev(m.text, lo, m.cursor, m.WordScope)
-		cut(from, m.cursor, true)
-	case CmdKillWordForward:
-		to := readlineWordNext(m.text, m.cursor, hi, m.WordScope)
-		cut(m.cursor, to, true)
-	case CmdKillLineBack:
-		cut(lo, m.cursor, true)
-	case CmdKillLineForward:
-		cut(m.cursor, hi, true)
-	case CmdTranspose:
-		if hi-lo < 2 || m.cursor <= lo {
-			return true
-		}
-		pos := m.cursor
-		if pos == hi {
-			pos--
-		}
-		m.text[pos-1], m.text[pos] = m.text[pos], m.text[pos-1]
-		m.cursor = min(pos+1, hi)
 	case CmdYankKill:
 		if m.kill != "" {
 			m.typeIn(insertion{text: m.kill})
 		}
-	default:
+		return true
+	}
+	l := Line{Text: m.text, Cursor: m.cursor, Kill: m.kill, WordScope: m.WordScope}
+	changed, handled := l.HandleCommand(core.Command{ID: id})
+	if !handled {
 		return false
 	}
+	m.text, m.cursor = l.Text, l.Cursor
+	if changed && isKillCommand(id) {
+		m.kill = l.Kill
+		m.registers[0] = register{text: m.kill}
+	}
 	return true
+}
+
+// isKillCommand reports whether id saves the text it deletes for CmdYankKill.
+func isKillCommand(id string) bool {
+	switch id {
+	case CmdKillWordBack, CmdKillWordForward, CmdKillLineBack, CmdKillLineForward:
+		return true
+	}
+	return false
 }

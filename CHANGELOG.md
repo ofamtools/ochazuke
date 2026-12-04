@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+- Text editing is bound once and runs one implementation. `input.TextEntryMode`
+  (`"text-entry"`) names the shared base mode every typing mode inherits
+  (`core.Mode{Base: input.TextEntryMode}`); a host binds
+  `input.ReadlineBindings(input.TextEntryMode, "")` once instead of once per
+  mode or per scope, and a typing mode's own rows still win for the keys they
+  claim. The `cli` picker now does this (its Readline rows were scoped to
+  `"picker"`).
+- `commandline.Model` and `input.Model` (insert mode) run every `input.*`
+  Readline command through `input.Line.HandleCommand`, the same code as forms,
+  pickers, path pickers and the tree's inline editor. Behaviour change in the
+  command line: `alt+f` / `input.word.right` now stops at the end of the word
+  (Readline), as everywhere else, instead of at the start of the next word;
+  `motion.word.next` / `motion.word.prev` keep their Vim-style stops.
+- New default Readline rows: `alt+left` / `alt+right` (word left / right),
+  `ctrl+backspace` (delete word back) and `alt+delete` (delete word forward);
+  `backspace` carries the `erase` hint and `shift+backspace` erases too, so a
+  host no longer binds either per mode.
+- `picker.Model` nodes carry a `queryAtEnd` fact (the query cursor is at the
+  end), so a row can give `right` another action only where it cannot move the
+  cursor.
+- Tests: `widgets/modal` `TestTextInputsShareTheEditingCommands` applies every
+  editing command to every text input and requires the same text and cursor;
+  `TestReadlineRowsBindToTheTypingBase` fails when an editing command is bound
+  to one scope, in Go or in a shipped binding file.
+
 ## v1.33.0
 
 - One motion contract for every content component. `traits.Navigable`
