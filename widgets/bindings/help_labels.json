@@ -1,0 +1,24 @@
+{
+  "note": "Section titles of the bindings help. A frame's title is the first of: scopes[scope] (a key ending in * matches a scope prefix), the subject template when the frame has a subject, the frame's own label (its node's title), the scope. A mode's title is its Label in modes.json, else modes[name], else its name. Templates read {title}, {scope}, {kind}, {mode} and {keys}.",
+  "scopes": {
+    "app": "App",
+    "trait.nav": "Moving in a list",
+    "trait.scroll": "Scrolling",
+    "trait.filter": "Filtering",
+    "trait.search": "Searching",
+    "trait.select": "Selecting",
+    "trait.fold": "Folding",
+    "trait.motion": "Motions",
+    "trait.nested": "Nested lists",
+    "trait.cycle": "Cycling",
+    "trait.ref": "Records",
+    "trait.overlay": "This window"
+  },
+  "kinds": {},
+  "modes": {
+    "": "Any mode"
+  },
+  "subject": "This {kind}",
+  "capture": "{title} (first)",
+  "layer": "After {keys}: {title}"
+}

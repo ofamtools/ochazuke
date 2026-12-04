@@ -235,19 +235,17 @@ func TestRenderedEditorAndContextualHelp(t *testing.T) {
 	q := core.KeyQuery{Mode: "normal", Chain: []core.ContextFrame{{Scope: "app"}}}
 	render := func() string {
 		v := m.HelpView("help", q)
-		f, _ := ui.Render(v, ui.DefaultDarkTheme(), "help", 160, 12)
+		f, _ := ui.Render(v, ui.DefaultDarkTheme(), "help", 160, 40)
 		return f.ANSI
 	}
 	v := render()
-	for _, s := range []string{"open", "jump", "count", "shown"} {
-		if !strings.Contains(v, s) {
-			t.Errorf("help missing %s", s)
+	for _, s := range []string{"open", "jump", "count", "shown", "masked  · overridden by x open"} {
+		if !strings.Contains(stripANSI(v), s) {
+			t.Errorf("help missing %s\n%s", s, stripANSI(v))
 		}
 	}
-	for _, s := range []string{"masked", "guarded"} {
-		if strings.Contains(v, s) {
-			t.Errorf("help includes %s", s)
-		}
+	if strings.Contains(v, "guarded") {
+		t.Errorf("help includes a row whose guard is false")
 	}
 	q.Chain[0].Facts = map[string]any{"allow": true}
 	m.Rebind(2, []string{"v", "v"})

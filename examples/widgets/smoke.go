@@ -145,7 +145,7 @@ func runSmoke() error {
 
 	d.key("?")
 	help, _ := a.sh.State.ActiveFrame().Data.(ui.ViewNode)
-	d.check("? opens contextual help from widgets/bindings", d.mode() == "modal" && help.Kind == ui.KindTable && strings.Contains(d.plain(), "Keys that resolve here"))
+	d.check("? opens contextual help from widgets/bindings", d.mode() == "modal" && help.Kind == ui.KindTree && strings.Contains(d.plain(), "Keys that resolve here"))
 	d.key("esc")
 	d.check("esc closes help", len(a.sh.State.Modals) == 0)
 	if len(a.themes) > 1 {
