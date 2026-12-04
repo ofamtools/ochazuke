@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.39.0
 
 - Ref field labels in forms: `form.Model.RefLabel func(core.Ref) string`
   lets the host name the record a ref field's value points at (a `ref`
