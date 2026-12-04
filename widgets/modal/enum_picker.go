@@ -38,8 +38,6 @@ func EnumPicker(id string, req form.EnumRequest, onPick func(value string) Resul
 		ID:            id,
 		Title:         req.Field,
 		StartInFilter: true,
-		WidthPct:      50,
-		HeightPct:     60,
 		OnConfirm: func(it picker.Item) Result {
 			value := it.ID
 			if value == EnumUnsetItemID {

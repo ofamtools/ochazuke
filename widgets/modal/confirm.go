@@ -114,7 +114,7 @@ func (m *ConfirmModal) View(w, h int) ui.ViewNode {
 		HeightPct: m.opts.HeightPct,
 		Badges:    m.opts.Badges,
 		Facts:     m.opts.Facts,
-	}.WithDefaults(Frame{Title: "Confirm", Tone: "warning", WidthPct: 70})
+	}.WithDefaults(Frame{Title: "Confirm", Tone: "warning"}).WithDefaults(kindFrame(KindConfirm))
 	return BuildOverlay(frame, body)
 }
 

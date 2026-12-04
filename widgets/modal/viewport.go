@@ -1,5 +1,7 @@
 package modal
 
+import "ofam.dev/ochazuke/traits"
+
 // Viewport configuration of modals. Every adapter whose body is a scrolling
 // widget forwards SetScrollOff (and SetViewportHeight, the rows of the node
 // with the modal's FocusID) to that widget, so traits.ViewportConfigurable
@@ -31,9 +33,57 @@ func (st *Stack) ScrollOff() (int, bool) {
 	return st.scrollOff, st.hasScrollOff
 }
 
-func (st *Stack) applyStoredScrollOff(m Modal) {
+// applyStored gives a modal being pushed every value the stack holds: the
+// scroll margin, the list wrap and where a picker's focus starts.
+func (st *Stack) applyStored(m Modal) {
+	st.applyPickerStart(m)
 	if st.hasScrollOff {
 		applyScrollOff(m, st.scrollOff)
+	}
+	if st.hasWrap {
+		applyWrap(m, st.wrap)
+	}
+}
+
+// SetWrap makes the up/down motions of every list in every modal on the
+// stack, and in every modal pushed later, wrap at the ends (on) or stop
+// there (off). It reaches each modal that takes it
+// (traits.WrapConfigurable): pickers, the palette, the path picker and the
+// ref and enum pickers built on PickerModal.
+func (st *Stack) SetWrap(on bool) {
+	if st == nil {
+		return
+	}
+	st.wrap, st.hasWrap = on, true
+	for _, m := range st.modals {
+		applyWrap(m, on)
+	}
+}
+
+// Wrap returns the wrap set by SetWrap and whether one was set.
+func (st *Stack) Wrap() (on, set bool) {
+	if st == nil {
+		return false, false
+	}
+	return st.wrap, st.hasWrap
+}
+
+func applyWrap(m Modal, on bool) {
+	if w, ok := m.(traits.WrapConfigurable); ok {
+		w.SetWrap(on)
+	}
+}
+
+// SetWrap forwards the list wrap to the picker.
+func (m *PickerModal) SetWrap(on bool) { m.pm.SetWrap(on) }
+
+// SetWrap forwards the list wrap to the palette's command list.
+func (m *PaletteModal) SetWrap(on bool) { m.pal.SetWrap(on) }
+
+// SetWrap forwards the list wrap to the path picker's entries.
+func (m *PathPickerModal) SetWrap(on bool) {
+	if m.pp != nil {
+		m.pp.SetWrap(on)
 	}
 }
 

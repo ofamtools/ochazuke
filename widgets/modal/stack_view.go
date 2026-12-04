@@ -33,13 +33,13 @@ func (st *Stack) Views(w, h int, under string) []ui.ViewNode {
 		return nil
 	}
 	last := len(st.modals) - 1
-	top := st.modals[last].View(w, h)
+	top := st.View(st.modals[last], w, h)
 	if under == StackUnderHidden {
 		return []ui.ViewNode{top}
 	}
 	out := make([]ui.ViewNode, 0, len(st.modals))
 	for i, m := range st.modals[:last] {
-		v := m.View(w, h)
+		v := st.View(m, w, h)
 		if under == StackUnderVisible {
 			v = underLevel(v, top, (last-i)*stackUnderStep)
 		}

@@ -1,5 +1,83 @@
 # Changelog
 
+## Unreleased
+
+- Text editing is bound once and runs one implementation. `input.TextEntryMode`
+  (`"text-entry"`) names the shared base mode every typing mode inherits
+  (`core.Mode{Base: input.TextEntryMode}`); a host binds
+  `input.ReadlineBindings(input.TextEntryMode, "")` once instead of once per
+  mode or per scope, and a typing mode's own rows still win for the keys they
+  claim. The `cli` picker now does this (its Readline rows were scoped to
+  `"picker"`).
+- `commandline.Model` and `input.Model` (insert mode) run every `input.*`
+  Readline command through `input.Line.HandleCommand`, the same code as forms,
+  pickers, path pickers and the tree's inline editor. Behaviour change in the
+  command line: `alt+f` / `input.word.right` now stops at the end of the word
+  (Readline), as everywhere else, instead of at the start of the next word;
+  `motion.word.next` / `motion.word.prev` keep their Vim-style stops.
+- New default Readline rows: `alt+left` / `alt+right` (word left / right),
+  `ctrl+backspace` (delete word back) and `alt+delete` (delete word forward);
+  `backspace` carries the `erase` hint and `shift+backspace` erases too, so a
+  host no longer binds either per mode.
+- `picker.Model` nodes carry a `queryAtEnd` fact (the query cursor is at the
+  end), so a row can give `right` another action only where it cannot move the
+  cursor.
+- Tests: `widgets/modal` `TestTextInputsShareTheEditingCommands` applies every
+  editing command to every text input and requires the same text and cursor;
+  `TestReadlineRowsBindToTheTypingBase` fails when an editing command is bound
+  to one scope, in Go or in a shipped binding file.
+- Picker lists can wrap around. `picker.Model` gains `Wrap` (fed to
+  `traits.ViewportConfig.Wrap`) and `SetWrap`; `traits.WrapConfigurable`
+  (`SetWrap(bool)`) is implemented by the picker, the palette, the path
+  picker and their modals. `modal.Stack.SetWrap(on)` applies it to every
+  modal on the stack and every modal pushed later (the same way as
+  `SetScrollOff`), so the pickers the library opens itself (a form's enum
+  picker, the ref picker, nested pickers) wrap too. With it on,
+  `motion.up` on the first row goes to the last and `motion.down` on the
+  last row goes to the first, for every key bound to them (`j`/`k`,
+  arrows, `ctrl+n`/`ctrl+p`). Nothing changes until a host calls
+  `SetWrap`. Compared with Vim: Vim's insert-completion popup wraps
+  `CTRL-N`/`CTRL-P` around its list (`:help popupmenu-keys`): same; Vim's
+  `j`/`k` in a buffer stop at the ends: ours wrap only in pickers whose
+  host turns it on.
+- Where a picker's keyboard focus starts is decided by the stack for
+  every picker pushed on it: `modal.Stack.SetPickerStart(global, rules)`
+  with `global` one of `modal.PickerStartOwn` ("normal": each picker's own
+  `StartInFilter`), `PickerStartList` ("all-normal") or
+  `PickerStartFilter` ("filter"), and `[]modal.PickerStartRule`
+  (`{match: modal ID glob, start: "list"|"filter"}`) whose first match
+  wins over `global` for that picker. `modal.FilterStarter`
+  (`SetStartInFilter`) is implemented by `PickerModal`, `PaletteModal` and
+  `PathPickerModal`, so the library's own enum and ref pickers follow it
+  too. Nothing changes until a host calls `SetPickerStart`.
+- Modal sizes are data. `widgets/modal/sizes.json` holds one row per
+  modal kind (`picker`, `palette`, `pathpicker`, `markdown`, `form`,
+  `content`, `confirm`, `commandline`) with its width and height as
+  percents of the terminal and a `sizing` (`fixed`, `content`, or empty:
+  fixed while the host's policy is on). `modal.DefaultSizes`,
+  `modal.SizeRule` (`match` by modal ID glob or `kind`), `modal.Kinded`
+  (`ModalKind()`, implemented by every adapter). The adapters take their
+  kind's row as frame defaults instead of literals (same sizes as before,
+  except the enum picker, which now uses the picker row: 64x70 instead of
+  50x60). `modal.Stack.SetSizes(rules, fixed)`: a host row matching a
+  modal overrides its own size, and with `fixed` on every modal whose kind
+  row has an empty `sizing` and no height of its own (forms, content
+  modals) gets the row's height, so filtering or scrolling it never resizes
+  it and a terminal resize scales it. `Stack.View(m, w, h)` draws one modal
+  with the sizes applied; `Stack.Views` applies them to every modal.
+  Confirmation dialogs and the command line keep their content height
+  (row `sizing: "content"`): their content never changes while open.
+  Nothing changes until a host calls `SetSizes`.
+- Any modal can become a page: `modal.CmdTab` (`modal.tab`, in
+  `modal.CommandSpecs`). `Stack.HandleTop(cmd)` offers a command to the top
+  modal and answers `modal.tab` for every modal kind that does not handle
+  it itself with `Result{Handled, Detach}` (new `Result.Detach`).
+  `Stack.Detach(s)` takes the top modal and its frame off the stack without
+  calling `OnClose`, and `modal.Docked(overlay)` turns the modal's overlay
+  into a page body (the same node as a bordered, flexing panel without the
+  overlay's size props), so a host shows the very same modal object, with
+  its state, keys and actions, as a page after the overlay is gone.
+
 ## v1.33.0
 
 - One motion contract for every content component. `traits.Navigable`

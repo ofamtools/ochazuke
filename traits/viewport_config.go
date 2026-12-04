@@ -16,3 +16,12 @@ type ViewportConfigurable interface {
 	SetScrollOff(n int)
 	SetViewportHeight(h int)
 }
+
+// WrapConfigurable is implemented by list widgets (and the modals that hold
+// them) whose up/down motions a host makes wrap at the ends from outside:
+// SetWrap(true) makes motion.down on the last row go to the first and
+// motion.up on the first row go to the last (ViewportConfig.Wrap), so one
+// host setting reaches every list it holds without a switch on widget type.
+type WrapConfigurable interface {
+	SetWrap(on bool)
+}

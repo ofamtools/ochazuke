@@ -24,7 +24,8 @@ func BindingRows() []core.Binding {
 
 // CommandSpecs describes the commands the modal package's widgets handle
 // that an app registers in its command catalog: the nested picker's drill
-// and back, and the ref picker's remove and clear.
+// and back, the ref picker's remove and clear, and modal.tab (any modal
+// into a page tab, Stack.HandleTop).
 func CommandSpecs() []core.CommandSpec {
 	tags := []string{"modal", "refpicker"}
 	nested := []string{"picker", "nested"}
@@ -33,5 +34,6 @@ func CommandSpecs() []core.CommandSpec {
 		{ID: picker.CmdBack, Description: "Step out to the level above (nested picker)", Tags: nested},
 		{ID: CmdRefRemove, Description: "Remove the focused record from the reference field", Tags: tags},
 		{ID: CmdRefClear, Description: "Remove every record from the reference field", Tags: tags},
+		{ID: CmdTab, Description: "Move this modal into a page tab that stays after the modal closes", Tags: []string{"modal", "page"}},
 	}
 }

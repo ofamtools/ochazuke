@@ -70,6 +70,10 @@ type Model struct {
 	SelectedIdx int    // index into Filtered()
 	Offset      int    // first visible row index
 	ScrollOff   int    // vertical context rows kept around selection
+	// Wrap makes motion.down on the last row go to the first and motion.up
+	// on the first row go to the last (traits.ViewportConfig.Wrap). Every
+	// key bound to those motions (j/k, arrows, ctrl+n/ctrl+p) wraps alike.
+	Wrap        bool
 	MultiSelect bool
 	Marked      map[string]bool
 	// VisualActive and VisualAnchor hold the standard trait.select visual
@@ -219,7 +223,7 @@ func (m *Model) viewportState(n int) traits.ViewportState {
 }
 
 func (m *Model) viewportConfig() traits.ViewportConfig {
-	return traits.ViewportConfig{ScrollOff: m.ScrollOff}
+	return traits.ViewportConfig{ScrollOff: m.ScrollOff, Wrap: m.Wrap}
 }
 
 func (m *Model) clamp() { m.clampTo(m.rows()) }
@@ -539,8 +543,9 @@ func (m *Model) View(id string) ui.ViewNode {
 	facts = traits.MergeFacts(facts, traits.FilterFacts(traits.FilterState{
 		Query: m.Query, Cursor: m.QueryCursor(), Active: m.Filtering, Mode: m.mode(), Err: m.FilterErr,
 	}, traits.FilterConfig{}))
-	facts["count"] = len(f) - m.pinnedRows() // matching Items; Pinned is not counted
-	facts["total"] = len(m.Items)            // all Items; Pinned is not one
+	facts["queryAtEnd"] = m.QueryCursor() >= len([]rune(m.Query)) // right/ctrl+f cannot move the query cursor
+	facts["count"] = len(f) - m.pinnedRows()                      // matching Items; Pinned is not counted
+	facts["total"] = len(m.Items)                                 // all Items; Pinned is not one
 	facts["pinned"] = m.Pinned != nil
 	facts = traits.MergeFacts(facts, m.rowFilterFacts())
 	facts["selected"] = sel

@@ -72,8 +72,10 @@ func NewPickerModel(title, query string, items []oden.Candidate, theme ui.Theme)
 		pm.SetQuery(query)
 	}
 
-	modes := []core.Mode{{Name: "picker", Passthrough: true}}
-	binds := append([]core.Binding{}, input.ReadlineBindings("picker", "picker")...)
+	// The picker types into its query, so its mode inherits the shared
+	// text-entry base, which holds the Readline rows once.
+	modes := []core.Mode{{Name: input.TextEntryMode}, {Name: "picker", Base: input.TextEntryMode, Passthrough: true}}
+	binds := append([]core.Binding{}, input.ReadlineBindings(input.TextEntryMode, "")...)
 	binds = append(binds,
 		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"down"}, Command: "motion.down", Hint: "down"},
 		core.Binding{Mode: "picker", Scope: "picker", Keys: []string{"ctrl+n"}, Command: "motion.down"},

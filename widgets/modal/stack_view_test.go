@@ -34,7 +34,7 @@ func TestStackPickerFromFormWalksOut(t *testing.T) {
 		t.Fatalf("enum pick: len=%d frames=%+v", st.Len(), s.Modals)
 	}
 	views := st.Views(100, 30, modal.StackUnderVisible)
-	if len(views) != 2 || views[0].Props["borderToken"] != "unfocused.border" || views[0].Props["heightPct"] != 64 || views[1].Props["borderToken"] != nil {
+	if len(views) != 2 || views[0].Props["borderToken"] != "unfocused.border" || views[0].Props["heightPct"] != 74 || views[1].Props["borderToken"] != nil {
 		t.Fatalf("visible under: %+v / %+v", views[0].Props, views[1].Props)
 	}
 	if got := st.Views(100, 30, modal.StackUnderHidden); len(got) != 1 {
@@ -93,7 +93,7 @@ func TestComponentBindingRows(t *testing.T) {
 	if res := km.Resolve(core.KeyQuery{Chain: refChain, Mode: modal.ModePicker, Key: "esc"}); res.Command == nil || res.Command.ID != modal.CmdCancel {
 		t.Errorf("esc at the root -> %+v, want modal.cancel", res.Command)
 	}
-	if len(modal.CommandSpecs()) != 4 {
+	if len(modal.CommandSpecs()) != 5 {
 		t.Fatalf("CommandSpecs = %+v", modal.CommandSpecs())
 	}
 }

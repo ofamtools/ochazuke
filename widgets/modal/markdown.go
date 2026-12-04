@@ -130,7 +130,7 @@ func (m *MarkdownModal) View(w, h int) ui.ViewNode {
 		Tone:      m.opts.Tone,
 		WidthPct:  m.opts.WidthPct,
 		HeightPct: m.opts.HeightPct,
-	}.WithDefaults(Frame{Title: m.id, WidthPct: 92, HeightPct: 90})
+	}.WithDefaults(Frame{Title: m.id}).WithDefaults(kindFrame(KindMarkdown))
 	if ps, ok := estimatedPageSize(h, frame.HeightPct, 90); ok && !m.sized {
 		m.md.PageSize = ps
 	}
