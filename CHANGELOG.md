@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- Query text shorthands: `query.ParseTextWith(s, fields, query.TextOptions{Shorthands: ...})`
+  takes a host's table of word prefixes, each standing for a field, so with
+  `{"#": "tag"}` the word `#urgent` reads as `tag:urgent` and `!#urgent` as
+  `!tag:urgent` (longest prefix wins; a shorthand whose clause would not parse
+  stays text). `ParseText` is `ParseTextWith` with no options, so the language
+  is unchanged for every other caller.
+- Host-matched pickers: `picker.Model.Source` (`*picker.QuerySource`) makes
+  the host the query's matcher. The picker shows `Items` as given, unfiltered
+  by the query, and calls `Source.Changed(query, mode)` once per change of the
+  query (typing, any text-entry command, `SetQuery`, clear) or match mode; the
+  host searches (in the background if it likes) and calls `SetItems`.
+  `SetQueryErr` shows the host's message about the query where an invalid
+  regex shows. A nil `Source` keeps the built-in matcher.
+- `modal.option.toggle {option}` (`modal.CmdOptionToggle`, in
+  `modal.CommandSpecs`): turns a named option of the top modal on or off; the
+  host's picker `OnCommand` answers it and states its options as facts so a
+  binding row offers the key only where the option exists.
+
 ## v1.36.0
 
 - One "/" line for every list. `query.CompileRowQuery` compiles a list's
@@ -70,6 +90,7 @@
   field commands on the list change nothing and do not call `OnChange`.
   Consumer: matomeru's Settings (`settings.layout` `sections`).
 
+||||||| parent of 67726da7 (feat(query, picker, modal): text shorthands, host-matched pickers, modal.option.toggle)
 ## v1.34.0
 
 - Text editing is bound once and runs one implementation. `input.TextEntryMode`

@@ -36,7 +36,25 @@ import (
 
 // ParseText parses s against fields (nil: any field name is accepted).
 func ParseText(s string, fields []FieldDef) Spec {
-	p := textParser{fields: Fields(fields), open: fields == nil}
+	return ParseTextWith(s, fields, TextOptions{})
+}
+
+// TextOptions are what a host adds to the text form; the zero value is the
+// plain syntax above.
+//
+// Shorthands maps a word prefix to a field name: with {"#": "tag"} the word
+// "#urgent" reads as "tag:urgent" and "!#urgent" as "!tag:urgent". The
+// longest matching prefix wins. A shorthand word whose clause would not parse
+// (the field is not declared, or nothing follows the prefix) stays text, as
+// any other word.
+type TextOptions struct {
+	Shorthands map[string]string `json:"shorthands,omitempty"`
+}
+
+// ParseTextWith parses s against fields (nil: any field name is accepted)
+// with the host's text options.
+func ParseTextWith(s string, fields []FieldDef, opt TextOptions) Spec {
+	p := textParser{fields: Fields(fields), open: fields == nil, opt: opt}
 	for _, w := range lexText(s) {
 		p.word(w)
 	}
@@ -48,8 +66,28 @@ func ParseText(s string, fields []FieldDef) Spec {
 type textParser struct {
 	fields map[string]FieldDef
 	open   bool
+	opt    TextOptions
 	spec   Spec
 	text   []string
+}
+
+// shorthand rewrites a word that starts with a shorthand prefix (after an
+// optional "!") as the clause it stands for.
+func (o TextOptions) shorthand(w string) (string, bool) {
+	neg, body := "", w
+	if rest, ok := strings.CutPrefix(w, "!"); ok {
+		neg, body = "!", rest
+	}
+	best := ""
+	for prefix := range o.Shorthands {
+		if prefix != "" && len(prefix) > len(best) && len(body) > len(prefix) && strings.HasPrefix(body, prefix) {
+			best = prefix
+		}
+	}
+	if best == "" || o.Shorthands[best] == "" {
+		return "", false
+	}
+	return neg + o.Shorthands[best] + ":" + body[len(best):], true
 }
 
 var structuralWords = map[string]Token{
@@ -69,6 +107,12 @@ func (p *textParser) word(w string) {
 	}
 	if p.setting(w) {
 		return
+	}
+	if clause, ok := p.opt.shorthand(w); ok {
+		if tok, ok := p.clause(clause); ok {
+			p.spec.Tokens = append(p.spec.Tokens, tok)
+			return
+		}
 	}
 	if tok, ok := p.clause(w); ok {
 		p.spec.Tokens = append(p.spec.Tokens, tok)

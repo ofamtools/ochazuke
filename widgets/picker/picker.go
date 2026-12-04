@@ -109,6 +109,8 @@ type Model struct {
 	// query: an item shows when it passes both. Pinned is never narrowed.
 	// See traits.RowFilter.
 	RowFilter traits.RowFilter
+	// Source, when set, makes the host the query's matcher (QuerySource).
+	Source *QuerySource
 
 	// Children makes the picker nested: it returns the level under an item
 	// whose HasChildren is set. picker.drill (and confirm, with
@@ -208,6 +210,7 @@ func (m *Model) refresh() {
 	f, err := m.match()
 	m.FilterErr = err
 	m.clampTo(len(f) + m.pinnedRows())
+	m.notifySource()
 }
 
 func (m *Model) pinnedRows() int {
@@ -253,6 +256,9 @@ func itemTexts(it Item) []string {
 // (query.CompileRowQuery): free text over what the item draws, clauses
 // such as "status:open" over its Fields.
 func (m *Model) match() ([]Item, string) {
+	if m.Source != nil {
+		return m.sourceMatch()
+	}
 	items := m.rowFiltered()
 	if m.Query == "" {
 		return items, ""
@@ -279,10 +285,11 @@ func (m *Model) match() ([]Item, string) {
 
 // filter is match ordered by Rank when it applies; with no Rank, items
 // whose title holds the whole query as one phrase come first, so a line of
-// several words still puts the entry it names on top.
+// several words still puts the entry it names on top. A host-matched picker
+// (Source) keeps the host's order.
 func (m *Model) filter() ([]Item, string) {
 	out, errMsg := m.match()
-	if m.Query != "" && m.mode() != MatchRegex {
+	if m.Query != "" && m.mode() != MatchRegex && m.Source == nil {
 		q := strings.ToLower(m.Query)
 		rank := m.Rank
 		if rank == nil {

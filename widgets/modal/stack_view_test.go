@@ -93,7 +93,7 @@ func TestComponentBindingRows(t *testing.T) {
 	if res := km.Resolve(core.KeyQuery{Chain: refChain, Mode: modal.ModePicker, Key: "esc"}); res.Command == nil || res.Command.ID != modal.CmdCancel {
 		t.Errorf("esc at the root -> %+v, want modal.cancel", res.Command)
 	}
-	if len(modal.CommandSpecs()) != 5 {
+	if len(modal.CommandSpecs()) != 6 {
 		t.Fatalf("CommandSpecs = %+v", modal.CommandSpecs())
 	}
 }
