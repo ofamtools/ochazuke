@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.38.0
 
 - Bindings help as an outline, ordered by the context chain. `Keymap.Listing(q)`
   returns every row that applies under a query in the order `Resolve` tries
