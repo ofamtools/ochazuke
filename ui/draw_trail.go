@@ -11,12 +11,15 @@ import (
 // Drawing trails: the one renderer of every region's breadcrumbs.
 //
 // Within one isolation scope, the outermost node with a Trail is a trail
-// root. Each trail root draws exactly one trail: at the innermost node with
-// a Trail on the focus path inside it (with every crumb from the root down),
-// or at the root itself when the focus is elsewhere. Placement header draws
-// it as one line above that node; title writes it into the title of the
-// nearest framed node at or above it (header when there is none); off draws
-// nothing. Crumbs collapse in the middle to "…" when the line is narrow.
+// root. Each trail root draws exactly one trail: every crumb from the root
+// down to the innermost node with a trail on the focus path inside it (the
+// root's own crumbs when the focus is elsewhere). A trail of fewer than two
+// crumbs is not drawn: nothing was drilled into. Placement header draws it
+// as one line above the trail root (so moving the focus between nested
+// regions never moves the layout); title writes it into the title of the
+// nearest framed node at or above the innermost trail (header when there is
+// none); off draws nothing. Crumbs collapse in the middle to "…" when the
+// line is narrow.
 
 // trailPlan is where the builder draws trails this frame.
 type trailPlan struct {
@@ -52,10 +55,10 @@ func (b *builder) walkTrails(n *ViewNode, path string, frame *ViewNode, inTrail 
 }
 
 // planTrail places the trail of the trail root n: it follows the focus path
-// down from n (not into an overlay) to the innermost node with a trail,
-// gathering crumbs on the way.
+// down from n (not into an overlay), gathering the crumbs of every node with
+// a trail on the way, and noting the nearest frame for title placement.
 func (b *builder) planTrail(n *ViewNode, path string, frame *ViewNode) {
-	at, crumbs := n, n.TrailCrumbs()
+	crumbs, titleFrame := n.TrailCrumbs(), frame
 	cur, curPath := n, path
 	for b.focusSet[nodeID(cur, curPath)] {
 		next := -1
@@ -74,20 +77,23 @@ func (b *builder) planTrail(n *ViewNode, path string, frame *ViewNode) {
 			frame = cur
 		}
 		if t := cur.TrailCrumbs(); len(t) > 0 {
-			at, crumbs = cur, append(crumbs[:len(crumbs):len(crumbs)], t...)
+			crumbs, titleFrame = append(crumbs[:len(crumbs):len(crumbs)], t...), frame
 		}
 	}
-	if b.trails.opts.placement() == TrailTitle && frame != nil {
+	if len(crumbs) < 2 {
+		return
+	}
+	if b.trails.opts.placement() == TrailTitle && titleFrame != nil {
 		if b.trails.title == nil {
 			b.trails.title = map[*ViewNode][]Crumb{}
 		}
-		b.trails.title[frame] = crumbs
+		b.trails.title[titleFrame] = crumbs
 		return
 	}
 	if b.trails.header == nil {
 		b.trails.header = map[*ViewNode][]Crumb{}
 	}
-	b.trails.header[at] = crumbs
+	b.trails.header[n] = crumbs
 }
 
 // trailTitled returns n with its title replaced by the trail planned for it

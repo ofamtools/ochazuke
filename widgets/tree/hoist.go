@@ -131,7 +131,7 @@ func (m *Model) HoistTrail() []ui.Crumb {
 	}
 	out := []ui.Crumb{root}
 	for _, nd := range path {
-		c := ui.Crumb{Label: nd.Label, Icon: nd.Icon, Ref: nd.Ref}
+		c := ui.Crumb{Label: nd.Label, Ref: nd.Ref}
 		switch at := slices.Index(m.HoistStack, nd.ID); {
 		case nd.ID == m.HoistID():
 		case at >= 0:
