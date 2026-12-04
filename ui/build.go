@@ -30,6 +30,7 @@ type builder struct {
 	userFocus  map[string]bool // scroll IDs the user marked focusable
 	hasScrolls bool
 	plans      map[string]*scrollPlan // per-frame scroll layouts and offsets, by tree path
+	trails     trailPlan              // where trails draw this frame (draw_trail.go)
 }
 
 func newBuilder(root *ViewNode, focusID string) *builder {
@@ -102,6 +103,10 @@ func (b *builder) base(n *ViewNode, path string) (layout.Box, *rnode) {
 // build converts a ViewNode into a layout.Box plus its rnode. w and h estimate
 // the rect the node will receive; they only size content-dependent children.
 func (b *builder) build(n *ViewNode, path string, w, h int) (layout.Box, *rnode) {
+	if crumbs, ok := b.trails.header[n]; ok {
+		return b.buildTrailed(n, path, w, h, crumbs)
+	}
+	n = b.trailTitled(n, w)
 	box, rn := b.base(n, path)
 	iw, ih := innerSize(box.Border, box.Padding, w, h)
 	switch n.Kind {
@@ -150,37 +155,7 @@ func (b *builder) build(n *ViewNode, path string, w, h int) (layout.Box, *rnode)
 			rn.kids = append(rn.kids, crn)
 		}
 	case KindGrid:
-		box.Kind = layout.BoxGrid
-		box.Cols = n.Cols
-		box.MinColW = gridMinColW(n)
-		cols := gridCols(n, iw)
-		colW := max(0, (iw-box.Gap*(cols-1))/cols)
-		var flowIdx []int // indexes of auto-sized flow children
-		posOf, pos := map[int]int{}, 0
-		for i := range n.Children {
-			k := &n.Children[i]
-			cb, crn := b.build(k, path+"/"+strconv.Itoa(i), colW, ih)
-			if !isOverlay(k) {
-				posOf[i] = pos
-				pos++
-				had := cb.Constraints.FixedH > 0
-				fixHeight(&cb, k, colW, false, b.dens)
-				if !had && cb.Constraints.FixedH > 0 {
-					flowIdx = append(flowIdx, i)
-				}
-			}
-			box.Children = append(box.Children, cb)
-			rn.kids = append(rn.kids, crn)
-		}
-		// Cards in one grid row share the row's tallest height.
-		rowOf := func(i int) int { return i / cols }
-		rowMax := map[int]int{}
-		for _, i := range flowIdx {
-			rowMax[rowOf(posOf[i])] = max(rowMax[rowOf(posOf[i])], box.Children[i].Constraints.FixedH)
-		}
-		for _, i := range flowIdx {
-			box.Children[i].Constraints.FixedH = rowMax[rowOf(posOf[i])]
-		}
+		b.buildGrid(&box, rn, n, path, iw, ih)
 	case KindTabs:
 		box.Kind = layout.BoxStack
 		rn.strip = rn.path + "#strip"
@@ -188,7 +163,7 @@ func (b *builder) build(n *ViewNode, path string, w, h int) (layout.Box, *rnode)
 		if a := activeTab(n); a >= 0 {
 			k := &n.Children[a]
 			cb, crn := b.build(k, path+"/"+strconv.Itoa(a), iw, max(0, ih-2))
-			fixHeight(&cb, k, iw, false, b.dens)
+			b.fixHeight(&cb, k, iw, false)
 			box.Children = append(box.Children, cb)
 			rn.kids = append(rn.kids, crn)
 		}
@@ -224,6 +199,42 @@ func (b *builder) build(n *ViewNode, path string, w, h int) (layout.Box, *rnode)
 	return box, rn
 }
 
+// buildGrid lays a grid's children out in columns; cards in one row share
+// the row's tallest height.
+func (b *builder) buildGrid(box *layout.Box, rn *rnode, n *ViewNode, path string, iw, ih int) {
+	box.Kind = layout.BoxGrid
+	box.Cols = n.Cols
+	box.MinColW = gridMinColW(n)
+	cols := gridCols(n, iw)
+	colW := max(0, (iw-box.Gap*(cols-1))/cols)
+	var flowIdx []int // indexes of auto-sized flow children
+	posOf, pos := map[int]int{}, 0
+	for i := range n.Children {
+		k := &n.Children[i]
+		cb, crn := b.build(k, path+"/"+strconv.Itoa(i), colW, ih)
+		if !isOverlay(k) {
+			posOf[i] = pos
+			pos++
+			had := cb.Constraints.FixedH > 0
+			b.fixHeight(&cb, k, colW, false)
+			if !had && cb.Constraints.FixedH > 0 {
+				flowIdx = append(flowIdx, i)
+			}
+		}
+		box.Children = append(box.Children, cb)
+		rn.kids = append(rn.kids, crn)
+	}
+	// Cards in one grid row share the row's tallest height.
+	rowOf := func(i int) int { return i / cols }
+	rowMax := map[int]int{}
+	for _, i := range flowIdx {
+		rowMax[rowOf(posOf[i])] = max(rowMax[rowOf(posOf[i])], box.Children[i].Constraints.FixedH)
+	}
+	for _, i := range flowIdx {
+		box.Children[i].Constraints.FixedH = rowMax[rowOf(posOf[i])]
+	}
+}
+
 func isLeafKind(k string) bool {
 	switch k {
 	case KindText, KindMarkdown, KindTable, KindTree, KindInput, KindForm, KindPicker, KindTerminal, KindProgress, KindRaw:
@@ -244,7 +255,7 @@ func (b *builder) flow(box *layout.Box, rn *rnode, kids []ViewNode, axis layout.
 		}
 		cb, crn := b.build(k, rn.path+"/"+strconv.Itoa(i), cw, ch)
 		if axis == layout.Vertical && !isOverlay(k) {
-			fixHeight(&cb, k, cw, fixAll, b.dens)
+			b.fixHeight(&cb, k, cw, fixAll)
 		}
 		box.Children = append(box.Children, cb)
 		rn.kids = append(rn.kids, crn)

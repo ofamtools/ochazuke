@@ -1,5 +1,11 @@
 package tree
 
+import (
+	"slices"
+
+	"ofam.dev/ochazuke/ui"
+)
+
 // Hoist command IDs handled by Model.HandleCommand.
 const (
 	CmdHoistIn    = "tree.hoist.in"
@@ -57,6 +63,16 @@ func (m *Model) Unhoist() bool {
 	return true
 }
 
+// UnhoistN pops n hoists (a count on tree.hoist.out), stopping at the
+// full tree.
+func (m *Model) UnhoistN(n int) {
+	for range n {
+		if !m.Unhoist() {
+			return
+		}
+	}
+}
+
 // ClearHoist clears HoistStack and keeps the previously hoisted node selected
 // in the full tree. Returns true if the hoist state changed.
 func (m *Model) ClearHoist() bool {
@@ -97,6 +113,35 @@ func (m *Model) HoistPath() []Node {
 		return path
 	}
 	return nil
+}
+
+// HoistTrail is the trail a hoisted tree states, nil when not hoisted: the
+// whole tree (TrailRoot; tree.hoist.clear), then every node of HoistPath.
+// A node on HoistStack goes back with tree.hoist.out and the count of
+// hoists above it; an ancestor that was never hoisted with tree.hoist.in
+// {id}. The last crumb is the hoisted node.
+func (m *Model) HoistTrail() []ui.Crumb {
+	path := m.HoistPath()
+	if len(path) == 0 {
+		return nil
+	}
+	root := ui.Crumb{Label: m.TrailRoot, Command: CmdHoistClear}
+	if root.Label == "" {
+		root.Icon = "⌂"
+	}
+	out := []ui.Crumb{root}
+	for _, nd := range path {
+		c := ui.Crumb{Label: nd.Label, Ref: nd.Ref}
+		switch at := slices.Index(m.HoistStack, nd.ID); {
+		case nd.ID == m.HoistID():
+		case at >= 0:
+			c.Command, c.Count = CmdHoistOut, len(m.HoistStack)-1-at
+		default:
+			c.Command, c.Args = CmdHoistIn, map[string]any{"id": nd.ID}
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // ResetFoldInit clears the one-shot DefaultFolded initialization guard so the

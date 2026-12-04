@@ -17,6 +17,7 @@ import (
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/layout"
 	"ofam.dev/ochazuke/recorder"
+	"ofam.dev/ochazuke/traits"
 	"ofam.dev/ochazuke/ui"
 )
 
@@ -95,14 +96,36 @@ type asyncDone struct {
 }
 
 // New returns a Shell with a bounded subtree cache and DefaultMaxFPS.
+//
+// New registers trail.to (TrailTo) on engine over the shell's view, so every
+// region that states a trail can be sent back to any of its crumbs; an app
+// may replace it with Engine.Handle.
 func New(engine *core.Engine, initial core.State, viewFn ViewFunc, theme ui.Theme) *Shell {
-	return &Shell{
+	sh := &Shell{
 		Engine: engine, State: initial, ViewFn: viewFn, Theme: theme,
 		Renderer: ui.NewRenderer(ui.DefaultCacheEntries),
 		Recorder: recorder.New(recorder.DefaultOptions()),
 		MaxFPS:   DefaultMaxFPS,
 		slots:    map[string]slot{},
 	}
+	if engine != nil {
+		engine.Handle(traits.CmdTrailTo, TrailTo(engine, sh.viewOf, sh.factsOf))
+	}
+	return sh
+}
+
+func (sh *Shell) viewOf(s core.State) ui.ViewNode {
+	if sh.ViewFn == nil {
+		return ui.ViewNode{}
+	}
+	return sh.ViewFn(s)
+}
+
+func (sh *Shell) factsOf(s core.State) map[string]any {
+	if sh.AppFacts == nil {
+		return nil
+	}
+	return sh.AppFacts(s)
 }
 
 // SetRecorder replaces the shell's session recorder. Passing nil disables
