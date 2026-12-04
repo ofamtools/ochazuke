@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.35.0
 
 - Forms can draw in sections: `form.Model.Sections` (`[]form.Section{ID,
   Title, Fields}`, data the host supplies) with `SectionWidth > 0` draws the
