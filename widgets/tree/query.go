@@ -40,6 +40,7 @@ func (m *Model) SetQuerySpec(spec query.Spec, fields []query.FieldDef) {
 	m.QueryFields = slices.Clone(fields)
 	m.Offset = 0
 	m.Clamp()
+	m.landOnMatch()
 }
 
 // SetGroupPlacement sets where group nodes go (GroupPlaceParent or

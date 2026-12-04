@@ -19,6 +19,10 @@ type RowSubject struct {
 	Facts  map[string]any // row or node facts
 	Data   any            // picker item data
 	Text   string         // the row's searchable text ("key:value" lines when the model has them)
+	// Texts are the strings the "/" line's free text matches: what the row
+	// draws (a table's column cells, a node's label and badges, an item's
+	// title, subtitle and keywords). Empty means Text.
+	Texts []string
 }
 
 // RowFilter is an optional row predicate an app sets on a list model to

@@ -215,25 +215,6 @@ func compare(a, b any) int {
 	return strings.Compare(strings.ToLower(Text(a)), strings.ToLower(Text(b)))
 }
 
-// matcher builds the row predicate and records any regex error.
-func (m *Model) matcher() traits.Matcher {
-	mat, err := traits.CompileFilter(m.Query, m.MatchMode, traits.FilterConfig{})
-	m.FilterErr = err
-	return mat
-}
-
-func (m *Model) rowMatches(r Row, match traits.Matcher) bool {
-	if m.FilterField != "" {
-		return match.Match(Text(r.Cells[m.FilterField]))
-	}
-	for _, c := range m.Columns {
-		if match.Match(Text(r.Cells[c.Key])) {
-			return true
-		}
-	}
-	return false
-}
-
 func (m *Model) effectiveSortKeys() []SortKey {
 	if len(m.SortKeys) > 0 {
 		out := make([]SortKey, 0, len(m.SortKeys))

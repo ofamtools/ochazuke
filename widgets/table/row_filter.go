@@ -1,6 +1,9 @@
 package table
 
-import "ofam.dev/ochazuke/traits"
+import (
+	"ofam.dev/ochazuke/query"
+	"ofam.dev/ochazuke/traits"
+)
 
 var _ traits.RowFilterable = (*Model)(nil)
 
@@ -15,16 +18,49 @@ func (m *Model) SetRowFilter(f traits.RowFilter) {
 func (m *Model) ActiveRowFilter() traits.RowFilter { return m.RowFilter }
 
 // RowSubject returns what a row predicate sees of r: its ID, Ref, Scope,
-// cells (as Fields), Facts and its column text as "key:value" lines.
+// cells (as Fields), Facts, its column text as "key:value" lines and its
+// drawn cells as Texts.
 func (m *Model) RowSubject(r Row) traits.RowSubject {
 	pairs := make([]string, 0, 2*len(m.Columns))
 	for _, c := range m.Columns {
 		pairs = append(pairs, c.Key, Text(r.Cells[c.Key]))
 	}
-	return traits.RowSubject{
-		ID: r.ID, Ref: r.Ref, Scope: r.Scope, Fields: r.Cells, Facts: r.Facts,
-		Text: traits.FormatFilterableText(pairs...),
+	s := m.querySubject(r)
+	s.Text = traits.FormatFilterableText(pairs...)
+	return s
+}
+
+// querySubject is RowSubject without the "key:value" text, which the query
+// does not read.
+func (m *Model) querySubject(r Row) traits.RowSubject {
+	texts := make([]string, len(m.Columns))
+	for i, c := range m.Columns {
+		texts[i] = Text(r.Cells[c.Key])
 	}
+	return traits.RowSubject{ID: r.ID, Ref: r.Ref, Scope: r.Scope, Fields: r.Cells, Facts: r.Facts, Texts: texts}
+}
+
+// queryIndices returns the indices of the rows the "/" line (Query, in
+// MatchMode, over FilterField when set) keeps, through the one row query
+// every list shares (query.CompileRowQuery): free text over the drawn
+// cells, "field:value" clauses over any cell or fact of the row.
+func (m *Model) queryIndices() []int {
+	fields := query.RowFieldDefs(nil, func(yield func(traits.RowSubject) bool) {
+		for i := range m.Rows {
+			if !yield(traits.RowSubject{Fields: m.Rows[i].Cells, Facts: m.Rows[i].Facts}) {
+				return
+			}
+		}
+	})
+	q := query.CompileRowQuery(m.Query, m.MatchMode, m.FilterField, fields)
+	m.FilterErr = q.Err()
+	var idx []int
+	for i := range m.Rows {
+		if q.Match(m.querySubject(m.Rows[i])) {
+			idx = append(idx, i)
+		}
+	}
+	return idx
 }
 
 // applyRowFilter narrows the text-filtered indices idx (every row when

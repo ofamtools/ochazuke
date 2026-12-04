@@ -3,6 +3,7 @@ package tree
 import (
 	"strings"
 
+	"ofam.dev/ochazuke/query"
 	"ofam.dev/ochazuke/traits"
 )
 
@@ -11,13 +12,13 @@ var (
 	_ traits.FilterableNode = Node{}
 )
 
-// compiledFilter caches the last compiled MultiMatcher produced by Filter so
+// compiledFilter caches the last row query compiled by Filter so
 // read/projection paths avoid recompiling on every frame while staying pure.
 type compiledFilter struct {
 	valid bool
 	query string
 	mode  traits.MatchMode
-	mm    traits.MultiMatcher
+	rq    query.RowQuery
 	err   string
 }
 
@@ -63,33 +64,67 @@ func (n Node) FilterableText() string {
 // Filter applies query under mode as an explicit mutation without deleting
 // underlying nodes, updates compiled matcher/error state, re-clamps selection
 // and viewport offset, and reports whether at least one node remains visible.
-func (m *Model) Filter(query string, mode traits.MatchMode) bool {
-	m.Query = query
+func (m *Model) Filter(line string, mode traits.MatchMode) bool {
+	m.Query = line
 	if mode != "" {
 		m.MatchMode = mode
 	}
-	if !m.IsFiltered() {
-		m.FilterErr = ""
-		m.filter = compiledFilter{valid: true, query: m.Query, mode: m.MatchMode}
-	} else {
-		mm, errMsg := traits.CompileMultiTerm(m.Query, m.MatchMode, traits.FilterConfig{})
-		m.FilterErr = errMsg
-		m.filter = compiledFilter{
-			valid: true,
-			query: m.Query,
-			mode:  m.MatchMode,
-			mm:    mm,
-			err:   errMsg,
-		}
-	}
+	rq := m.compileQuery()
+	m.FilterErr = rq.Err()
+	m.filter = compiledFilter{valid: true, query: m.Query, mode: m.MatchMode, rq: rq, err: rq.Err()}
 	m.Offset = 0
 	m.Clamp()
+	m.landOnMatch()
 	return len(m.Flatten()) > 0
 }
 
-// SetQuery applies query using the tree's current MatchMode.
-func (m *Model) SetQuery(query string) bool {
-	return m.Filter(query, m.MatchMode)
+// compileQuery compiles the "/" line through the row query every list
+// shares: free text over each node's FilterableText, "field:value" over its
+// Fields and Facts (QueryFields declared first).
+func (m *Model) compileQuery() query.RowQuery {
+	if !m.IsFiltered() {
+		return query.RowQuery{}
+	}
+	fields := query.RowFieldDefs(m.QueryFields, func(yield func(traits.RowSubject) bool) {
+		var walk func(ns []Node) bool
+		walk = func(ns []Node) bool {
+			for i := range ns {
+				if !yield(traits.RowSubject{Fields: ns[i].Fields, Facts: ns[i].Facts}) || !walk(ns[i].Children) {
+					return false
+				}
+			}
+			return true
+		}
+		walk(m.Nodes)
+	})
+	return query.CompileRowQuery(m.Query, m.MatchMode, "", fields)
+}
+
+// landOnMatch moves the selection to the first visible node that matches
+// when the selected one is drawn only as context (an ancestor of matches,
+// or a group node), so the cursor rests on a match after the filter
+// narrows. A selection that matches stays.
+func (m *Model) landOnMatch() {
+	keep := m.keepFunc()
+	if keep == nil {
+		return
+	}
+	cur, ok := m.Focused()
+	if ok && keep(cur.Node) {
+		return
+	}
+	for _, r := range m.Flatten() {
+		if !r.Draft && keep(r.Node) {
+			m.SelectedID = r.ID
+			m.Clamp()
+			return
+		}
+	}
+}
+
+// SetQuery applies line using the tree's current MatchMode.
+func (m *Model) SetQuery(line string) bool {
+	return m.Filter(line, m.MatchMode)
 }
 
 // CycleMatchMode advances substring -> fuzzy -> regex and re-evaluates Filter.
@@ -109,24 +144,34 @@ func (m *Model) FilterMode() traits.MatchMode {
 
 // FilterError returns the active filter compilation error without mutating m.
 func (m *Model) FilterError() string {
-	_, errMsg := m.activeMatcher()
-	return errMsg
+	return m.activeQuery().Err()
 }
 
 func (m *Model) IsFiltered() bool { return strings.TrimSpace(m.Query) != "" }
 
-// activeMatcher resolves the compiled matcher and error string for the current
-// Query and MatchMode purely without mutating m. Callers that use Filter reuse
-// the cached compilation; callers that assign public Query/MatchMode directly
+// activeQuery resolves the compiled row query for the current Query and
+// MatchMode purely without mutating m. Callers that use Filter reuse the
+// cached compilation; callers that assign public Query/MatchMode directly
 // still get truthful results.
-func (m *Model) activeMatcher() (traits.MultiMatcher, string) {
-	if !m.IsFiltered() {
-		return traits.MultiMatcher{}, ""
-	}
+func (m *Model) activeQuery() query.RowQuery {
 	if m.filter.valid && m.filter.query == m.Query && m.filter.mode == m.MatchMode {
-		return m.filter.mm, m.filter.err
+		return m.filter.rq
 	}
-	return traits.CompileMultiTerm(m.Query, m.MatchMode, traits.FilterConfig{})
+	return m.compileQuery()
+}
+
+// keepFunc is the node predicate of every narrowing in effect (the "/"
+// line, RowFilter and the query spec), or nil when none narrows.
+func (m *Model) keepFunc() func(Node) bool {
+	if !m.narrowed() {
+		return nil
+	}
+	rq := m.activeQuery()
+	spec := m.specMatch()
+	return func(nd Node) bool {
+		s := nodeSubject(nd)
+		return rq.Match(s) && m.RowFilter.Keep(s) && (spec == nil || spec(nd))
+	}
 }
 
 // filteredRoots projects the visible node forest under m.Query and
@@ -142,13 +187,9 @@ func (m *Model) activeMatcher() (traits.MultiMatcher, string) {
 // shapeRoots); with no sort or group keys the forest is returned as is.
 func (m *Model) filteredRoots() []Node {
 	roots := m.activeRoots()
-	if !m.narrowed() {
+	keep := m.keepFunc()
+	if keep == nil {
 		return m.shapeRoots(roots, nil)
-	}
-	mm, _ := m.activeMatcher()
-	spec := m.specMatch()
-	keep := func(nd Node) bool {
-		return mm.Match(nd.FilterableText()) && m.RowFilter.Keep(nodeSubject(nd)) && (spec == nil || spec(nd))
 	}
 	if m.FlatMatches {
 		return m.shapeRoots(flatMatches(roots, keep, nil), nil)

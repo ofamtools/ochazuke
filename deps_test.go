@@ -100,7 +100,7 @@ var policies = map[string]policy{
 	},
 	// Tier 2: opt-in widgets and config; never imported by Tier 0/1, never import Bubble Tea or Lip Gloss.
 	mod + "/widgets/table": {
-		allow:      []string{mod + "/core", mod + "/traits", mod + "/ui", mod + "/layout"},
+		allow:      []string{mod + "/core", mod + "/traits", mod + "/query", mod + "/ui", mod + "/layout"},
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/widgets/tree": {
@@ -109,7 +109,7 @@ var policies = map[string]policy{
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/widgets/picker": {
-		allow:      []string{mod + "/core", mod + "/traits", mod + "/ui", mod + "/layout", mod + "/widgets/input"},
+		allow:      []string{mod + "/core", mod + "/traits", mod + "/query", mod + "/ui", mod + "/layout", mod + "/widgets/input"},
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/widgets/pathpicker": {
@@ -117,7 +117,7 @@ var policies = map[string]policy{
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/widgets/form": {
-		allow:      []string{mod + "/core", mod + "/traits", mod + "/ui", mod + "/layout", mod + "/expr", mod + "/widgets/input"},
+		allow:      []string{mod + "/core", mod + "/traits", mod + "/query", mod + "/ui", mod + "/layout", mod + "/expr", mod + "/widgets/input"},
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/config": {
@@ -129,7 +129,7 @@ var policies = map[string]policy{
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/widgets/bindings": {
-		allow:      []string{mod + "/core", mod + "/traits", mod + "/ui", mod + "/expr", mod + "/config", mod + "/widgets/table"},
+		allow:      []string{mod + "/core", mod + "/traits", mod + "/query", mod + "/ui", mod + "/expr", mod + "/config", mod + "/widgets/table"},
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/widgets/diff": {

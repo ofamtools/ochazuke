@@ -205,7 +205,7 @@ func (m Matcher) matchSubstring(text string) bool {
 	if m.caseSensitive {
 		return strings.Contains(text, m.query)
 	}
-	return strings.Contains(strings.ToLower(text), m.lowerQuery)
+	return containsFold(text, m.lowerQuery)
 }
 
 func matchFuzzy(hay string, needle []rune) bool {
