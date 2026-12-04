@@ -42,6 +42,28 @@ func TestTextFormRoundTrip(t *testing.T) {
 	}
 }
 
+func TestTextShorthands(t *testing.T) {
+	opt := TextOptions{Shorthands: map[string]string{"#": "tag", "##": "title"}}
+	got := ParseTextWith(`fix #urgent !#later ##draft # #nope:x "#quoted"`, nil, opt)
+	want := []Token{
+		{Kind: TokenClause, Field: "tag", Values: []string{"urgent"}}, {Kind: TokenOp, Op: OpAnd},
+		{Kind: TokenClause, Field: "tag", Invert: true, Values: []string{"later"}}, {Kind: TokenOp, Op: OpAnd},
+		{Kind: TokenClause, Field: "title", Values: []string{"draft"}}, {Kind: TokenOp, Op: OpAnd},
+		{Kind: TokenClause, Field: "tag", Values: []string{"nope:x"}},
+	}
+	if !reflect.DeepEqual(got.Tokens, want) || got.Text.Query != `fix # "#quoted"` {
+		t.Errorf("shorthands = %+v text %q", got.Tokens, got.Text.Query)
+	}
+	// An undeclared shorthand field keeps the word as text; no options is the
+	// plain syntax.
+	if got := ParseTextWith("#urgent", testFields(), opt); got.Text.Query != "#urgent" || len(got.Tokens) != 0 {
+		t.Errorf("undeclared shorthand field = %+v", got)
+	}
+	if got := ParseText("#urgent", nil); got.Text.Query != "#urgent" || len(got.Tokens) != 0 {
+		t.Errorf("no shorthands = %+v", got)
+	}
+}
+
 func TestSpecReadsOldJSON(t *testing.T) {
 	var q Spec
 	old := `{"tokens":[{"kind":"clause","field":"priority","values":["P1"],"all":true}],"groupBy":"workStatus","groupSortDir":"desc","sortBy":"title","sortDir":""}`
