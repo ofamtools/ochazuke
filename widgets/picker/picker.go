@@ -97,6 +97,10 @@ type Model struct {
 	Badges         []ui.Badge     // node-level badges
 	Facts          map[string]any // extra node facts, merged under the picker's own
 	Scope          string         // node scope when no item is focused or it has none; default "picker"
+	// Trail, when set, is the trail the picker states (a host that swaps
+	// the list as the user drills, such as the path picker); nil leaves it
+	// to the nested levels (ViewTrail).
+	Trail []ui.Crumb
 
 	// Pinned, when set, is the first row of Filtered and View whatever the
 	// query. It is not one of Items: it is never filtered, ranked or marked.
@@ -474,6 +478,9 @@ func (m *Model) hash(f []Item) uint64 {
 	w(m.Placeholder)
 	w(strconv.FormatBool(m.MultiSelect))
 	w(m.viewTitle())
+	for _, c := range m.ViewTrail() {
+		w(c.Text() + "|" + c.Command + "|" + itoa(c.Count))
+	}
 	for _, b := range m.Badges {
 		w(b.Text + "|" + b.Tone)
 	}
@@ -593,6 +600,7 @@ func (m *Model) View(id string) ui.ViewNode {
 		Focusable: true, Title: m.viewTitle(), Badges: m.Badges,
 		CacheKey: m.hash(f), Props: m.props(f, sel),
 	}
+	list.SetTrail(m.ViewTrail())
 	if focused != nil && m.PreviewFn != nil {
 		if pv := m.PreviewFn(*focused); pv != nil {
 			return ui.ViewNode{

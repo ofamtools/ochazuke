@@ -54,7 +54,8 @@ const (
 // traitScopes returns n's deduped trait scopes in frame order: the declared
 // Traits first (EffectiveTraits: the kind's defaults when the node declares
 // none, see kind_traits.go), then the ones derived from the node itself: "trait.filter"
-// for a Filter, "trait.ref" for a Ref and "trait.overlay" for a KindOverlay.
+// for a Filter, "trait.ref" for a Ref, "trait.overlay" for a KindOverlay and
+// "trait.trail" for a Trail.
 func (n *ViewNode) traitScopes() []string {
 	var out []string
 	add := func(scope string) {
@@ -73,6 +74,9 @@ func (n *ViewNode) traitScopes() []string {
 	}
 	if n.Kind == KindOverlay {
 		add(traitScopeOverlay)
+	}
+	if len(n.TrailCrumbs()) > 0 {
+		add(traitScopeTrail)
 	}
 	return out
 }
@@ -98,16 +102,18 @@ func IsCollectionKind(kind string) bool {
 
 // traitFacts returns the node's facts plus the derived fact "collection"
 // (IsCollectionKind of its kind), which trait rows read to choose between
-// filter and search. A fact the node sets itself wins.
+// filter and search, and with a Trail the trail facts (trailDepth,
+// trailPath). A fact the node sets itself wins.
 func (n *ViewNode) traitFacts() map[string]any {
-	if _, ok := n.Facts["collection"]; ok {
+	if _, ok := n.Facts["collection"]; ok && len(n.TrailCrumbs()) == 0 {
 		return n.Facts
 	}
-	out := make(map[string]any, len(n.Facts)+1)
+	out := make(map[string]any, len(n.Facts)+3)
+	out["collection"] = IsCollectionKind(n.Kind)
+	n.trailFacts(out)
 	for k, v := range n.Facts {
 		out[k] = v
 	}
-	out["collection"] = IsCollectionKind(n.Kind)
 	return out
 }
 

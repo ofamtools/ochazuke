@@ -97,7 +97,7 @@ var legacyCyclomaticCeilings = map[string]int{
 	"tutorial/spec.go:validateAndDefaultSpec":                   15,
 	"tutorial/vhs.go:RenderTape":                                21,
 	"tutorial/vhs.go:vhsSpecialKey":                             16,
-	"ui/build.go:(*builder).build":                              27,
+	"ui/build.go:(*builder).build":                              22,
 	"ui/build.go:natural":                                       33,
 	"ui/draw_container.go:(*ctx).drawScroll":                    19,
 	"ui/draw_container.go:cardHead":                             24,

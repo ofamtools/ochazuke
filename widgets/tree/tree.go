@@ -123,10 +123,13 @@ type Model struct {
 	VisualActive      bool
 	VisualAnchor      int
 	HoistStack        []string
-	DefaultFolded     bool
-	Query             string
-	MatchMode         traits.MatchMode
-	FilterErr         string
+	// TrailRoot labels the first crumb of a hoisted tree's trail (the whole
+	// tree); "" draws it as "⌂".
+	TrailRoot     string
+	DefaultFolded bool
+	Query         string
+	MatchMode     traits.MatchMode
+	FilterErr     string
 
 	// MotionSelection is the range the last motion.object.select reported, in
 	// MotionNodes indices (nil when the focused row has no such object).
@@ -499,7 +502,7 @@ func (m *Model) HandleCommand(cmd core.Command) bool {
 			m.Hoist(row.ID)
 		}
 	case CmdHoistOut:
-		m.Unhoist()
+		m.UnhoistN(cmd.Times())
 	case CmdHoistClear:
 		m.ClearHoist()
 	case "table.filter.mode.cycle":
@@ -809,6 +812,7 @@ func (m *Model) View(id string) ui.ViewNode {
 	if selIdx >= 0 && selIdx < len(rows) && !rows[selIdx].Draft {
 		n.Unread, n.Badges = rows[selIdx].Node.Unread, rows[selIdx].Node.Badges
 	}
+	n.SetTrail(m.HoistTrail())
 	n.CacheKey = combineViewCacheKey(cache.contentHash, gutterCols, selIdx, offset, vOK, vFrom, vTo, m.VisualActive, m.VisualAnchor)
 	return n
 }

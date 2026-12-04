@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+- Breadcrumb trails for regions that swap their content as the user drills
+  in. A region states where it stands as data, its `trail` prop
+  (`ViewNode.SetTrail`, `TrailCrumbs`): `ui.Crumb{Label, Icon, Ref,
+  Command, Args, Count}` from the root to the level it shows, each crumb
+  naming the existing verb that brings its level back. One renderer draws
+  every trail (`ui/draw_trail.go`): `Renderer.Trail` (`ui.TrailOptions`)
+  places it as a line above the region (`header`, the default), in the
+  title of the region's frame (`title`) or not at all (`off`, which adds no
+  node), with a separator (default `›`) and the new tones
+  `crumb.ancestor`, `crumb.current` and `crumb.sep` (in `tokens.json` and
+  every preset). A narrow trail collapses from the middle to `…`, keeping
+  the root and the current level. A region inside another region with a
+  trail adds its crumbs to the outer ones; one line is drawn per outermost
+  trail, at the innermost trail on the focus path. Nodes with a trail get
+  trait scope `trait.trail` and facts `trailDepth`, `trailPath`.
+- New verb `trail.to {level}` (`traits.CmdTrailTo`, `TrailCommandSpecs`):
+  runs the verb of a crumb of the focused region's trail (0 is the root, a
+  negative level counts back from the current one; without a level a count
+  picks crumb count-1). `otea.New` registers its handler (`otea.TrailTo`),
+  which reads the trail with `ui.TrailAt` and runs the crumb's verb through
+  the engine. No default key: palette, CLI and user `bindings.json` rows.
+- The nested picker, a hoisted tree and the path picker state their trails
+  (`picker.Model.ViewTrail` and the new `Trail` field; `tree.Model.HoistTrail`
+  with `TrailRoot`; the path picker's directories). The nested picker's
+  node and modal frame titles no longer join the level titles (`A › B`):
+  the trail shows them. `picker.back`, `tree.hoist.out` and
+  `pathpicker.parent` honour a count (`tree.Model.UnhoistN`,
+  `pathpicker.Model.Up`).
+
 ## v1.40.0
 
 - One finite theme token set, as data: `ui/tokens.json` lists the 13

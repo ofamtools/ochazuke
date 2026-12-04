@@ -99,6 +99,9 @@ type Renderer struct {
 	// every scroll viewport (the "followStateless" node prop overrides it per
 	// node). See scroll_follow.go for the offset precedence.
 	StatelessScrollFollow bool
+	// Trail is how regions' trails (the "trail" prop of ViewNode) are drawn: placement
+	// and separator (draw_trail.go). The zero value draws a header line.
+	Trail TrailOptions
 
 	mu    sync.Mutex
 	max   int
@@ -192,6 +195,7 @@ func (r *Renderer) Render(root ViewNode, theme Theme, focusID string, w, h int) 
 	eff := effectiveRoot(root)
 	b := newBuilder(&eff, focusID)
 	b.dens, b.border, b.cardBorder = key.density, key.border, key.cardBorder
+	b.planTrails(&eff, r.Trail)
 	box, rn := b.build(&eff, "~", w, h)
 	solved := layout.Solve(box, w, h)
 

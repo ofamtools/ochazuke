@@ -5,6 +5,7 @@ import (
 
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/traits"
+	"ofam.dev/ochazuke/ui"
 )
 
 // TestNestedPickerDrillsInPlace covers the nested prop: an item with
@@ -23,14 +24,15 @@ func TestNestedPickerDrillsInPlace(t *testing.T) {
 	m.HandleCommand(core.Command{ID: "motion.down"})
 	m.HandleCommand(core.Command{ID: CmdDrill})
 	v := m.View("p")
-	if m.Depth() != 1 || v.Title != "Sections › B" || v.Facts["canStepBack"] != true || v.Traits[4] != traits.TraitNested {
+	if m.Depth() != 1 || v.Title != "B" || ui.TrailPath(v.TrailCrumbs(), "") != "Sections › B" || v.TrailCrumbs()[0].Command != CmdBack || v.Facts["canStepBack"] != true || v.Traits[4] != traits.TraitNested {
 		t.Fatalf("drill: depth=%d title=%q facts=%v traits=%v", m.Depth(), v.Title, v.Facts, v.Traits)
 	}
 	if it, picked := m.HandleCommand(core.Command{ID: CmdConfirm}); it == nil || it.ID != "b1" || !picked {
 		t.Fatalf("confirm on a leaf picks it: %+v", it)
 	}
 	m.HandleCommand(core.Command{ID: CmdBack})
-	if f, _ := m.Focused(); m.Depth() != 0 || f.ID != "b" || m.View("p").Title != "Sections" {
+	root := m.View("p")
+	if f, _ := m.Focused(); m.Depth() != 0 || f.ID != "b" || root.Title != "Sections" || root.TrailCrumbs() != nil {
 		t.Fatalf("step out: depth=%d focused=%s", m.Depth(), f.ID)
 	}
 	m.DrillOnConfirm = true

@@ -6,6 +6,7 @@ import (
 
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/traits"
+	"ofam.dev/ochazuke/ui"
 )
 
 // Nested picker commands: drill into the focused item's children, and step
@@ -101,7 +102,11 @@ func (m *Model) handleNested(cmd core.Command) bool {
 		m.DrillFocused()
 		return true
 	case CmdBack:
-		m.StepOut()
+		for range cmd.Times() { // a count steps out that many levels
+			if !m.StepOut() {
+				break
+			}
+		}
 		return true
 	case CmdConfirm:
 		return m.DrillOnConfirm && m.DrillFocused()
@@ -128,13 +133,29 @@ func (m *Model) nestedFacts() map[string]any {
 	}
 }
 
-// viewTitle is the node title: the breadcrumb of level titles once the
-// picker has drilled, else Title.
-func (m *Model) viewTitle() string {
-	if len(m.levels) == 0 {
-		return m.Title
+// viewTitle is the node title: the current level's Title. Where the picker
+// stands is its trail (ViewTrail), drawn by the renderer.
+func (m *Model) viewTitle() string { return m.Title }
+
+// ViewTrail is the trail the picker states: Trail when set, else, once a
+// nested picker has drilled, one crumb per level (Crumbs) whose verb is
+// picker.back with the count of levels to step out; nil at the root.
+func (m *Model) ViewTrail() []ui.Crumb {
+	if m.Trail != nil {
+		return m.Trail
 	}
-	return strings.Join(m.Crumbs(), " › ")
+	if len(m.levels) == 0 {
+		return nil
+	}
+	labels := m.Crumbs()
+	out := make([]ui.Crumb, len(labels))
+	for i, l := range labels {
+		out[i] = ui.Crumb{Label: l}
+		if up := len(labels) - 1 - i; up > 0 {
+			out[i].Command, out[i].Count = CmdBack, up
+		}
+	}
+	return out
 }
 
 // nestedTraits is trait "nested" when the picker drills, else nothing.

@@ -148,7 +148,7 @@ func (m *PickerModal) SetItems(items []picker.Item) {
 
 // View renders the picker inside an Overlay.
 func (m *PickerModal) View(w, h int) ui.ViewNode {
-	fallbackTitle := strings.Join(m.pm.Crumbs(), " › ")
+	fallbackTitle := m.pm.Crumbs()[0]
 	if fallbackTitle == "" {
 		fallbackTitle = m.id
 	}
@@ -163,7 +163,7 @@ func (m *PickerModal) View(w, h int) ui.ViewNode {
 	frame := Frame{
 		ID:        m.id,
 		Scope:     m.scope,
-		Title:     nestedFrameTitle(m.opts.Title, m.pm),
+		Title:     m.opts.Title,
 		Tone:      m.opts.Tone,
 		WidthPct:  m.opts.WidthPct,
 		HeightPct: m.opts.HeightPct,
@@ -171,7 +171,7 @@ func (m *PickerModal) View(w, h int) ui.ViewNode {
 		Badges:    badges,
 		Facts:     facts,
 	}.WithDefaults(Frame{Title: fallbackTitle}).WithDefaults(kindFrame(KindPicker))
-	return BuildOverlay(frame, m.pm.View(m.focusID))
+	return BuildOverlay(frame, nestedRootCrumb(m.pm.View(m.focusID), m.focusID, m.opts.Title, m.pm))
 }
 
 // insert types cmd's text into the query, or with toggle: true adds or
@@ -276,13 +276,20 @@ func (m *PickerModal) Handle(cmd core.Command) Result {
 	return Result{Handled: true, Close: true, CloseReason: CloseSubmit}
 }
 
-// nestedFrameTitle is title followed by the titles of the levels a nested
-// picker drilled into ("Link › Docs"), or title alone at the root.
-func nestedFrameTitle(title string, pm *picker.Model) string {
-	if title == "" || pm.Depth() == 0 {
-		return title
+// nestedRootCrumb names the root crumb of a nested picker's trail after
+// the modal's title (the frame shows title; the levels drilled into are the
+// picker node's trail, drawn by the renderer).
+func nestedRootCrumb(view ui.ViewNode, id, title string, pm *picker.Model) ui.ViewNode {
+	if title == "" || pm.Trail != nil || pm.Depth() == 0 {
+		return view
 	}
-	return strings.Join(append([]string{title}, pm.Crumbs()[1:]...), " › ")
+	if n := view.ByID(id); n != nil {
+		if trail := n.TrailCrumbs(); len(trail) > 0 {
+			trail[0].Label = title
+			n.SetTrail(trail)
+		}
+	}
+	return view
 }
 
 // OnClose notifies the configured close hook.

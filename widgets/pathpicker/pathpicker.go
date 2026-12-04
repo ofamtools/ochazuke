@@ -271,6 +271,7 @@ func (m *Model) rebuild() {
 		items[i] = it
 	}
 	m.list.Title = m.Dir
+	m.list.Trail = dirTrail(m.Dir)
 	m.list.Scope = "pathpicker"
 	m.list.Placeholder = "filter " + m.Dir
 	m.list.PreviewFn = nil
@@ -290,6 +291,34 @@ func (m *Model) rebuild() {
 		}
 	}
 	m.list.SetItems(items)
+}
+
+// dirTrail is the trail of dir: one crumb per directory from the
+// filesystem root down, each going back with pathpicker.parent and the
+// count of levels above dir.
+func dirTrail(dir string) []ui.Crumb {
+	var dirs []string
+	for d := filepath.Clean(dir); ; {
+		dirs = append(dirs, d)
+		parent := filepath.Dir(d)
+		if parent == d {
+			break
+		}
+		d = parent
+	}
+	out := make([]ui.Crumb, len(dirs))
+	for i := range dirs {
+		d := dirs[len(dirs)-1-i]
+		label := filepath.Base(d)
+		if label == "" || label == "." || strings.HasSuffix(d, string(filepath.Separator)) {
+			label = d
+		}
+		out[i] = ui.Crumb{Label: label, Ref: &core.Ref{Kind: "fs.path", ID: d}}
+		if up := len(dirs) - 1 - i; up > 0 {
+			out[i].Command, out[i].Count = CmdParent, up
+		}
+	}
+	return out
 }
 
 // resetSel highlights the first real row, or the pinned row when nothing
@@ -400,6 +429,16 @@ func (m *Model) Parent() error {
 	}
 	m.highlight(from)
 	return nil
+}
+
+// Up goes up n directories (Parent n times), stopping at the root or at
+// the first error.
+func (m *Model) Up(n int) {
+	for range n {
+		if dir := m.Dir; m.Parent() != nil || m.Dir == dir {
+			return
+		}
+	}
 }
 
 // highlight moves the selection to the row with ID id, when listed.
@@ -627,7 +666,7 @@ func (m *Model) HandleCommand(cmd core.Command) (picked *DirEntry, handled bool)
 	case CmdSelectCurrent:
 		return m.picked(m.Current()), true
 	case CmdParent, "motion.left":
-		m.Parent()
+		m.Up(cmd.Times())
 	case CmdHome:
 		m.Home()
 	case CmdRootCycle:
