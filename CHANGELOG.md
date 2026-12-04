@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- `core.Interpolate(v, lookup)` is exported (moved from the keymap's
+  private `interpolate` into `core/interpolate.go`; the keymap calls it):
+  it deep-copies a value, replacing each `"$..."` string with what the
+  lookup gives and leaving names the lookup does not know. Apps read their
+  own argument references (composed verb steps, user actions) through the
+  same function as binding args.
+- `core.ChainFacts(chain)`: the facts at a context chain's innermost frame,
+  inner facts over outer ones, the same facts a binding's `when` and
+  `$facts.<k>` args read at the focused node.
+
 ## v1.41.0
 
 - Breadcrumb trails for regions that swap their content as the user drills

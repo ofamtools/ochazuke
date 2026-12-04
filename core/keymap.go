@@ -541,7 +541,7 @@ func (km *Keymap) command(q KeyQuery, in InputState, c *cand, seq []string) Comm
 		cmd.Count = *in.Count
 	}
 	if c.Args != nil {
-		cmd.Args = interpolate(c.Args, func(name string) (any, bool) {
+		cmd.Args = Interpolate(c.Args, func(name string) (any, bool) {
 			switch name {
 			case "$count":
 				return cmd.Times(), true
@@ -570,32 +570,6 @@ func (km *Keymap) command(q KeyQuery, in InputState, c *cand, seq []string) Comm
 		}).(map[string]any)
 	}
 	return cmd
-}
-
-// interpolate deep-copies v, replacing "$var" strings via lookup.
-func interpolate(v any, lookup func(string) (any, bool)) any {
-	switch t := v.(type) {
-	case string:
-		if strings.HasPrefix(t, "$") {
-			if r, ok := lookup(t); ok {
-				return r
-			}
-		}
-		return t
-	case map[string]any:
-		out := make(map[string]any, len(t))
-		for k, e := range t {
-			out[k] = interpolate(e, lookup)
-		}
-		return out
-	case []any:
-		out := make([]any, len(t))
-		for i, e := range t {
-			out[i] = interpolate(e, lookup)
-		}
-		return out
-	}
-	return v
 }
 
 // intArg converts a JSON-ish number or numeric string to int.
