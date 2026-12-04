@@ -28,6 +28,10 @@ type CopyMode struct {
 	yankPlain  string
 	yankStyled string
 	hasYank    bool
+
+	// Theme styles the visual selection with its "selected" tone; the zero
+	// Theme means ui.DefaultDarkTheme.
+	Theme ui.Theme
 }
 
 // NewCopyMode creates a read-only CopyMode over styledLines.
@@ -386,8 +390,22 @@ func (cm *CopyMode) View(id string) ui.ViewNode {
 	}
 }
 
+// selectionSGR starts the "selected" tone of the copy mode's theme (the
+// library's default theme when Theme is zero).
+func (cm *CopyMode) selectionSGR() string {
+	th := cm.Theme
+	if th.Roles == nil && th.Tones == nil {
+		th = ui.DefaultDarkTheme()
+	}
+	return th.SGR("selected")
+}
+
+// highlightVisual paints the selected range in the theme's "selected" tone:
+// the range's own program colours give way to it, the rest of the line keeps
+// them.
 func (cm *CopyMode) highlightVisual(r span) []string {
 	out := slices.Clone(cm.styledLines)
+	sel := cm.selectionSGR()
 	startLine, startCol := cm.offsetToLineCol(r.lo)
 	endLine, endCol := cm.offsetToLineCol(r.hi)
 	for l := startLine; l <= endLine && l < len(out); l++ {
@@ -407,7 +425,7 @@ func (cm *CopyMode) highlightVisual(r span) []string {
 		before := sliceANSIRunes(out[l], 0, lo)
 		mid := sliceANSIRunes(out[l], lo, hi)
 		after := sliceANSIRunes(out[l], hi, plainLen)
-		out[l] = before + "\x1b[7m" + mid + "\x1b[27m" + after
+		out[l] = before + sel + stripANSI(mid) + "\x1b[0m" + after
 	}
 	return out
 }

@@ -716,7 +716,7 @@ func trimPartial(s string) string {
 func (m *Model) View(id string) ui.ViewNode {
 	badges := []ui.Badge{{Text: string(m.Mode), Tone: "muted"}}
 	if m.ShowHidden {
-		badges = append(badges, ui.Badge{Text: "hidden", Tone: "warn"})
+		badges = append(badges, ui.Badge{Text: "hidden", Tone: "warning"})
 	}
 	if m.Err != "" {
 		badges = append(badges, ui.Badge{Text: "error", Tone: "error"})
