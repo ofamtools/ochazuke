@@ -4,7 +4,7 @@
   {"kind": "palette", "widthPct": 70, "heightPct": 75, "sizing": "fixed"},
   {"kind": "pathpicker", "widthPct": 70, "heightPct": 70, "sizing": "fixed"},
   {"kind": "markdown", "widthPct": 92, "heightPct": 90, "sizing": "fixed"},
-  {"kind": "form", "widthPct": 70, "heightPct": 70,
+  {"kind": "form", "widthPct": 70, "heightPct": 85,
    "note": "fixed while the host's fixed-size policy is on (filtering the fields never resizes it); sized to its fields when off"},
   {"kind": "content", "widthPct": 60, "heightPct": 70,
    "note": "fixed while the host's fixed-size policy is on; sized to its content when off"},

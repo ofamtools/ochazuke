@@ -289,7 +289,7 @@ func TestStackSizeRulesOverride(t *testing.T) {
 	if w, h := overlayRect(st, kinds["enum"](3), 100, 40); w != 90 || h != 36 {
 		t.Errorf("kind row: enum picker drawn %dx%d, want 90x36", w, h)
 	}
-	if _, sh := overlayRect(st, kinds["form"](2), 100, 40); sh == 28 {
+	if _, sh := overlayRect(st, kinds["form"](2), 100, 40); sh == 34 {
 		t.Errorf("content row: form drawn %d high, want its content height", sh)
 	}
 }
