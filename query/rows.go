@@ -63,6 +63,17 @@ func CompileRowQuery(line string, mode traits.MatchMode, textField string, field
 	return q
 }
 
+// ToggleWord removes word from line when line holds it as a word, else
+// appends it: how a key turns a clause such as starStatus=starred on and off
+// in any "/" line.
+func ToggleWord(line, word string) string {
+	words := strings.Fields(line)
+	if i := slices.Index(words, word); i >= 0 {
+		return strings.Join(slices.Delete(words, i, i+1), " ")
+	}
+	return strings.Join(append(words, word), " ")
+}
+
 // Active reports whether the line narrows anything.
 func (q RowQuery) Active() bool { return q.active }
 
@@ -80,42 +91,52 @@ func (q RowQuery) Match(s traits.RowSubject) bool {
 	return !q.active || q.compiled.Match(SubjectGetter(s))
 }
 
-// SubjectGetter answers a query field for one row: its Fields, then its
-// Facts (exact name first, then any case), then id, kind (the ref's kind)
+// SubjectGetter answers a query field for one row: its Values, then its
+// Fields, then its Facts (exact name first, then any case), then id, kind
+// (the ref's kind)
 // and scope. AnyField is the row's whole text: its "*" field when it has
 // one (an app's every-property text), else Texts, else Text.
 func SubjectGetter(s traits.RowSubject) Getter {
 	return func(field string) Value {
 		if field == AnyField {
-			if v, ok := s.Fields[AnyField]; ok {
+			return subjectText(s)
+		}
+		for _, m := range []map[string]any{s.Values, s.Fields, s.Facts} {
+			if v, ok := lookupFold(m, field); ok {
 				return Of(v)
 			}
-			if len(s.Texts) > 0 {
-				return Text(s.Texts...)
-			}
-			return Text(s.Text)
 		}
-		if v, ok := lookupFold(s.Fields, field); ok {
-			return Of(v)
-		}
-		if v, ok := lookupFold(s.Facts, field); ok {
-			return Of(v)
-		}
-		switch strings.ToLower(field) {
-		case "id":
-			if s.ID == "" && s.Ref != nil {
-				return Text(s.Ref.ID)
-			}
-			return Text(s.ID)
-		case "kind":
-			if s.Ref != nil {
-				return Text(s.Ref.Kind)
-			}
-		case "scope":
-			return Text(s.Scope)
-		}
-		return Value{}
+		return subjectOwn(s, field)
 	}
+}
+
+// subjectText is a row's whole text: its "*" field, else Texts, else Text.
+func subjectText(s traits.RowSubject) Value {
+	if v, ok := s.Fields[AnyField]; ok {
+		return Of(v)
+	}
+	if len(s.Texts) > 0 {
+		return Text(s.Texts...)
+	}
+	return Text(s.Text)
+}
+
+// subjectOwn answers the names every row has: id, kind and scope.
+func subjectOwn(s traits.RowSubject, field string) Value {
+	switch strings.ToLower(field) {
+	case "id":
+		if s.ID == "" && s.Ref != nil {
+			return Text(s.Ref.ID)
+		}
+		return Text(s.ID)
+	case "kind":
+		if s.Ref != nil {
+			return Text(s.Ref.Kind)
+		}
+	case "scope":
+		return Text(s.Scope)
+	}
+	return Value{}
 }
 
 func lookupFold(m map[string]any, field string) (any, bool) {
@@ -130,10 +151,11 @@ func lookupFold(m map[string]any, field string) (any, bool) {
 	return nil, false
 }
 
-// RowFieldDefs returns the fields a query line can name over rows: declared
-// (when given; they win) followed by every key of the rows' Fields and Facts
-// in sorted order and RowFieldNames. The rows are walked once.
-func RowFieldDefs(declared []FieldDef, rows func(yield func(traits.RowSubject) bool)) []FieldDef {
+// RowFieldDefs returns the fields line can name over rows: declared (when
+// given; they win) followed by every key of the rows' Values, Fields and Facts in
+// sorted order and RowFieldNames. The rows are walked once, and only when
+// line has a clause operator in it (a line of plain words names no field).
+func RowFieldDefs(line string, declared []FieldDef, rows func(yield func(traits.RowSubject) bool)) []FieldDef {
 	seen := map[string]bool{AnyField: true}
 	out := make([]FieldDef, 0, len(declared))
 	for _, fd := range declared {
@@ -141,8 +163,11 @@ func RowFieldDefs(declared []FieldDef, rows func(yield func(traits.RowSubject) b
 		out = append(out, fd)
 	}
 	keys := map[string]bool{}
-	if rows != nil {
+	if rows != nil && strings.ContainsAny(line, ":=<>~^") {
 		rows(func(s traits.RowSubject) bool {
+			for k := range s.Values {
+				keys[k] = true
+			}
 			for k := range s.Fields {
 				keys[k] = true
 			}

@@ -26,6 +26,24 @@
   ancestor of matches or a group node); a matching selection stays.
 - Behaviour change: picker free text is now space-separated terms that each
   must match (as in tables and trees), not one contiguous substring.
+- Every collection filters by default: `ui/kind_traits.json` gives the
+  `table`, `tree` and `picker` kinds the `filter` trait beside `nav` and
+  `scroll`, so a focusable list node that declares no traits gets the
+  `trait.filter` keys (`/`, `M`). A node that declares its own `Traits`
+  keeps exactly those; `ui.KindDefaultTraits = false` turns kind defaults off.
+- The Markdown reader filters: `markdown.Model` implements
+  `traits.Filterable` (`Query`, `MatchMode`, `FilterErr`, `FullSource`,
+  `Document()`), narrowing the document to the lines that match under their
+  headings; its node declares the filter trait and filter facts.
+  `markdown.FilterLines` is the one line filter for any Markdown text.
+  `modal.MarkdownModal.Filterable()` mounts it; navigating clears it.
+- `table.Row.Values` and `traits.RowSubject.Values` carry the properties of
+  the thing a row shows (drawn or not); a clause reads them first.
+  `table.Model.QueryFields` declares typed fields (an enum matches equal
+  values) as `tree.Model.QueryFields` does.
+- `query.ToggleWord(line, word)` adds or removes a word; `picker.insert`
+  takes `toggle: true` to toggle its text in the query, so one key turns a
+  clause such as `starStatus=starred` on and off.
 
 ## v1.35.0
 

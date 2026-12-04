@@ -5,6 +5,7 @@ import (
 	"maps"
 
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/traits"
 	"ofam.dev/ochazuke/ui"
 	"ofam.dev/ochazuke/widgets/markdown"
 )
@@ -89,6 +90,12 @@ func (m *MarkdownModal) FocusID() string { return m.focusID }
 // Path returns the current document path.
 func (m *MarkdownModal) Path() string { return m.path }
 
+// Filterable returns the reader's focus ID and its markdown model, which
+// narrows the document to matching lines (markdown.Model.Filter).
+func (m *MarkdownModal) Filterable() (id string, f traits.Filterable) {
+	return m.focusID, m.md
+}
+
 // BackLen returns the depth of the back-navigation stack.
 func (m *MarkdownModal) BackLen() int { return len(m.back) }
 
@@ -96,10 +103,11 @@ func (m *MarkdownModal) BackLen() int { return len(m.back) }
 func (m *MarkdownModal) Navigate(title, source, path string) {
 	m.back = append(m.back, MarkdownPage{
 		Title:  m.md.Title,
-		Source: m.md.Source,
+		Source: m.md.Document(),
 		Path:   m.path,
 		Offset: m.md.Offset,
 	})
+	m.md.Filter("", "")
 	m.md.Title = title
 	m.path = path
 	m.md.SetSource(source)
@@ -114,6 +122,7 @@ func (m *MarkdownModal) Back() bool {
 	}
 	last := m.back[len(m.back)-1]
 	m.back = m.back[:len(m.back)-1]
+	m.md.Filter("", "")
 	m.md.Title = last.Title
 	m.path = last.Path
 	m.md.SetSource(last.Source)

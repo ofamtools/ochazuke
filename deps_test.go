@@ -137,7 +137,7 @@ var policies = map[string]policy{
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/widgets/markdown": {
-		allow:      []string{mod + "/core", mod + "/traits", mod + "/ui", mod + "/layout"},
+		allow:      []string{mod + "/core", mod + "/traits", mod + "/query", mod + "/ui", mod + "/layout"},
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/widgets/commandline": {
@@ -159,6 +159,7 @@ var policies = map[string]policy{
 	mod + "/widgets/modal": {
 		allow: []string{
 			mod + "/core",
+			mod + "/query",
 			mod + "/traits",
 			mod + "/ui",
 			mod + "/layout",

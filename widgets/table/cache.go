@@ -20,6 +20,8 @@ type filterSignature struct {
 	colKeysHash uint64
 	sortHash    uint64
 	rowFilter   traits.RowFilterSignature
+	fieldsPtr   uintptr // QueryFields' backing array and length
+	fieldsLen   int
 }
 
 type itemsSignature struct {
@@ -141,6 +143,10 @@ func (m *Model) currentFilterSig() filterSignature {
 		colKeysHash: hashColumnKeys(m.Columns),
 		sortHash:    hashSortConfig(m.SortField, m.SortDir, m.SortKeys),
 		rowFilter:   m.RowFilter.Signature(),
+		fieldsLen:   len(m.QueryFields),
+	}
+	if len(m.QueryFields) > 0 {
+		sig.fieldsPtr = uintptr(unsafe.Pointer(&m.QueryFields[0]))
 	}
 	if n := len(m.Rows); n > 0 {
 		sig.firstID = m.Rows[0].ID

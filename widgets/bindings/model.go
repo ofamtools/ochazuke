@@ -287,7 +287,7 @@ func (m *Model) filter() {
 		m.list.Rows = slices.Clone(m.rows)
 		return
 	}
-	fields := query.RowFieldDefs(nil, func(yield func(traits.RowSubject) bool) {
+	fields := query.RowFieldDefs(m.query, nil, func(yield func(traits.RowSubject) bool) {
 		for _, r := range m.rows {
 			if !yield(traits.RowSubject{Fields: r.Cells}) {
 				return

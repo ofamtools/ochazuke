@@ -133,7 +133,6 @@ var legacyCyclomaticCeilings = map[string]int{
 	"widgets/bindings/analysis.go:analyzeLeaders":               23,
 	"widgets/bindings/finder.go:FindFreeBindingInChain":         21,
 	"widgets/bindings/help.go:classSamples":                     13,
-	"widgets/bindings/model.go:(*Model).filter":                 19,
 	"widgets/commandline/commandline.go:(*Model).HandleCommand": 21,
 	"widgets/commandline/commandline.go:expand":                 15,
 	"widgets/diff/build.go:ParseUnified":                        32,

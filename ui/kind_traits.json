@@ -1,22 +1,23 @@
 {
   "table": {
-    "traits": ["nav", "scroll"],
+    "traits": ["nav", "scroll", "filter"],
     "cursor": "selected",
     "items": "rows",
-    "note": "rows move a cursor; motion is declared by widgets/table, which knows its groups"
+    "note": "rows move a cursor and / narrows them; motion is declared by widgets/table, which knows its groups"
   },
   "tree": {
-    "traits": ["nav", "scroll"],
+    "traits": ["nav", "scroll", "filter"],
     "cursor": "selected",
     "items": "nodes",
     "children": "children",
     "open": "expanded",
-    "note": "visible nodes move a cursor; a node's children count when its expanded key is absent or true"
+    "note": "visible nodes move a cursor and / narrows them; a node's children count when its expanded key is absent or true"
   },
   "picker": {
-    "traits": ["nav", "scroll"],
+    "traits": ["nav", "scroll", "filter"],
     "cursor": "selected",
-    "items": "items"
+    "items": "items",
+    "note": "items move a cursor and / narrows them"
   },
   "form": {
     "traits": ["nav", "scroll"],

@@ -85,7 +85,7 @@ func (m *Model) compileQuery() query.RowQuery {
 	if !m.IsFiltered() {
 		return query.RowQuery{}
 	}
-	fields := query.RowFieldDefs(m.QueryFields, func(yield func(traits.RowSubject) bool) {
+	fields := query.RowFieldDefs(m.Query, m.QueryFields, func(yield func(traits.RowSubject) bool) {
 		var walk func(ns []Node) bool
 		walk = func(ns []Node) bool {
 			for i := range ns {

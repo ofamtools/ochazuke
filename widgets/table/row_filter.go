@@ -37,7 +37,7 @@ func (m *Model) querySubject(r Row) traits.RowSubject {
 	for i, c := range m.Columns {
 		texts[i] = Text(r.Cells[c.Key])
 	}
-	return traits.RowSubject{ID: r.ID, Ref: r.Ref, Scope: r.Scope, Fields: r.Cells, Facts: r.Facts, Texts: texts}
+	return traits.RowSubject{ID: r.ID, Ref: r.Ref, Scope: r.Scope, Values: r.Values, Fields: r.Cells, Facts: r.Facts, Texts: texts}
 }
 
 // queryIndices returns the indices of the rows the "/" line (Query, in
@@ -45,9 +45,9 @@ func (m *Model) querySubject(r Row) traits.RowSubject {
 // every list shares (query.CompileRowQuery): free text over the drawn
 // cells, "field:value" clauses over any cell or fact of the row.
 func (m *Model) queryIndices() []int {
-	fields := query.RowFieldDefs(nil, func(yield func(traits.RowSubject) bool) {
+	fields := query.RowFieldDefs(m.Query, m.QueryFields, func(yield func(traits.RowSubject) bool) {
 		for i := range m.Rows {
-			if !yield(traits.RowSubject{Fields: m.Rows[i].Cells, Facts: m.Rows[i].Facts}) {
+			if !yield(traits.RowSubject{Values: m.Rows[i].Values, Fields: m.Rows[i].Cells, Facts: m.Rows[i].Facts}) {
 				return
 			}
 		}

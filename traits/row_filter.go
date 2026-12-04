@@ -23,6 +23,10 @@ type RowSubject struct {
 	// draws (a table's column cells, a node's label and badges, an item's
 	// title, subtitle and keywords). Empty means Text.
 	Texts []string
+	// Values are the properties of the thing the row shows (a record's
+	// fields, relations and statuses), drawn or not; a query reads a name
+	// here before Fields and Facts.
+	Values map[string]any
 }
 
 // RowFilter is an optional row predicate an app sets on a list model to

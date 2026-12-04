@@ -5,7 +5,8 @@
 //
 // Scroll positions are source lines: View hands the renderer the source from
 // Offset onward, so heading jumps are exact whatever the wrapping. It
-// performs no I/O and imports only the standard library, core and ui.
+// performs no I/O and imports only the standard library, core, traits,
+// query (its "/" filter) and ui.
 package markdown
 
 import (
@@ -102,6 +103,13 @@ type Model struct {
 	// MotionSelection is the range the last motion.object.select reported, in
 	// MotionNodes indices (nil when the viewport top has no such object).
 	MotionSelection *traits.ObjectRange
+
+	// Query, MatchMode and FilterErr are the "/" filter (filter.go);
+	// FullSource is the whole document while Query narrows Source.
+	Query      string
+	MatchMode  traits.MatchMode
+	FilterErr  string
+	FullSource string
 }
 
 // New returns a model for source with defaults.
@@ -114,6 +122,11 @@ func New(title, source string) *Model {
 // SetSource replaces the source, re-derives headings, links, code blocks and tables,
 // and keeps the position within the new bounds.
 func (m *Model) SetSource(src string) {
+	if m.IsFiltered() {
+		m.FullSource = src
+		m.Filter(m.Query, m.MatchMode)
+		return
+	}
 	m.Source = src
 	m.Reparse()
 }
@@ -404,7 +417,7 @@ func (m *Model) View(id string) ui.ViewNode {
 	}
 
 	h := fnv.New64a()
-	fmt.Fprintf(h, "%s|%s|%v|%d|%d", md, title, badges, m.Offset, m.pageSize())
+	fmt.Fprintf(h, "%s|%s|%v|%d|%d|%s|%s", md, title, badges, m.Offset, m.pageSize(), m.Query, m.MatchMode)
 	var root ui.ViewNode
 	if m.ShowTOC {
 		toc, spans := m.tocText()
@@ -424,7 +437,7 @@ func (m *Model) View(id string) ui.ViewNode {
 		root.ID = id
 	}
 	root.Scope, root.Focusable = "markdown", true
-	root.Traits = []string{traits.TraitNav, traits.TraitScroll, traits.TraitMotion}
+	root.Traits = []string{traits.TraitNav, traits.TraitScroll, traits.TraitMotion, traits.TraitFilter}
 
 	cur, hasCur := m.CurrentHeading()
 	nodes, curNode := m.motionNodes()
@@ -441,6 +454,7 @@ func (m *Model) View(id string) ui.ViewNode {
 		"hasLinks":        len(m.Links) > 0,
 		"hasCode":         len(m.CodeBlocks) > 0,
 	})
+	root.Facts = traits.MergeFacts(root.Facts, traits.FilterFacts(traits.FilterState{Query: m.Query, Mode: m.MatchMode, Err: m.FilterErr}, traits.FilterConfig{}))
 	if hasCur {
 		root.Facts["heading"] = cur.Text
 	}

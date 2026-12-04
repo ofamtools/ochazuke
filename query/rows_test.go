@@ -32,7 +32,10 @@ func rowSubjects() []traits.RowSubject {
 // shorthand (!word, a|b, field!=v) folded into the query syntax.
 func TestRowQueryMatchesAnyFieldOfARow(t *testing.T) {
 	rows := rowSubjects()
-	fields := RowFieldDefs(nil, slices.Values(rows))
+	fields := RowFieldDefs(":", nil, slices.Values(rows))
+	if plain := RowFieldDefs("just words", nil, slices.Values(rows)); len(plain) != len(RowFieldNames) {
+		t.Errorf("a line of plain words walked the rows: %v", plain)
+	}
 	for _, tc := range []struct {
 		line string
 		mode traits.MatchMode

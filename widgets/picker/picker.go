@@ -257,7 +257,7 @@ func (m *Model) match() ([]Item, string) {
 	if m.Query == "" {
 		return items, ""
 	}
-	fields := query.RowFieldDefs(nil, func(yield func(traits.RowSubject) bool) {
+	fields := query.RowFieldDefs(m.Query, nil, func(yield func(traits.RowSubject) bool) {
 		for _, it := range items {
 			if !yield(traits.RowSubject{Fields: it.Fields}) {
 				return

@@ -78,10 +78,10 @@ func TestContextChainNestedAndFallbacks(t *testing.T) {
 			{Kind: KindTable, ID: "tbl", Focusable: true, Ref: &core.Ref{Kind: "git.log"}},
 		}},
 	}}
-	if got, want := scopes(ContextChain(root, "tree", nil)), []string{"tree", "trait.nav", "trait.scroll", "sidebar", "app"}; !reflect.DeepEqual(got, want) {
+	if got, want := scopes(ContextChain(root, "tree", nil)), []string{"tree", "trait.nav", "trait.scroll", "trait.filter", "sidebar", "app"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("tree chain = %v, want %v", got, want)
 	}
-	if got, want := scopes(ContextChain(root, "tbl", nil)), []string{"git.log", "trait.nav", "trait.scroll", "trait.ref", "app"}; !reflect.DeepEqual(got, want) {
+	if got, want := scopes(ContextChain(root, "tbl", nil)), []string{"git.log", "trait.nav", "trait.scroll", "trait.filter", "trait.ref", "app"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("table chain = %v, want %v", got, want)
 	}
 	for _, id := range []string{"", "nope"} {
@@ -424,9 +424,9 @@ func TestContextChainStopsAtIsolationBoundary(t *testing.T) {
 		want     []string
 	}{
 		{"overlay", ViewNode{Kind: KindOverlay, ID: "ov", Scope: "dialog", Children: []ViewNode{inner}},
-			[]string{"rows", "trait.nav", "trait.scroll", "dialog", "trait.overlay", "app"}},
+			[]string{"rows", "trait.nav", "trait.scroll", "trait.filter", "dialog", "trait.overlay", "app"}},
 		{"isolate fact", ViewNode{Kind: KindPanel, ID: "pane", Scope: "pane", Facts: map[string]any{"isolate": true}, Children: []ViewNode{inner}},
-			[]string{"rows", "trait.nav", "trait.scroll", "pane", "app"}},
+			[]string{"rows", "trait.nav", "trait.scroll", "trait.filter", "pane", "app"}},
 	}
 	for _, tc := range cases {
 		chain := ContextChain(page(tc.boundary), "rows", map[string]any{"user": "u1"})
@@ -443,7 +443,7 @@ func TestContextChainStopsAtIsolationBoundary(t *testing.T) {
 		}
 	}
 	// Outside the boundary the page chain is unchanged.
-	if got, want := scopes(ContextChain(page(cases[0].boundary), "index", nil)), []string{"index", "trait.nav", "trait.scroll", "page", "trait.scroll", "trait.ref", "app"}; !reflect.DeepEqual(got, want) {
+	if got, want := scopes(ContextChain(page(cases[0].boundary), "index", nil)), []string{"index", "trait.nav", "trait.scroll", "trait.filter", "page", "trait.scroll", "trait.ref", "app"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("background focus chain = %v, want %v", got, want)
 	}
 }
