@@ -126,7 +126,6 @@ var legacyCyclomaticCeilings = map[string]int{
 	"ui/markdown_table.go:renderMarkdownTable":                  16,
 	"ui/markdown_table.go:splitTableCells":                      20,
 	"ui/progress.go:progressLine":                               73,
-	"ui/theme.go:(Theme).Tone":                                  13,
 	"ui/viewnode.go:anyFloat":                                   14,
 	"widgets/bindings/analysis.go:analyze":                      25,
 	"widgets/bindings/analysis.go:analyzeLeaders":               23,

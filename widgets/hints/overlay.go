@@ -21,27 +21,20 @@ type OverlayStyle struct {
 	Bracketed bool   // wrap badge in [brackets] (default true in DefaultOverlayStyle)
 }
 
-// DefaultOverlayStyle returns a high-contrast terminal-portable badge style
-// using standard ANSI bold/reverse SGR codes.
+// DefaultOverlayStyle returns the badge style of the library's default
+// theme (ui.DefaultDarkTheme); OverlayStyleFromTheme gives any other theme's.
 func DefaultOverlayStyle() OverlayStyle {
-	return OverlayStyle{
-		PrefixSGR: "\x1b[2;7m",
-		LabelSGR:  "\x1b[1;7m",
-		Bracketed: true,
-	}
+	return OverlayStyleFromTheme(ui.DefaultDarkTheme())
 }
 
-// OverlayStyleFromTheme derives an OverlayStyle from a ui.Theme without
-// importing Lip Gloss.
+// OverlayStyleFromTheme derives an OverlayStyle from a ui.Theme's hint tones:
+// "hint.label" for untyped label runes, "hint.prefix" for the typed prefix.
 func OverlayStyleFromTheme(th ui.Theme) OverlayStyle {
-	st := DefaultOverlayStyle()
-	if labelSGR := toneToSGR(th.Tone("badge.accent")); labelSGR != "" {
-		st.LabelSGR = labelSGR
+	return OverlayStyle{
+		PrefixSGR: th.SGR("hint.prefix"),
+		LabelSGR:  th.SGR("hint.label"),
+		Bracketed: true,
 	}
-	if prefixSGR := toneToSGR(th.Tone("badge")); prefixSGR != "" {
-		st.PrefixSGR = prefixSGR
-	}
-	return st
 }
 
 // PaintOverlay composites active hint badges directly onto buf at each
@@ -337,59 +330,4 @@ func sessionCacheKey(s *Session, rem []Target) uint64 {
 		fmt.Fprintf(h, "%s:%s@%d,%d;", t.ID, t.Label, t.Rect.X, t.Rect.Y)
 	}
 	return h.Sum64() | 1
-}
-
-func toneToSGR(ts ui.ToneStyle) string {
-	var parts []string
-	if ts.Bold {
-		parts = append(parts, "1")
-	}
-	if ts.Dim {
-		parts = append(parts, "2")
-	}
-	if ts.Italic {
-		parts = append(parts, "3")
-	}
-	if ts.Underline {
-		parts = append(parts, "4")
-	}
-	if ts.Reverse {
-		parts = append(parts, "7")
-	}
-	if ts.Strikethrough {
-		parts = append(parts, "9")
-	}
-	if fg := colorSGR(ts.Fg, false); fg != "" {
-		parts = append(parts, fg)
-	}
-	if bg := colorSGR(ts.Bg, true); bg != "" {
-		parts = append(parts, bg)
-	}
-	if len(parts) == 0 {
-		return ""
-	}
-	return "\x1b[" + strings.Join(parts, ";") + "m"
-}
-
-func colorSGR(c string, bg bool) string {
-	if c == "" {
-		return ""
-	}
-	code := "38"
-	if bg {
-		code = "48"
-	}
-	if strings.HasPrefix(c, "#") && len(c) == 7 {
-		r, err1 := strconv.ParseUint(c[1:3], 16, 8)
-		g, err2 := strconv.ParseUint(c[3:5], 16, 8)
-		b, err3 := strconv.ParseUint(c[5:7], 16, 8)
-		if err1 == nil && err2 == nil && err3 == nil {
-			return fmt.Sprintf("%s;2;%d;%d;%d", code, r, g, b)
-		}
-		return ""
-	}
-	if idx, err := strconv.Atoi(c); err == nil && idx >= 0 && idx <= 255 {
-		return fmt.Sprintf("%s;5;%d", code, idx)
-	}
-	return ""
 }

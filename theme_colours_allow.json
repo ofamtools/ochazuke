@@ -1,0 +1,12 @@
+[
+  {
+    "path": "ui/theme.go",
+    "category": "lipgloss",
+    "reason": "The styler: the one place a tone's resolved colours become Lip Gloss colours and escape codes."
+  },
+  {
+    "path": "tutorial/ansi_html.go",
+    "category": "hex",
+    "reason": "Converts recorded terminal output to HTML for tutorial pages: the 16 ANSI colours are the recorded program's colours, not the UI's."
+  }
+]

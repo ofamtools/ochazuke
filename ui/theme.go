@@ -102,44 +102,44 @@ func (t Theme) EffectiveCardBorderStyle() string {
 type focusRoleAlias struct {
 	role string
 	bg   bool
-	def  ToneStyle
 }
 
+// focusRoleAliases names the camelCase role a theme may set to colour a
+// focus chrome tone; the tone's own style is theme data (the presets, and
+// the token set's defaults in tokens.json).
 var focusRoleAliases = map[string]focusRoleAlias{
-	"focus.border":     {role: "focusBorder", def: ToneStyle{Fg: "accent", Bold: true}},
-	"focus.bg":         {role: "focusBg", bg: true, def: ToneStyle{Bg: "surface.focus"}},
-	"focus.fg":         {role: "focusFg", def: ToneStyle{Fg: "text", Bold: true}},
-	"focus.title":      {role: "focusTitleFg", def: ToneStyle{Fg: "accent", Bold: true, Reverse: true}},
-	"unfocused.border": {role: "unfocusedBorder", def: ToneStyle{Fg: "border", Dim: true}},
-	"unfocused.fg":     {role: "unfocusedFg", def: ToneStyle{Fg: "muted"}},
+	"focus.border":     {role: "focusBorder"},
+	"focus.bg":         {role: "focusBg", bg: true},
+	"focus.fg":         {role: "focusFg"},
+	"focus.title":      {role: "focusTitleFg"},
+	"unfocused.border": {role: "unfocusedBorder"},
+	"unfocused.fg":     {role: "unfocusedFg"},
 }
 
 // Tone resolves a tone name to a concrete style whose Fg/Bg are "#RRGGBB" or
-// ANSI indexes. Unknown names fall back to a role name or a literal color as
-// foreground, else the zero style. Focus and unfocused chrome tones also honor
-// user-friendly camelCase role aliases (focusBorder, focusBg, focusFg,
-// focusTitleFg, unfocusedBorder, unfocusedFg) when defined in Theme.Roles.
+// ANSI indexes. A name the theme does not define resolves through the token
+// set (tokens.json): an alias draws the tone it names, and a tone with a
+// default draws that default. Other names fall back to a role name or a
+// literal color as foreground, else the zero style. Focus and unfocused
+// chrome tones also honor user-friendly camelCase role aliases (focusBorder,
+// focusBg, focusFg, focusTitleFg, unfocusedBorder, unfocusedFg) when defined
+// in Theme.Roles.
 func (t Theme) Tone(name string) ToneStyle {
-	var ts ToneStyle
-	s, hasTone := t.Tones[name]
-	if hasTone {
-		ts = s
-	} else if name != "" {
+	ts, hasTone := t.toneFor(name)
+	if !hasTone && name != "" {
 		if _, ok := t.Roles[name]; ok || colorOf(name) != nil {
 			ts = ToneStyle{Fg: name}
 		}
 	}
 	if alias, ok := focusRoleAliases[name]; ok {
 		if _, hasRole := t.Roles[alias.role]; hasRole {
-			if !hasTone {
-				ts = alias.def
-			}
+			def := themeTokens.Defaults[name]
 			if alias.bg {
-				if ts.Bg == "" || ts.Bg == alias.def.Bg {
+				if ts.Bg == "" || ts.Bg == def.Bg {
 					ts.Bg = alias.role
 				}
 			} else {
-				if ts.Fg == "" || ts.Fg == alias.def.Fg {
+				if ts.Fg == "" || ts.Fg == def.Fg {
 					ts.Fg = alias.role
 				}
 			}

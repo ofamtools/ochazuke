@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+- One finite theme token set, as data: `ui/tokens.json` lists the 13
+  colour names (roles) every theme gives a value and the 80 tone names
+  every surface draws with, each with its meaning, plus tone aliases
+  (`ok`→`success`, `warn`→`warning`, `err` and `danger`→`error`) and the
+  default style of a tone a theme leaves out. `ui.Tokens()`,
+  `ui.ColourNames()`, `ui.ToneNames()` and `ui.TokensJSON()` read it;
+  `Theme.CheckTokens(appTones...)` reports a theme's missing or unknown
+  colours and tones and tones that hold a colour value instead of naming a
+  colour. Every preset now defines every name: `surface.input` in the four
+  presets that lacked it (same as `surface`), `canvas` (empty in the dark
+  presets), and the new tones `badge.info`, `hint.label` and `hint.prefix`.
+- `Theme.Tone` resolves an alias to the tone it names and a tone the theme
+  leaves out to its default from `tokens.json`; the focus chrome defaults
+  moved there from Go. The zero `Theme` still draws nothing.
+- `Theme.SGR(tone)` returns the escape sequence that starts a tone, for
+  styled text written outside the renderer.
+- Jump hint badges draw with the `hint.label` and `hint.prefix` tones
+  (`hints.OverlayStyleFromTheme`); `hints.DefaultOverlayStyle` is the
+  default theme's. The presets give them the look they had (`badge.accent`
+  and `badge`).
+- Copy mode (`input.CopyMode`, new `Theme` field) draws its visual
+  selection with the theme's `selected` tone instead of reverse video.
+- The path picker's `hidden` badge uses `warning` (it named the undefined
+  `warn`).
+- `ui/themecheck`: a scanner for colour literals and undefined tone names
+  (hex and ANSI colours, raw SGR escapes and Lip Gloss colours outside the
+  roles table of theme data; tone names the token set lacks), with an allow
+  list of justified exceptions. The root test `TestNoColourLiterals` runs it
+  over the library with `theme_colours_allow.json` (the styler and the
+  tutorial HTML export's ANSI palette); apps run it the same way.
+  `themecheck.FrameColours(ansi)` lists the colours a rendered frame sets
+  and `themecheck.ForeignColours(ansi, theme)` the ones the theme's roles do
+  not resolve to, for render tests that prove a theme change restyles.
+
 ## v1.39.0
 
 - Ref field labels in forms: `form.Model.RefLabel func(core.Ref) string`
