@@ -188,20 +188,15 @@ func formHeight(n *ViewNode, w int, d string) int {
 	fields := formFields(n)
 	values, _ := propDecode[map[string]any](n, "values")
 	errsRaw, _ := propDecode[map[string]any](n, "errors")
-	wrap := n.propBool("wrap")
 	per := formRows(d)
-	aw := 0
-	if wrap && w > 0 {
-		aw = max(0, w-(formLabelWidth(formVisualRows(fields, values, formGroups(n), formLabels(n)))+2))
-	}
+	aw, wraps := formWrapping(n, fields, values, w)
 	total := 1 + formGroupLines(formGroups(n))
 	for _, f := range fields {
-		isText := len(f.Enum) == 0 && f.Type != core.ParamBool
 		if f.Repeatable {
 			items := formRepeatableItems(f, values)
 			total += (per - 1) + 1
 			for idx, item := range items {
-				if wrap && isText && aw > 0 {
+				if wraps(f, idx) {
 					inline := ""
 					if d == DensityCompact && idx == 0 {
 						inline = fieldText(anyString(errsRaw[f.Name]))
@@ -213,7 +208,7 @@ func formHeight(n *ViewNode, w int, d string) int {
 			}
 		} else {
 			extra := 0
-			if wrap && isText && aw > 0 {
+			if wraps(f, -1) {
 				val, has := values[f.Name]
 				if !has {
 					val = f.Default
@@ -267,6 +262,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	errsRaw, _ := propDecode[map[string]any](n, "errors")
 	vrows := formVisualRows(fields, values, formGroups(n), formLabels(n))
 	active := formActive(n, vrows)
+	lab := newFormLabeling(n, vrows)
 	cursorPos, hasCursor := n.propInt("cursor")
 	_, hasEditing := n.prop("editing")
 	editing := n.propBool("editing")
@@ -378,7 +374,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 				fieldCursor = cursorPos
 			}
 			baseY := len(out)
-			bodyLines, cx, cy := c.formControl(rn, f, vr.value, on, editing, showCursor, wrap, max(0, w-x0), placeholder, inline, fieldCursor, fs)
+			bodyLines, cx, cy := c.formRowControl(rn, vr, lab, on, editing, showCursor, wrap, max(0, w-x0), placeholder, inline, fieldCursor, fs)
 			for li, body := range bodyLines {
 				if li == 0 {
 					out = append(out, label+body)

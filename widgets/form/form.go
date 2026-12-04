@@ -147,6 +147,10 @@ type Model struct {
 	// FieldStyles holds per-field presentation data keyed by field name,
 	// for example an enum field drawn and toggled as a badge.
 	FieldStyles map[string]FieldStyle
+	// RefLabel names the record a ref field's value points at; RefIDs keeps
+	// the value's text, muted, after that label (ref_labels.go).
+	RefLabel func(core.Ref) string
+	RefIDs   bool
 
 	// PageSize (nav rows per page, default 10) and ScrollOff drive the
 	// viewport motions (viewport.go); ScrollOff > 0 also sets
@@ -703,11 +707,8 @@ func (m *Model) typed(s core.ParamSpec) (any, error) {
 		}
 		return v, nil
 	case KindRef:
-		if kind, id, ok := strings.Cut(txt, ":"); ok && kind != "" && id != "" {
-			return core.Ref{Kind: kind, ID: id}, nil
-		}
-		if len(s.RefKinds) == 1 {
-			return core.Ref{Kind: s.RefKinds[0], ID: txt}, nil
+		if r, ok := ParseRef(s, txt); ok {
+			return r, nil
 		}
 		return txt, nil
 	}
@@ -905,6 +906,7 @@ func (m *Model) fieldsView(id string) ui.ViewNode {
 		facts["onSubmit"] = m.OnSubmitRow()
 	}
 	m.viewTraits(props, facts, groups)
+	labelKey := m.refLabelProps(props)
 	return ui.ViewNode{
 		ID:        id,
 		Kind:      ui.KindForm,
@@ -915,13 +917,14 @@ func (m *Model) fieldsView(id string) ui.ViewNode {
 		Focusable: true,
 		Facts:     facts,
 		Props:     props,
-		CacheKey:  m.cacheKey(visFields),
+		CacheKey:  m.cacheKey(visFields, labelKey),
 	}
 }
 
-func (m *Model) cacheKey(fields []core.ParamSpec) uint64 {
+func (m *Model) cacheKey(fields []core.ParamSpec, labelKey string) uint64 {
 	h := fnv.New64a()
 	w := func(s string) { h.Write([]byte(s)); h.Write([]byte{0}) }
+	w(labelKey)
 	w(m.Title)
 	w(m.SubmitLabel)
 	w(strconv.FormatBool(m.SubmitRow))

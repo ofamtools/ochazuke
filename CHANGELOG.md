@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Ref field labels in forms: `form.Model.RefLabel func(core.Ref) string`
+  lets the host name the record a ref field's value points at (a `ref`
+  field, or any field whose `RefKinds` name the nouns it points at; single or
+  repeatable). The form sends the labels in the node's `valueLabels` prop and
+  the renderer draws each label in place of the value's `kind:id` text, with
+  that text muted after it while `form.Model.RefIDs` is set. The field being
+  typed into still shows its text, so a pasted id is what is seen, and the
+  value itself never changes (`TypedValues`, `Submit`, drafts). The form's
+  `/` filter matches the label as well as the text. `form.ParseRef(spec,
+  text)` reads a ref field's text (`kind:id`, or a bare id when the field
+  allows one kind). Without a `RefLabel` nothing changes.
+
 ## v1.38.0
 
 - Bindings help as an outline, ordered by the context chain. `Keymap.Listing(q)`
