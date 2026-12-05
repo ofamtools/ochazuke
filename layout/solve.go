@@ -15,9 +15,10 @@ type focusCandidate struct {
 }
 
 type pendingOverlay struct {
-	box            Box
-	container      Rect
-	fallbackAnchor string
+	box               Box
+	container         Rect
+	fallbackAnchor    string
+	fallbackPlacement string
 }
 
 type solveState struct {
@@ -433,9 +434,10 @@ func (st *solveState) solveOverlayBox(box Box, outer Rect, layerIdx int, overlay
 		child := box.Children[0]
 		if child.Kind == BoxOverlay || child.AnchorID != "" || isTransparentWrapper(box) {
 			*overlays = append(*overlays, pendingOverlay{
-				box:            child,
-				container:      inner,
-				fallbackAnchor: box.AnchorID,
+				box:               child,
+				container:         inner,
+				fallbackAnchor:    box.AnchorID,
+				fallbackPlacement: box.Placement,
 			})
 		} else {
 			cw, ch := child.Constraints.resolveSize(inner.W, inner.H)
@@ -447,9 +449,10 @@ func (st *solveState) solveOverlayBox(box Box, outer Rect, layerIdx int, overlay
 		st.solveNode(base, Rect{X: inner.X, Y: inner.Y, W: bw, H: bh}, layerIdx, overlays)
 		for _, ov := range box.Children[1:] {
 			*overlays = append(*overlays, pendingOverlay{
-				box:            ov,
-				container:      inner,
-				fallbackAnchor: box.AnchorID,
+				box:               ov,
+				container:         inner,
+				fallbackAnchor:    box.AnchorID,
+				fallbackPlacement: box.Placement,
 			})
 		}
 	}
@@ -467,10 +470,15 @@ func (st *solveState) placeOverlay(p pendingOverlay) {
 		if effectiveAnchor == "" {
 			effectiveAnchor = p.fallbackAnchor
 		}
+		effectivePlacement := p.box.Placement
+		if effectivePlacement == "" {
+			effectivePlacement = p.fallbackPlacement
+		}
 		st.placeOverlay(pendingOverlay{
-			box:            p.box.Children[0],
-			container:      p.container,
-			fallbackAnchor: effectiveAnchor,
+			box:               p.box.Children[0],
+			container:         p.container,
+			fallbackAnchor:    effectiveAnchor,
+			fallbackPlacement: effectivePlacement,
 		})
 		return
 	}
@@ -484,34 +492,13 @@ func (st *solveState) placeOverlay(p pendingOverlay) {
 		anchorID = p.fallbackAnchor
 	}
 
-	var ox, oy int
-	if anchor, ok := st.rects[anchorID]; anchorID != "" && ok {
-		cLeft := int64(p.container.X)
-		cRightMax := int64(p.container.X) + int64(availW-ow)
-		ox = int(clampInt64(int64(anchor.X), cLeft, cRightMax))
-
-		belowY := int64(anchor.Y) + int64(anchor.H)
-		aboveY := int64(anchor.Y) - int64(oh)
-		cTop := int64(p.container.Y)
-		cBot := int64(p.container.Y) + int64(availH)
-		var oy64 int64
-		switch {
-		case belowY >= cTop && belowY <= cBot-int64(oh):
-			oy64 = belowY
-		case aboveY >= cTop && int64(anchor.Y) <= cBot:
-			oy64 = aboveY
-		default:
-			if cBot-belowY >= int64(anchor.Y)-cTop {
-				oy64 = belowY
-			} else {
-				oy64 = aboveY
-			}
-		}
-		oy = int(clampInt64(oy64, cTop, cBot-int64(oh)))
-	} else {
-		ox = p.container.X + (availW-ow)/2
-		oy = p.container.Y + (availH-oh)/2
+	placement := p.box.Placement
+	if placement == "" {
+		placement = p.fallbackPlacement
 	}
+	anchor, hasAnchor := st.rects[anchorID]
+	hasAnchor = hasAnchor && anchorID != ""
+	ox, oy := Place(placement, Rect{X: p.container.X, Y: p.container.Y, W: availW, H: availH}, ow, oh, anchor, hasAnchor)
 
 	ovRect := Rect{X: ox, Y: oy, W: ow, H: oh}
 	ovLayerIdx := st.allocLayer()

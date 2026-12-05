@@ -62,6 +62,7 @@ type Box struct {
 	Border      bool    // reserves 1 cell on each edge
 	Focusable   bool
 	AnchorID    string // optional target node ID for BoxOverlay
+	Placement   string // where a BoxOverlay goes in its container (Placement* values; "" = below/above the anchor, else centred)
 	Constraints Constraints
 	Children    []Box
 }

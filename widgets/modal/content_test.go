@@ -203,3 +203,23 @@ func TestContentModalRenderHooksAndSettle(t *testing.T) {
 		t.Fatalf("OnClose calls = %v", closed)
 	}
 }
+
+// TestContentModalPlacement: a content modal's Placement and AnchorID
+// reach its overlay as props, and a host size row's placement overrides
+// them, so any modal can be placed by data.
+func TestContentModalPlacement(t *testing.T) {
+	m := modal.NewContent(modal.ContentSpec{ID: "insp", Placement: "opposite", AnchorID: "work.table", Children: contentRows()})
+	ov := m.View(80, 24)
+	if ov.Props["placement"] != "opposite" || ov.Props["anchorId"] != "work.table" {
+		t.Fatalf("overlay props = %v, want placement and anchorId", ov.Props)
+	}
+	plain := modal.NewContent(modal.ContentSpec{ID: "plain", Children: contentRows()}).View(80, 24)
+	if _, ok := plain.Props["placement"]; ok {
+		t.Errorf("a modal with no placement got one: %v", plain.Props)
+	}
+	st := modal.NewStack()
+	st.SetSizes([]modal.SizeRule{{Match: "insp", Placement: "left"}}, false)
+	if got := st.View(m, 80, 24).Props["placement"]; got != "left" {
+		t.Errorf("size row placement = %v, want left", got)
+	}
+}

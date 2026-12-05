@@ -47,6 +47,12 @@ type ContentSpec struct {
 	Tone      string
 	WidthPct  int
 	HeightPct int
+	// Placement and AnchorID place the overlay (see OverlaySpec): for
+	// example "opposite" with the inspected node's ID docks the modal on
+	// the side away from it. AnchorID is an ID in the host's view, not a
+	// local content ID.
+	Placement string
+	AnchorID  string
 	Badges    []ui.Badge
 	Ref       *core.Ref
 	// Facts are the overlay's own facts. The content's facts stay on the
@@ -210,6 +216,8 @@ func (m *ContentModal) overlay(w, h int) ui.ViewNode {
 		Tone:      m.spec.Tone,
 		WidthPct:  m.spec.WidthPct,
 		HeightPct: m.spec.HeightPct,
+		Placement: m.spec.Placement,
+		AnchorID:  m.spec.AnchorID,
 		Badges:    m.spec.Badges,
 		Ref:       m.spec.Ref,
 	}.WithDefaults(kindFrame(KindContent)).Overlay(kids...)

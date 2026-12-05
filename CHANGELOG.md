@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Overlay placement (`layout/placement.go`): `layout.Box.Placement` and the
+  overlay prop `placement` take `center`, `left`, `right`, `top`,
+  `bottom` or `opposite` (docked on the side away from the anchor, the
+  side covering less of it); `""` places as before, byte for byte.
+  `layout.Place` and `layout.Placements` expose the rule. Placement moves
+  the box; its size stays `widthPct`/`heightPct`/box. A transparent
+  overlay wrapper passes its placement down as it does its anchor.
+  `modal.OverlaySpec`, `modal.Frame` and `modal.ContentSpec` gain
+  `Placement` and `AnchorID`; `modal.SizeRule` gains `placement`, so a
+  host row places any modal by data.
 - Trait and component descriptors are library data: `traits/traits.json`
   with `traits.Specs()` (name, description, facts for every trait), and
   `ui.ComponentSpecs()` (kind, description, traits, facts, props for every

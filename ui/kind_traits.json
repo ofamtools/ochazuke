@@ -111,6 +111,11 @@
         "name": "heightPct",
         "type": "int",
         "description": "Height as a percentage of the page."
+      },
+      {
+        "name": "placement",
+        "type": "string",
+        "description": "Where the overlay goes: center, left, right, top, bottom or opposite (the side away from anchorId); empty places it below or above the anchor, else centred."
       }
     ]
   },
