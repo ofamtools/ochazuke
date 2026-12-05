@@ -130,3 +130,36 @@ func TestTreeQueryFilterKeepsAncestors(t *testing.T) {
 		t.Fatalf("outline:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// TestTreeGroupLevelValues covers a group level that lists its values:
+// listed groups in order, nodes with none of them under "other" last, and
+// empty listed groups skipped or drawn by ShowEmptyGroups.
+func TestTreeGroupLevelValues(t *testing.T) {
+	m := New(workForest())
+	m.SetGroupPlacement(GroupPlaceRoot)
+	m.SetQuerySpec(query.ParseText("@group:tags=y|z|x", nil), nil)
+	want := `group:tags=y@
+  a3
+group:tags=x@
+  a1
+  a3@group:tags=x@
+group:tags=@
+  pA
+  a2
+  pB
+  b1
+  b2
+`
+	if got := outline(m); got != want {
+		t.Fatalf("outline:\n%s\nwant:\n%s", got, want)
+	}
+	for _, r := range m.Flatten() {
+		if r.ID == "group:tags=@" && r.Node.Label != query.OtherGroupLabel {
+			t.Fatalf("no-value group label = %q, want %q", r.Node.Label, query.OtherGroupLabel)
+		}
+	}
+	m.SetShowEmptyGroups(true)
+	if got := outline(m); !strings.Contains(got, "group:tags=y@\n  a3\ngroup:tags=z@\ngroup:tags=x@") {
+		t.Fatalf("ShowEmptyGroups did not draw the empty listed group:\n%s", got)
+	}
+}

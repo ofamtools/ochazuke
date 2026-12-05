@@ -26,15 +26,22 @@ func TestTextFormRoundTrip(t *testing.T) {
 			cl("estimate", ClauseGte, false, "2"),
 		},
 		Sort:  []Key{{Field: "priority", Dir: DirAsc}, {Field: "due", Dir: DirDesc}},
-		Group: []Key{{Field: "kind"}, {Field: "workStatus", Dir: DirDesc}},
+		Group: []Key{{Field: "kind"}, {Field: "workStatus", Dir: DirDesc}, {Field: "tags", Values: []string{"A", "two words", "G"}}},
 	}
 	text := FormatText(spec)
-	want := `auth "two words" @mode:fuzzy workStatus:todo,"in progress" !priority: ! any( title~/^fix/ | !tags:all(a,b) ) due:overdue estimate:1..5 estimate>=2 @sort:priority,-due @group:kind,-workStatus`
+	want := `auth "two words" @mode:fuzzy workStatus:todo,"in progress" !priority: ! any( title~/^fix/ | !tags:all(a,b) ) due:overdue estimate:1..5 estimate>=2 @sort:priority,-due @group:kind,-workStatus,tags=A|"two words"|G`
 	if text != want {
 		t.Errorf("FormatText =\n%s\nwant\n%s", text, want)
 	}
 	if got := ParseText(text, testFields()); !reflect.DeepEqual(got, spec) {
 		t.Errorf("ParseText(FormatText) =\n%+v\nwant\n%+v", got, spec)
+	}
+	// A listed level, and the older "|" between levels, both read.
+	if got := ParseText("@group:kind,tag=A|C|G", nil).Group; !reflect.DeepEqual(got, []Key{{Field: "kind"}, {Field: "tag", Values: []string{"A", "C", "G"}}}) {
+		t.Errorf("listed group level = %+v", got)
+	}
+	if got := ParseText("@group:kind|-tag", nil).Group; !reflect.DeepEqual(got, []Key{{Field: "kind"}, {Field: "tag", Dir: DirDesc}}) {
+		t.Errorf("levels split at | = %+v", got)
 	}
 	// A colon word whose field is not declared stays text.
 	if got := ParseText("see http://x priority:P1", testFields()); got.Text.Query != "see http://x" || len(got.Tokens) != 1 {

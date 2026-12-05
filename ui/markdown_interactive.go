@@ -190,8 +190,9 @@ func MarkdownLinks(src string) []MarkdownLink {
 }
 
 type mdRenderOpts struct {
-	activeLink  int // 0-based active link index, or -1
-	activeCheck int // 0-based active checkbox index, or -1
+	activeLink  int  // 0-based active link index, or -1
+	activeCheck int  // 0-based active checkbox index, or -1
+	outline     bool // headingLayout "outline": sections indented on rails
 }
 
 type mdRenderState struct {
@@ -202,7 +203,7 @@ type mdRenderState struct {
 
 func (c *ctx) markdownLines(rn *rnode, w int) []string {
 	n := rn.n
-	opts := mdRenderOpts{activeLink: -1, activeCheck: -1}
+	opts := mdRenderOpts{activeLink: -1, activeCheck: -1, outline: n.propString("headingLayout") == HeadingOutline}
 	if rn.onFocus {
 		if v, ok := n.propInt("activeLink"); ok {
 			opts.activeLink = v
@@ -215,9 +216,13 @@ func (c *ctx) markdownLines(rn *rnode, w int) []string {
 }
 
 // mdLinesWith renders Markdown with optional active-link and active-checkbox
-// focus highlights (using the theme's "selected" tone).
-func mdLinesWith(st *styler, text string, w int, opts mdRenderOpts) []string {
-	w = max(w, 1)
+// focus highlights (using the theme's "selected" tone). Headings use the
+// tone heading.N (N up to 6); with opts.outline each section's lines are
+// narrowed and drawn on the outline rails of their depth (outline_rail.go).
+func mdLinesWith(st *styler, text string, fullW int, opts mdRenderOpts) []string {
+	fullW = max(fullW, 1)
+	w := fullW
+	marks := &outlineMarks{on: opts.outline}
 	state := &mdRenderState{opts: opts}
 	var out []string
 	var para []string
@@ -256,12 +261,16 @@ func mdLinesWith(st *styler, text string, w int, opts mdRenderOpts) []string {
 		default:
 			if lvl, txt, ok := headingOf(trim); ok {
 				flush()
+				marks.at(len(out), lvl-1)
+				w = marks.width(fullW, lvl-1)
 				blank()
-				hs := st.tone("heading." + string(rune('0'+min(lvl, 3))))
+				hs := st.tone(DepthTone(HeadingTones, lvl-1))
 				out = append(out, mdInlineWithBase(st, txt, w, "", "", state, hs)...)
 				if lvl == 1 {
 					out = append(out, rule())
 				}
+				marks.at(len(out), lvl)
+				w = marks.width(fullW, lvl)
 				continue
 			}
 			if strings.HasPrefix(trim, "> ") {
@@ -332,7 +341,7 @@ func mdLinesWith(st *styler, text string, w int, opts mdRenderOpts) []string {
 	for len(out) > 0 && out[len(out)-1] == "" {
 		out = out[:len(out)-1]
 	}
-	return out
+	return marks.apply(st, out)
 }
 
 type mdParsedInline struct {

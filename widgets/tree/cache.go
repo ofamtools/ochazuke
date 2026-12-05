@@ -234,10 +234,26 @@ type treeViewCache struct {
 	projectedFolded map[string]bool
 }
 
+// hashLook writes the outline look fields (GuideStyle, BranchTones,
+// BranchGlyphs, GapBranches).
+func (m *Model) hashLook(h *treeHasher) {
+	h.writeString(m.GuideStyle)
+	h.writeBool(m.GapBranches)
+	h.writeInt(len(m.BranchTones))
+	for _, t := range m.BranchTones {
+		h.writeString(t)
+	}
+	h.writeInt(len(m.BranchGlyphs))
+	for _, g := range m.BranchGlyphs {
+		h.writeString(g)
+	}
+}
+
 func (m *Model) contentSignature(roots []Node, filterErr string, folded map[string]bool) uint64 {
 	h := newTreeHasher()
 	h.writeBool(m.Guides)
 	h.writeBool(m.GapTopLevel)
+	m.hashLook(&h)
 	h.writeBool(m.ShowFoldCount)
 	h.writeBool(m.ShowGutter)
 	h.writeInt(m.GutterCols)
@@ -260,6 +276,7 @@ func (m *Model) hashStaticContent(filterErr string, uiNodes []ui.TreeNode) uint6
 	h := newTreeHasher()
 	h.writeBool(m.Guides)
 	h.writeBool(m.GapTopLevel)
+	m.hashLook(&h)
 	h.writeBool(m.ShowFoldCount)
 	h.writeBool(m.ShowGutter)
 	h.writeInt(m.GutterCols)

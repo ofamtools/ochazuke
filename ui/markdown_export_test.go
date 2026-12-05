@@ -33,3 +33,26 @@ func TestExportMarkdown(t *testing.T) {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// TestExportMarkdownBranchHeadings covers exportBranches "headings": a
+// grouped tree exports as a document of sections, headings by depth from
+// the node's own depth, leaves as list items under their section.
+func TestExportMarkdownBranchHeadings(t *testing.T) {
+	page := ViewNode{Kind: KindVStack, Title: "Rich", Children: []ViewNode{
+		{Kind: KindTree, Props: map[string]any{"exportBranches": ExportBranchHeadings, "nodes": []TreeNode{
+			{Label: "note", Children: []TreeNode{
+				{Label: "A", Children: []TreeNode{{Label: "n1"}, {Label: "n2"}}},
+				{Label: "other", Children: []TreeNode{{Label: "n3"}}},
+			}},
+			{Label: "loose"},
+		}}},
+	}}
+	want := "# Rich\n\n" +
+		"## note\n\n" +
+		"### A\n\n- n1\n- n2\n\n" +
+		"### other\n\n- n3\n\n" +
+		"- loose\n"
+	if got := ExportMarkdown(page); got != want {
+		t.Fatalf("ExportMarkdown =\n%s\nwant\n%s", got, want)
+	}
+}

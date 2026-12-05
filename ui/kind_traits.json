@@ -197,6 +197,11 @@
         "name": "activeCheck",
         "type": "int",
         "description": "Index of the highlighted checkbox."
+      },
+      {
+        "name": "headingLayout",
+        "type": "string",
+        "description": "flat (default): headings and content at the left edge; outline: each section's content indented by its heading depth on rails in the heading tones, as a tree with guideStyle bar."
       }
     ]
   },
@@ -296,6 +301,31 @@
         "name": "gapTopLevel",
         "type": "bool",
         "description": "Blank line before each top-level node after the first."
+      },
+      {
+        "name": "guideStyle",
+        "type": "string",
+        "description": "Guides before nested rows: branch (├─ └─), bar (one rail │ per enclosing branch, in that branch's tone) or none (indent); unset follows guides."
+      },
+      {
+        "name": "branchTones",
+        "type": "array",
+        "description": "Tones by depth for rows with children: a branch row at depth d draws in branchTones[min(d, len-1)], replacing its tone and row token; bar rails take the same tones. Unset keeps each row's own tone."
+      },
+      {
+        "name": "branchGlyphs",
+        "type": "array",
+        "description": "Glyphs by depth that replace the icon of rows with children (as branchTones); unset keeps their icons."
+      },
+      {
+        "name": "exportBranches",
+        "type": "string",
+        "description": "How ExportMarkdown writes rows with children: details (default, a <details> block) or headings (a heading per depth, its rows under it)."
+      },
+      {
+        "name": "gapBranches",
+        "type": "bool",
+        "description": "Blank line before a row that has children, and after one, between siblings (one blank line between sections)."
       },
       {
         "name": "gutter",

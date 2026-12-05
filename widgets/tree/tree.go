@@ -92,7 +92,7 @@ type VisibleRow struct {
 	ParentID         string
 	Depth            int
 	Index            int // 0-based logical index among visible rows
-	VisualRow        int // 0-based visual row index accounting for GapTopLevel spacers
+	VisualRow        int // 0-based visual row index accounting for GapTopLevel and GapBranches spacers
 	HasChildren      bool
 	Folded           bool
 	HiddenDescendant int
@@ -102,13 +102,23 @@ type VisibleRow struct {
 
 // Model is the tree widget state. Use pointer methods to mutate.
 type Model struct {
-	Nodes         []Node
-	SelectedID    string
-	Offset        int // visual row index (accounting for GapTopLevel spacers)
-	PageSize      int
-	ScrollOff     int
-	Guides        bool
-	GapTopLevel   bool
+	Nodes       []Node
+	SelectedID  string
+	Offset      int // visual row index (accounting for GapTopLevel spacers)
+	PageSize    int
+	ScrollOff   int
+	Guides      bool
+	GapTopLevel bool
+	// The outline look (ui/outline_rail.go), each the ui.KindTree prop of
+	// the same name; the zero values give today's look. GuideStyle
+	// (ui.GuideBranch, ui.GuideBar, ui.GuideNone; "" follows Guides),
+	// BranchTones (a tone per depth for rows with children), BranchGlyphs
+	// (a glyph per depth replacing their icon) and GapBranches (a blank row
+	// between sibling sections).
+	GuideStyle    string
+	BranchTones   []string
+	BranchGlyphs  []string
+	GapBranches   bool
 	ShowFoldCount bool
 	ShowGutter    bool
 	GutterCols    int // minimum gutter column count; the longest Node.Gutters widens it
@@ -270,8 +280,8 @@ func (m *Model) Flatten() []VisibleRow {
 func (m *Model) flattenRoots(roots []Node, folds map[string]bool) []VisibleRow {
 	var out []VisibleRow
 	visRow := 0
-	emitDraft := func(parentID string, depth int, topIdx int) {
-		if m.GapTopLevel && depth == 0 && topIdx > 0 {
+	emitDraft := func(parentID string, depth int, topIdx int, prevBranch bool) {
+		if ui.TreeGapBefore(m.GapTopLevel, m.GapBranches, depth, topIdx, false, prevBranch) {
 			visRow++
 		}
 		out = append(out, VisibleRow{
@@ -293,16 +303,18 @@ func (m *Model) flattenRoots(roots []Node, folds map[string]bool) []VisibleRow {
 			draftPos = draftInsertIndex(ns, m.edit)
 		}
 		topIdx := 0
+		prevBranch := false
 		for i, nd := range ns {
 			if draftHere && i == draftPos {
-				emitDraft(parentID, depth, topIdx)
-				topIdx++
-			}
-			if m.GapTopLevel && depth == 0 && topIdx > 0 {
-				visRow++
+				emitDraft(parentID, depth, topIdx, prevBranch)
+				topIdx, prevBranch = topIdx+1, false
 			}
 			hasKids := len(nd.Children) > 0
 			draftUnder := m.hasAddDraft() && m.edit.ParentID == nd.ID
+			if ui.TreeGapBefore(m.GapTopLevel, m.GapBranches, depth, topIdx, hasKids || draftUnder, prevBranch) {
+				visRow++
+			}
+			prevBranch = hasKids || draftUnder
 			folded := m.nodeFolded(nd, folds, draftUnder, parentID)
 			hidden := 0
 			if folded {
@@ -327,7 +339,7 @@ func (m *Model) flattenRoots(roots []Node, folds map[string]bool) []VisibleRow {
 			}
 		}
 		if draftHere && draftPos >= len(ns) {
-			emitDraft(parentID, depth, topIdx)
+			emitDraft(parentID, depth, topIdx, prevBranch)
 		}
 	}
 	walk(roots, "", 0)
@@ -778,10 +790,20 @@ func (m *Model) View(id string) ui.ViewNode {
 		"nodes":       cache.uiNodes,
 		"guides":      m.Guides,
 		"gapTopLevel": m.GapTopLevel,
+		"gapBranches": m.GapBranches,
 		"gutter":      m.ShowGutter,
 		"wrap":        m.Wrap,
 		"selected":    selIdx,
 		"offset":      offset,
+	}
+	if m.GuideStyle != "" {
+		props["guideStyle"] = m.GuideStyle
+	}
+	if len(m.BranchTones) > 0 {
+		props["branchTones"] = m.BranchTones
+	}
+	if len(m.BranchGlyphs) > 0 {
+		props["branchGlyphs"] = m.BranchGlyphs
 	}
 	if m.LabelFormat != "" {
 		props["labelFormat"] = m.LabelFormat

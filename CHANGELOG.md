@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+- `ui.ExportMarkdown` can write a tree as sections: with the
+  `ui.KindTree` prop `exportBranches: "headings"`
+  (`ui.ExportBranchHeadings`) a row with children becomes a heading one
+  level deeper per tree depth (from the node's own depth, capped at
+  `######`) with its rows under it, and leaves are list items. The default
+  (`details`, `ui.ExportBranchDetails`) is unchanged. A grouped tree then
+  exports as a heading document.
+- Heading look by depth, for trees and Markdown (one painter,
+  `ui/outline_rail.go`). New `ui.KindTree` props: `guideStyle`
+  (`branch` = today's `├─ └─`, `bar` = one rail `│ ` per enclosing branch
+  in that branch's tone, `none`; unset follows `guides`), `branchTones`
+  (a tone per depth for rows with children, replacing their tone and row
+  token; the rails take the same tones), `branchGlyphs` (a glyph per depth
+  replacing their icon) and `gapBranches` (a blank row before and after a
+  section between siblings). The tree widget carries them as
+  `Model.GuideStyle`, `BranchTones`, `BranchGlyphs` and `GapBranches`; its
+  row math, motion spans and render cache count the new spacers through
+  the shared `ui.TreeGapBefore`. New `ui.KindMarkdown` prop
+  `headingLayout`: `flat` (default, today's look) or `outline` (each
+  section's content indented on rails in the heading tones). Markdown
+  headings 4 to 6 now draw in new tokens `heading.4`, `heading.5` and
+  `heading.6` (defined in every preset, with token defaults for other
+  themes) instead of `heading.3`; a theme can set them back. Every new
+  prop defaults to today's look. Consumers: matomeru (Rich view); other
+  apps change nothing.
+- Group levels can list their values: `query.Key.Values` (JSON
+  `values`), text form `@group:kind,tag=A|C|G`. The level makes one group
+  per listed value in the listed order (matched ignoring case); an item
+  with none of them goes to the no-value group, drawn last and labelled
+  `other` (`query.OtherGroupLabel`), so nothing is hidden. `FormatText`
+  writes the same form back. `query.Key` now holds a slice and is no
+  longer comparable with `==` (compare with `reflect.DeepEqual`). Helpers:
+  `Key.GroupKeys`, `Key.ValueIndex`, `Key.CompareGroups`,
+  `Key.GroupLabel`. The tree shaper honours it, and
+  `tree.Model.ShowEmptyGroups` (`SetShowEmptyGroups`) draws listed values
+  no node has as empty groups (default off: skipped). Values quoted in the
+  text form now also quote a `|`. Consumers: matomeru (Rich view).
+
 ## v1.44.0
 
 - A tree selection can be read as roots: `tree.Model.SelectionRoots()`
