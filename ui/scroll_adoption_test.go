@@ -239,9 +239,11 @@ var kindContractPending = map[string]string{}
 
 // TestEveryKindDeclaresTraits: every leaf kind (content) has a row in the
 // kind table, with its default traits or, when it has none, a note saying
-// why; a kind that is not a leaf (layout) has no row unless it has a contract
-// fixture proving its traits are honoured (KindScroll). A new kind fails
-// here until it says which traits it can honour.
+// why; a kind that is not a leaf (layout) declares traits only with a
+// contract fixture proving they are honoured (KindScroll). Since the kind
+// table is also the component descriptor table, a layout kind's row with no
+// traits must still describe the kind (an empty row is dropped). A new kind
+// fails here until it says which traits it can honour.
 func TestEveryKindDeclaresTraits(t *testing.T) {
 	fixtures := kindContractFixtures()
 	for _, k := range allKinds(t) {
@@ -253,8 +255,8 @@ func TestEveryKindDeclaresTraits(t *testing.T) {
 			t.Errorf("kind %q declares no traits and no note saying why", k)
 		case ok && len(spec.Traits) > 0 && fixtures[k] == nil:
 			t.Errorf("kind %q declares %v but has no contract fixture in kindContractFixtures", k, spec.Traits)
-		case !isLeafKind(k) && ok && len(spec.Traits) == 0:
-			t.Errorf("layout kind %q has an empty row: drop it", k)
+		case !isLeafKind(k) && ok && len(spec.Traits) == 0 && spec.Description == "":
+			t.Errorf("layout kind %q has an empty row: describe the kind or drop it", k)
 		}
 	}
 }

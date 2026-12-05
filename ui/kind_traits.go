@@ -4,12 +4,18 @@ import (
 	_ "embed"
 	"encoding/json"
 	"slices"
+
+	"ofam.dev/ochazuke/traits"
 )
 
-// KindSpec is one row of the kind table (kind_traits.json): the traits a
-// node of the kind declares when it declares none, and the shape the generic
-// node adapter (NodeTargets) reads to move its cursor or offset.
+// KindSpec is one row of the kind table (kind_traits.json): what the kind
+// draws, the traits a node of the kind declares when it declares none, the
+// shape the generic node adapter (NodeTargets) reads to move its cursor or
+// offset, and the facts and props the kind's nodes carry and read. It is
+// also the component descriptor (ComponentSpecs): one table per kind.
 type KindSpec struct {
+	// Description says what a node of the kind draws.
+	Description string `json:"description,omitempty"`
 	// Traits are the kind's default traits. An empty list means the kind
 	// declares none (Note says why).
 	Traits []string `json:"traits"`
@@ -29,6 +35,10 @@ type KindSpec struct {
 	Open     string `json:"open,omitempty"`
 	// Note says what the row means, for readers of the table.
 	Note string `json:"note,omitempty"`
+	// Facts are the facts the kind's context frames carry.
+	Facts []traits.FactSpec `json:"facts,omitempty"`
+	// Props are the ViewNode.Props keys the kind reads.
+	Props []PropSpec `json:"props,omitempty"`
 }
 
 //go:embed kind_traits.json

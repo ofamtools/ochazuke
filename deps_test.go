@@ -92,7 +92,7 @@ var policies = map[string]policy{
 		forbidDeps: []string{"bubbletea", "lipgloss", mod + "/tea", mod + "/ui", mod + "/widgets"},
 	},
 	mod + "/ui": {
-		allow:      []string{mod + "/core", mod + "/traits", mod + "/query", mod + "/layout", mod + "/buffer", lipgloss},
+		allow:      []string{mod + "/core", mod + "/traits", mod + "/query", mod + "/layout", mod + "/buffer", mod + "/expr", lipgloss},
 		forbidDeps: []string{"bubbletea", mod + "/tea"},
 	},
 	mod + "/ui/themecheck": {

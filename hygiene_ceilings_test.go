@@ -67,7 +67,7 @@ var legacyCyclomaticCeilings = map[string]int{
 	"expr/parser.go:(*parser).parsePrimary":                     24,
 	"layout/query.go:(Solved).HitTest":                          16,
 	"layout/query.go:(Solved).Neighbor":                         31,
-	"layout/solve.go:(*solveState).placeOverlay":                20,
+	"layout/solve.go:(*solveState).placeOverlay":                16,
 	"layout/solve.go:(*solveState).solveGrid":                   17,
 	"layout/solve.go:(*solveState).solveSplit":                  26,
 	"layout/solve.go:allocateSizes":                             44,

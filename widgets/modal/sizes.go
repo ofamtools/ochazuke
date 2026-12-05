@@ -53,6 +53,9 @@ type SizeRule struct {
 	WidthPct  int    `json:"widthPct,omitempty"`
 	HeightPct int    `json:"heightPct,omitempty"`
 	Sizing    string `json:"sizing,omitempty"`
+	// Placement, when set, places the matched modals (see
+	// OverlaySpec.Placement).
+	Placement string `json:"placement,omitempty"`
 	Note      string `json:"note,omitempty"`
 }
 
@@ -147,6 +150,9 @@ func (st *Stack) hostRule(id, kind string) (SizeRule, bool) {
 func applyHostRule(r SizeRule, sizing string, props map[string]any, v *ui.ViewNode) string {
 	if r.WidthPct > 0 {
 		props["widthPct"] = r.WidthPct
+	}
+	if r.Placement != "" {
+		props["placement"] = r.Placement
 	}
 	if r.Sizing != "" {
 		sizing = r.Sizing

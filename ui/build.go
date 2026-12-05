@@ -175,6 +175,7 @@ func (b *builder) build(n *ViewNode, path string, w, h int) (layout.Box, *rnode)
 	case KindOverlay:
 		box.Kind = layout.BoxOverlay
 		box.AnchorID = n.propString("anchorId")
+		box.Placement = n.propString("placement")
 		ow, oh := overlaySize(n, w, h, b.dens)
 		if box.Constraints.FixedW == 0 {
 			box.Constraints.FixedW = ow

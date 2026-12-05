@@ -13,6 +13,43 @@
   (`SelectedOrMarkedIDs`) is unchanged. Consumers: matomeru (its work
   verbs read roots; indent and outdent move onto it).
 
+||||||| 6a071df7
+- View overrides (`ui/override.go`): `ui.OverrideRule` (`id`, `when`,
+  `set`, `unset`, `parent`, `index`, `source`) changes any path of a
+  built view tree's nodes, in their JSON form, so every ViewNode field is
+  reachable (facts, props, box, kind, traits, children); `parent` and
+  `index` move a node. `ui.CompileOverrides(rules)` compiles once
+  (`Overrides.Apply(root, env)` per frame, `Len`, `Hash`);
+  `ui.ApplyOverrides(root, rules, env)` does both. `when` is an `expr`
+  predicate over the caller's env plus `node` (`id`, `kind`, `scope`,
+  `ref`, `traits`, `facts`, `title`, `path`, `focusable`); `id` also
+  matches synthetic path IDs (`~/0/2`). The input tree is not mutated
+  (copy on write); the rule-set hash is mixed into the `CacheKey` of each
+  changed node and keyed ancestor, so cached subtrees redraw.
+  `ui.Provenance` names the rule source per node ID and path. Nothing
+  changes for an app that does not call it. `ui` may now import `expr`.
+- Overlay placement (`layout/placement.go`): `layout.Box.Placement` and the
+  overlay prop `placement` take `center`, `left`, `right`, `top`,
+  `bottom` or `opposite` (docked on the side away from the anchor, the
+  side covering less of it); `""` places as before, byte for byte.
+  `layout.Place` and `layout.Placements` expose the rule. Placement moves
+  the box; its size stays `widthPct`/`heightPct`/box. A transparent
+  overlay wrapper passes its placement down as it does its anchor.
+  `modal.OverlaySpec`, `modal.Frame` and `modal.ContentSpec` gain
+  `Placement` and `AnchorID`; `modal.SizeRule` gains `placement`, so a
+  host row places any modal by data.
+- Trait and component descriptors are library data: `traits/traits.json`
+  with `traits.Specs()` (name, description, facts for every trait), and
+  `ui.ComponentSpecs()` (kind, description, traits, facts, props for every
+  `ui.Kind*`), plus `ParseSpecs` and `ParseComponentSpecs` for apps that
+  load their own. Component descriptors live in the kind table: `KindSpec`
+  gains `Description`, `Facts` and `Props`, `ui/kind_traits.json` has a row
+  for every kind (container kinds with no default traits), and
+  `ui.ComponentSpecsOf(table)` reads any kind table, such as an app's
+  replaced `ui.KindTraits`. One table per kind; there is no
+  `components.json`. A test fails when a `Trait*` or `Kind*` constant has
+  no descriptor.
+
 ## v1.43.0
 
 - Multi-line picker query line, for any picker whose host asks for it:

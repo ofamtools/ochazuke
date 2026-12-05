@@ -109,6 +109,12 @@ type OverlaySpec struct {
 	Tone      string
 	WidthPct  int
 	HeightPct int
+	// Placement is where the overlay goes (a layout.Placement* value:
+	// "center", "left", "right", "top", "bottom", "opposite"); "" places it
+	// as before (below or above AnchorID, else centred). AnchorID names the
+	// node it is placed against.
+	Placement string
+	AnchorID  string
 	Badges    []ui.Badge
 	Ref       *core.Ref
 	Facts     map[string]any
@@ -128,14 +134,23 @@ func Overlay(spec OverlaySpec) ui.ViewNode {
 	}
 
 	var props map[string]any
-	if spec.WidthPct > 0 || spec.HeightPct > 0 {
-		props = map[string]any{}
-		if spec.WidthPct > 0 {
-			props["widthPct"] = spec.WidthPct
+	setProp := func(k string, v any) {
+		if props == nil {
+			props = map[string]any{}
 		}
-		if spec.HeightPct > 0 {
-			props["heightPct"] = spec.HeightPct
-		}
+		props[k] = v
+	}
+	if spec.WidthPct > 0 {
+		setProp("widthPct", spec.WidthPct)
+	}
+	if spec.HeightPct > 0 {
+		setProp("heightPct", spec.HeightPct)
+	}
+	if spec.Placement != "" {
+		setProp("placement", spec.Placement)
+	}
+	if spec.AnchorID != "" {
+		setProp("anchorId", spec.AnchorID)
 	}
 
 	facts := collectChildFacts(nil, spec.Children)

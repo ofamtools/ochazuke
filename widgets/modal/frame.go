@@ -1,6 +1,8 @@
 package modal
 
 import (
+	"cmp"
+
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/ui"
 )
@@ -15,6 +17,8 @@ type Frame struct {
 	Tone      string
 	WidthPct  int
 	HeightPct int
+	Placement string // see OverlaySpec.Placement
+	AnchorID  string
 	Ref       *core.Ref
 	Badges    []ui.Badge
 	Facts     map[string]any
@@ -22,18 +26,12 @@ type Frame struct {
 
 // WithDefaults returns a copy of f with zero fields filled from defaults.
 func (f Frame) WithDefaults(defaults Frame) Frame {
-	if f.ID == "" {
-		f.ID = defaults.ID
-	}
-	if f.Scope == "" {
-		f.Scope = defaults.Scope
-	}
-	if f.Title == "" {
-		f.Title = defaults.Title
-	}
-	if f.Tone == "" {
-		f.Tone = defaults.Tone
-	}
+	f.ID = cmp.Or(f.ID, defaults.ID)
+	f.Scope = cmp.Or(f.Scope, defaults.Scope)
+	f.Title = cmp.Or(f.Title, defaults.Title)
+	f.Tone = cmp.Or(f.Tone, defaults.Tone)
+	f.Placement = cmp.Or(f.Placement, defaults.Placement)
+	f.AnchorID = cmp.Or(f.AnchorID, defaults.AnchorID)
 	if f.WidthPct <= 0 {
 		f.WidthPct = defaults.WidthPct
 	}
@@ -61,6 +59,8 @@ func (f Frame) Overlay(children ...ui.ViewNode) ui.ViewNode {
 		Tone:      f.Tone,
 		WidthPct:  f.WidthPct,
 		HeightPct: f.HeightPct,
+		Placement: f.Placement,
+		AnchorID:  f.AnchorID,
 		Badges:    f.Badges,
 		Ref:       f.Ref,
 		Facts:     f.Facts,
