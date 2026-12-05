@@ -320,5 +320,35 @@
   "cycle": {
     "description": "Steps through an ordered set of items (views, choices, tabs, records) from the current one, forward or backward, wrapping or clamping at the ends. Items come from a collectible value object.",
     "facts": []
+  },
+  "nested": {
+    "description": "Drills into and steps out of nested levels of a picker (an item that opens its own list).",
+    "facts": [
+      {
+        "name": "canDrillDown",
+        "type": "bool",
+        "description": "The current item opens a nested level."
+      },
+      {
+        "name": "canStepBack",
+        "type": "bool",
+        "description": "The picker is inside a nested level it can step out of."
+      }
+    ]
+  },
+  "trail": {
+    "description": "A breadcrumb trail over a node (its \"trail\" prop): trail.to returns to any crumb's level.",
+    "facts": [
+      {
+        "name": "trailDepth",
+        "type": "int",
+        "description": "Levels below the root: the number of crumbs less one."
+      },
+      {
+        "name": "trailPath",
+        "type": "string",
+        "description": "The crumbs joined with \" › \"."
+      }
+    ]
   }
 }

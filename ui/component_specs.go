@@ -1,8 +1,7 @@
 package ui
 
 import (
-	_ "embed"
-	"encoding/json"
+	"slices"
 	"sort"
 
 	"ofam.dev/ochazuke/traits"
@@ -16,9 +15,10 @@ type PropSpec struct {
 	Description string `json:"description"`
 }
 
-// ComponentSpec describes one ViewNode kind: what it draws, the traits
-// the library's widgets declare for it, the facts its frames carry and the
-// props it reads.
+// ComponentSpec describes one ViewNode kind: what it draws, the traits a
+// node of the kind declares by default, the facts its frames carry and the
+// props it reads. It is a view of one kind table row (KindSpec); there is no
+// second table.
 type ComponentSpec struct {
 	Kind        string            `json:"kind"`
 	Description string            `json:"description"`
@@ -27,31 +27,36 @@ type ComponentSpec struct {
 	Props       []PropSpec        `json:"props"`
 }
 
-//go:embed components.json
-var componentSpecsJSON []byte
-
-// ComponentSpecs returns a descriptor for every Kind* constant, in kind
-// order, as loaded from the embedded components.json. The result is a fresh
-// copy each call.
+// ComponentSpecs returns a descriptor for every kind in the library's kind
+// table (the embedded kind_traits.json), in kind order. The result is a
+// fresh copy each call.
 func ComponentSpecs() []ComponentSpec {
-	specs, err := ParseComponentSpecs(componentSpecsJSON)
-	if err != nil {
-		panic("ui: embedded components.json: " + err.Error())
-	}
-	return specs
+	return ComponentSpecsOf(DefaultKindTraits())
 }
 
-// ParseComponentSpecs parses component descriptors in the components.json
-// shape ({"<kind>": {"description": ..., "traits": [...], ...}}), in kind
-// order.
+// ParseComponentSpecs parses a kind table in the kind_traits.json shape and
+// returns its component descriptors, in kind order.
 func ParseComponentSpecs(data []byte) ([]ComponentSpec, error) {
-	var raw map[string]ComponentSpec
-	if err := json.Unmarshal(data, &raw); err != nil {
+	t, err := ParseKindTraits(data)
+	if err != nil {
 		return nil, err
 	}
-	out := make([]ComponentSpec, 0, len(raw))
-	for kind, s := range raw {
-		s.Kind = kind
+	return ComponentSpecsOf(t), nil
+}
+
+// ComponentSpecsOf returns the component descriptors of a kind table (for
+// example the KindTraits in use, after an app replaced or edited rows), in
+// kind order.
+func ComponentSpecsOf(table map[string]KindSpec) []ComponentSpec {
+	out := make([]ComponentSpec, 0, len(table))
+	for kind, row := range table {
+		s := ComponentSpec{
+			Kind:        kind,
+			Description: row.Description,
+			Traits:      slices.Clone(row.Traits),
+			Facts:       slices.Clone(row.Facts),
+			Props:       slices.Clone(row.Props),
+		}
 		if s.Traits == nil {
 			s.Traits = []string{}
 		}
@@ -64,5 +69,5 @@ func ParseComponentSpecs(data []byte) ([]ComponentSpec, error) {
 		out = append(out, s)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Kind < out[j].Kind })
-	return out, nil
+	return out
 }

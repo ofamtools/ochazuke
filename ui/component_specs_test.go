@@ -88,3 +88,18 @@ func TestComponentSpecsCoverEveryKind(t *testing.T) {
 		t.Fatalf("component descriptors %v do not match Kind* constants %v", have, want)
 	}
 }
+
+// TestComponentSpecsAreTheKindTable fails when a component descriptor and
+// its kind table row disagree: the kind table is the one table per kind.
+func TestComponentSpecsAreTheKindTable(t *testing.T) {
+	table := DefaultKindTraits()
+	for _, s := range ComponentSpecs() {
+		row, ok := table[s.Kind]
+		if !ok {
+			t.Fatalf("component %q has no kind table row", s.Kind)
+		}
+		if s.Description != row.Description || !slices.Equal(s.Traits, row.Traits) || len(s.Facts) != len(row.Facts) || len(s.Props) != len(row.Props) {
+			t.Errorf("component %q differs from its kind table row", s.Kind)
+		}
+	}
+}
