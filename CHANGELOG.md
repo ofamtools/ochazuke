@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.45.0
 
 - `ui.ExportMarkdown` can write a tree as sections: with the
   `ui.KindTree` prop `exportBranches: "headings"`
