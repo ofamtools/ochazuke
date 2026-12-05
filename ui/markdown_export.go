@@ -10,7 +10,10 @@ import "strings"
 //   - KindTree: a row with children becomes a <details> block whose
 //     <summary> is the row label (open when the row is expanded, closed when
 //     folded) and whose child rows are inside it (folded rows keep their children); a leaf
-//     row is a list item;
+//     row is a list item. With the node prop exportBranches "headings" a
+//     row with children becomes a heading one level deeper per tree depth
+//     (# to ######, from the node's own depth) with its rows under it, so
+//     a grouped tree reads as a document of sections;
 //   - KindTable: a GFM table of its columns and rows;
 //   - KindMarkdown: its Markdown as it is; KindText: its text, with inline
 //     runs written as Markdown (code tones as backticks, links as [l](href));
@@ -34,7 +37,11 @@ func exportNode(b *strings.Builder, n ViewNode, depth int) {
 	case KindTree:
 		nodes, _ := propDecode[[]TreeNode](&n, "nodes")
 		var tb strings.Builder
-		exportTreeNodes(&tb, nodes)
+		if n.propString("exportBranches") == ExportBranchHeadings {
+			exportTreeSections(&tb, nodes, depth)
+		} else {
+			exportTreeNodes(&tb, nodes)
+		}
 		exportBlock(b, tb.String())
 	case KindTable:
 		exportBlock(b, exportTable(&n))
@@ -84,6 +91,33 @@ func exportTreeNodes(b *strings.Builder, nodes []TreeNode) {
 		exportTreeNodes(b, nd.Children)
 		blankLine(b)
 		b.WriteString("</details>\n\n")
+	}
+}
+
+// Tree export forms: the "exportBranches" prop of a ui.KindTree node.
+const (
+	// ExportBranchDetails writes a row with children as a <details> block
+	// (the default).
+	ExportBranchDetails = "details"
+	// ExportBranchHeadings writes a row with children as a heading at its
+	// depth.
+	ExportBranchHeadings = "headings"
+)
+
+// exportTreeSections writes rows at one level: leaves as list items, rows
+// with children as headings at depth (capped at ######) with their rows
+// below them, one level deeper.
+func exportTreeSections(b *strings.Builder, nodes []TreeNode, depth int) {
+	for _, nd := range nodes {
+		label := treeNodeMarkdown(nd)
+		if len(nd.Children) == 0 {
+			b.WriteString("- " + label + "\n")
+			continue
+		}
+		blankLine(b)
+		b.WriteString(strings.Repeat("#", min(depth, 6)) + " " + label + "\n\n")
+		exportTreeSections(b, nd.Children, depth+1)
+		blankLine(b)
 	}
 }
 

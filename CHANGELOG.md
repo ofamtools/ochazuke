@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `ui.ExportMarkdown` can write a tree as sections: with the
+  `ui.KindTree` prop `exportBranches: "headings"`
+  (`ui.ExportBranchHeadings`) a row with children becomes a heading one
+  level deeper per tree depth (from the node's own depth, capped at
+  `######`) with its rows under it, and leaves are list items. The default
+  (`details`, `ui.ExportBranchDetails`) is unchanged. A grouped tree then
+  exports as a heading document.
 - Heading look by depth, for trees and Markdown (one painter,
   `ui/outline_rail.go`). New `ui.KindTree` props: `guideStyle`
   (`branch` = today's `├─ └─`, `bar` = one rail `│ ` per enclosing branch

@@ -318,6 +318,11 @@
         "description": "Glyphs by depth that replace the icon of rows with children (as branchTones); unset keeps their icons."
       },
       {
+        "name": "exportBranches",
+        "type": "string",
+        "description": "How ExportMarkdown writes rows with children: details (default, a <details> block) or headings (a heading per depth, its rows under it)."
+      },
+      {
         "name": "gapBranches",
         "type": "bool",
         "description": "Blank line before a row that has children, and after one, between siblings (one blank line between sections)."
