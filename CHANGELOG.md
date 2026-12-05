@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.43.0
 
 - Multi-line picker query line, for any picker whose host asks for it:
   `picker.Model.Multiline` draws the query on as many rows as it takes
