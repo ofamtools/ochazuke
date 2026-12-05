@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.44.0
 
 - A tree selection can be read as roots: `tree.Model.SelectionRoots()`
   returns the top-most selected nodes, each with every node below it
