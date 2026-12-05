@@ -6,6 +6,7 @@ import (
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/traits"
 	"ofam.dev/ochazuke/widgets/form"
+	"ofam.dev/ochazuke/widgets/input"
 	"ofam.dev/ochazuke/widgets/modal"
 	"ofam.dev/ochazuke/widgets/picker"
 )
@@ -66,7 +67,7 @@ func TestComponentBindingRows(t *testing.T) {
 		{Mode: modal.ModePicker, Keys: []string{"esc"}, Command: modal.CmdCancel},
 	}
 	rows := append(append(append(form.BindingRows(), modal.BindingRows()...), traitRows()...), app...)
-	km, err := core.NewKeymap([]core.Mode{{Name: modal.ModeForm}, {Name: modal.ModePicker}}, rows)
+	km, err := core.NewKeymap([]core.Mode{{Name: modal.ModeForm}, {Name: modal.ModePicker}, {Name: input.TextEntryMode}}, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +94,11 @@ func TestComponentBindingRows(t *testing.T) {
 	if res := km.Resolve(core.KeyQuery{Chain: refChain, Mode: modal.ModePicker, Key: "esc"}); res.Command == nil || res.Command.ID != modal.CmdCancel {
 		t.Errorf("esc at the root -> %+v, want modal.cancel", res.Command)
 	}
-	if len(modal.CommandSpecs()) != 6 {
+	multiChain := []core.ContextFrame{{Scope: "picker", Facts: map[string]any{"multiline": true}}}
+	if res := km.Resolve(core.KeyQuery{Chain: multiChain, Mode: input.TextEntryMode, Key: "shift+enter"}); res.Command == nil || res.Command.ID != input.CmdNewline {
+		t.Errorf("shift+enter in a multiline input -> %+v, want %s", res.Command, input.CmdNewline)
+	}
+	if len(modal.CommandSpecs()) != 7 {
 		t.Fatalf("CommandSpecs = %+v", modal.CommandSpecs())
 	}
 }
