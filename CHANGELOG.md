@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.42.0
 
 - `core.Interpolate(v, lookup)` is exported (moved from the keymap's
   private `interpolate` into `core/interpolate.go`; the keymap calls it):
