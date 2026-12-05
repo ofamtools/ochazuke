@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- A tree selection can be read as roots: `tree.Model.SelectionRoots()`
+  returns the top-most selected nodes, each with every node below it
+  (`tree.Root{ID, Ref, Descendants}`, folded children included), so a
+  parent selected with any of its descendants counts once. The selection
+  it reads is `tree.Model.SelectedIDs()`: the visual range together with
+  the marks (the focused row when neither is present). `tree.TopmostIDs`
+  and `tree.RootsOf` do the same over any node slice, and
+  `Model.SubtreeIDs(id)` lists one node's subtree. The flat reading
+  (`SelectedOrMarkedIDs`) is unchanged. Consumers: matomeru (its work
+  verbs read roots; indent and outdent move onto it).
+
 ## v1.43.0
 
 - Multi-line picker query line, for any picker whose host asks for it:
