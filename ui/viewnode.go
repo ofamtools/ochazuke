@@ -3,7 +3,8 @@
 // derives the modal context chain from a ViewNode tree, and renders trees to
 // terminal frames with a semantic theme and a subtree buffer cache.
 //
-// ui imports only the standard library, core, layout, buffer, query and lipgloss.
+// ui imports only the standard library, core, traits, query, layout, buffer,
+// expr and lipgloss.
 package ui
 
 import (

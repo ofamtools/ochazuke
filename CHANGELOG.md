@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- View overrides (`ui/override.go`): `ui.OverrideRule` (`id`, `when`,
+  `set`, `unset`, `parent`, `index`, `source`) changes any path of a
+  built view tree's nodes, in their JSON form, so every ViewNode field is
+  reachable (facts, props, box, kind, traits, children); `parent` and
+  `index` move a node. `ui.CompileOverrides(rules)` compiles once
+  (`Overrides.Apply(root, env)` per frame, `Len`, `Hash`);
+  `ui.ApplyOverrides(root, rules, env)` does both. `when` is an `expr`
+  predicate over the caller's env plus `node` (`id`, `kind`, `scope`,
+  `ref`, `traits`, `facts`, `title`, `path`, `focusable`); `id` also
+  matches synthetic path IDs (`~/0/2`). The input tree is not mutated
+  (copy on write); the rule-set hash is mixed into the `CacheKey` of each
+  changed node and keyed ancestor, so cached subtrees redraw.
+  `ui.Provenance` names the rule source per node ID and path. Nothing
+  changes for an app that does not call it. `ui` may now import `expr`.
 - Overlay placement (`layout/placement.go`): `layout.Box.Placement` and the
   overlay prop `placement` take `center`, `left`, `right`, `top`,
   `bottom` or `opposite` (docked on the side away from the anchor, the
