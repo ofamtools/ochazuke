@@ -236,7 +236,7 @@ func (m *PickerModal) Handle(cmd core.Command) Result {
 		return Result{}
 	}
 	if picked == nil {
-		if input.IsReadlineCommand(cmd.ID) {
+		if picker.EditsQuery(cmd.ID) {
 			m.syncCreateItem()
 		}
 		return Result{Handled: true, Mode: m.Mode()}

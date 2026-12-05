@@ -520,7 +520,7 @@ func natural(n *ViewNode, w int, d string) int {
 	case KindForm:
 		return formHeight(n, iw, d) + cv
 	case KindPicker:
-		return 1 + len(toSlice(n.Props["items"])) + cv
+		return pickerQueryHeight(n, iw) + len(toSlice(n.Props["items"])) + cv
 	case KindTerminal:
 		return max(3, len(ansiLines(n))) + cv
 	case KindProgress:

@@ -115,6 +115,13 @@ type Model struct {
 	RowFilter traits.RowFilter
 	// Source, when set, makes the host the query's matcher (QuerySource).
 	Source *QuerySource
+	// Multiline makes the query line a multi-line input, for a host whose
+	// query can run over several lines: the renderer draws it on as many
+	// rows as it takes (growing the picker), and the node states the
+	// "multiline" fact a newline binding row guards on. Every picker takes
+	// input.newline and keeps pasted line breaks; a single-line picker
+	// draws a line break as ↵.
+	Multiline bool
 
 	// Children makes the picker nested: it returns the level under an item
 	// whose HasChildren is set. picker.drill (and confirm, with
@@ -431,7 +438,7 @@ func (m *Model) HandleCommand(cmd core.Command) (picked *Item, handled bool) {
 		m.SetQuery("")
 		m.Filtering = false
 	default:
-		if cmd.ID == input.CmdInsert || input.IsReadlineCommand(cmd.ID) {
+		if EditsQuery(cmd.ID) {
 			m.line.Sync(m.Query)
 			if changed, _ := m.line.HandleCommand(cmd); changed {
 				m.Query = m.line.Value()
@@ -444,6 +451,12 @@ func (m *Model) HandleCommand(cmd core.Command) (picked *Item, handled bool) {
 		return nil, false
 	}
 	return nil, true
+}
+
+// EditsQuery reports whether a command edits a picker's query line: an
+// insert, a line break (input.newline), or a Readline command.
+func EditsQuery(id string) bool {
+	return id == input.CmdInsert || id == input.CmdNewline || input.IsReadlineCommand(id)
 }
 
 // confirmed is the item a confirm picks: the focused one, else the first
@@ -477,6 +490,7 @@ func (m *Model) hash(f []Item) uint64 {
 	w(itoa(m.ViewportHeight))
 	w(m.Placeholder)
 	w(strconv.FormatBool(m.MultiSelect))
+	w(strconv.FormatBool(m.Multiline))
 	w(m.viewTitle())
 	for _, c := range m.ViewTrail() {
 		w(c.Text() + "|" + c.Command + "|" + itoa(c.Count))
@@ -541,6 +555,7 @@ func (m *Model) props(f []Item, sel int) map[string]any {
 		"matchMode": string(m.mode()),
 		"selected":  sel,
 		"filtering": m.Filtering,
+		"multiline": m.Multiline,
 	}
 	m.viewportProps(p)
 	if m.Placeholder != "" {
@@ -589,6 +604,7 @@ func (m *Model) View(id string) ui.ViewNode {
 	facts["selected"] = sel
 	facts = traits.MergeFacts(facts, m.nestedFacts())
 	facts["multiSelect"] = m.MultiSelect
+	facts["multiline"] = m.Multiline
 	facts["marked"] = len(m.MarkedItems())
 	if focused != nil {
 		facts["focusedId"] = focused.ID

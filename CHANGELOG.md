@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Multi-line picker query line, for any picker whose host asks for it:
+  `picker.Model.Multiline` draws the query on as many rows as it takes
+  (the shared multiline input's wrapping: each line break starts a row, a
+  long line wraps; at most half the picker's height, scrolled to the
+  cursor), grows the picker's measured height, and states `multiline` as a
+  fact and a prop. Every picker takes `input.newline` (`picker.EditsQuery`
+  names the commands that edit the query line; the picker modal routes
+  them alike) and keeps pasted line breaks; a single-line picker draws a
+  line break as `↵`, so a pasted one shows instead of vanishing. The modal
+  package ships the command (`modal.CommandSpecs`) and one row
+  (`modal.BindingRows`): shift+enter in the `text-entry` base mode runs
+  `input.newline` when the focused input states `facts.multiline`.
+
 ## v1.42.0
 
 - `core.Interpolate(v, lookup)` is exported (moved from the keymap's

@@ -2,5 +2,7 @@
   {"scope": "refpicker", "mode": "picker", "keys": ["x"], "command": "refpicker.remove", "hint": "remove",
    "when": "facts.refLevel == \"record\""},
   {"scope": "refpicker", "mode": "picker", "keys": ["X"], "command": "refpicker.clear", "hint": "clear all",
-   "when": "facts.refSelected > 0"}
+   "when": "facts.refSelected > 0"},
+  {"mode": "text-entry", "keys": ["shift+enter"], "command": "input.newline", "hint": "new line",
+   "when": "facts.multiline"}
 ]

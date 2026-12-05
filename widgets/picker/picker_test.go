@@ -317,3 +317,23 @@ func TestStandardSelectCommands(t *testing.T) {
 		t.Fatalf("select.invert left %d marked, want 0", got)
 	}
 }
+
+// input.newline adds a line break to the query (and a paste keeps its
+// own); a picker whose host asks for a multiline query line states it as a
+// fact for the newline binding row and as a prop for the renderer.
+func TestQueryNewline(t *testing.T) {
+	m := New("t", items())
+	m.Multiline = true
+	m.HandleCommand(core.Command{ID: input.CmdInsert, Args: map[string]any{"text": "alpha"}})
+	if _, handled := m.HandleCommand(core.Command{ID: input.CmdNewline}); !handled {
+		t.Fatal("input.newline was not handled")
+	}
+	m.AppendQuery("x\ny")
+	if m.Query != "alpha\nx\ny" {
+		t.Fatalf("query %q", m.Query)
+	}
+	v := m.View("p")
+	if v.Facts["multiline"] != true || v.Props["multiline"] != true {
+		t.Fatalf("facts %v props multiline %v", v.Facts["multiline"], v.Props["multiline"])
+	}
+}
