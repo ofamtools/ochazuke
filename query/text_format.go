@@ -105,12 +105,14 @@ func joinValues(values []string) string {
 }
 
 func quoteValue(v string) string {
-	if v == "" || strings.ContainsAny(v, " ,()\t") {
+	if v == "" || strings.ContainsAny(v, " ,|()\t") {
 		return `"` + strings.ReplaceAll(v, `"`, "") + `"`
 	}
 	return v
 }
 
+// formatKeys writes keys as "a,-b,+c"; a group level that lists values
+// writes them as "field=v1|v2" (sort keys never list values).
 func formatKeys(keys []Key, def string) string {
 	out := make([]string, len(keys))
 	for i, k := range keys {
@@ -121,6 +123,13 @@ func formatKeys(keys []Key, def string) string {
 			out[i] = "-" + k.Field
 		default:
 			out[i] = "+" + k.Field
+		}
+		if len(k.Values) > 0 {
+			vals := make([]string, len(k.Values))
+			for j, v := range k.Values {
+				vals[j] = quoteValue(v)
+			}
+			out[i] += "=" + strings.Join(vals, "|")
 		}
 	}
 	return strings.Join(out, ",")

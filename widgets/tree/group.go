@@ -29,6 +29,9 @@ type shaper struct {
 	defs  map[string]query.FieldDef
 	order query.Compiled // sort and group keys only: never filters
 	seen  map[string]bool
+	// showEmpty draws a level's listed values that no node has as empty
+	// groups (Model.ShowEmptyGroups).
+	showEmpty bool
 }
 
 func (m *Model) newShaper() *shaper {
@@ -38,6 +41,8 @@ func (m *Model) newShaper() *shaper {
 		defs:  query.Fields(defs),
 		order: query.Compile(query.Spec{Sort: m.Spec.Sort, Group: m.Spec.Group}, defs),
 		seen:  map[string]bool{},
+
+		showEmpty: m.ShowEmptyGroups,
 	}
 }
 
@@ -96,9 +101,10 @@ type bucket struct {
 // group wraps ns in virtual group nodes for group level and the levels
 // below it. A level whose field no node in ns has is skipped, so a sibling
 // list with nothing to group by (for example projects above tasks grouped
-// by status) keeps its shape. Groups come in first-seen order, or by key
-// when the level sets a direction; the group of nodes with no value is
-// last.
+// by status) keeps its shape. Groups come in first-seen order, by key when
+// the level sets a direction, or in the listed order when the level lists
+// values (a node with none of them goes to the no-value group); the group
+// of nodes with no value is last.
 func (s *shaper) group(ns []Node, level int, parent string) []Node {
 	if len(ns) == 0 {
 		return ns
@@ -116,19 +122,23 @@ func (s *shaper) group(ns []Node, level int, parent string) []Node {
 	}
 	var buckets []bucket
 	at := map[string]int{}
-	for _, nd := range ns {
-		v := NodeGetter(nd)(key.Field)
-		keys := v.Texts
-		if len(keys) == 0 {
-			keys = []string{""}
+	add := func(k string) int {
+		b, ok := at[k]
+		if !ok {
+			b = len(buckets)
+			at[k] = b
+			buckets = append(buckets, bucket{key: k})
 		}
-		for _, k := range keys {
-			b, ok := at[k]
-			if !ok {
-				b = len(buckets)
-				at[k] = b
-				buckets = append(buckets, bucket{key: k})
-			}
+		return b
+	}
+	if s.showEmpty {
+		for _, v := range key.Values {
+			add(v)
+		}
+	}
+	for _, nd := range ns {
+		for _, k := range key.GroupKeys(NodeGetter(nd)(key.Field).Texts) {
+			b := add(k)
 			buckets[b].nodes = append(buckets[b].nodes, nd)
 		}
 	}
@@ -136,28 +146,16 @@ func (s *shaper) group(ns []Node, level int, parent string) []Node {
 	out := make([]Node, 0, len(buckets))
 	for _, b := range buckets {
 		id := GroupNodeID(key.Field, b.key, parent)
-		out = append(out, s.groupNode(id, key.Field, b.key, len(b.nodes), s.group(b.nodes, level+1, id)))
+		out = append(out, s.groupNode(id, key, b.key, len(b.nodes), s.group(b.nodes, level+1, id)))
 	}
 	return out
 }
 
-// sortBuckets orders buckets by key when the level sets a direction, and
-// moves the no-value bucket last.
+// sortBuckets orders buckets by the level's listed values, or by key when
+// the level sets a direction (query.Key.CompareGroups), and moves the
+// no-value bucket last.
 func (s *shaper) sortBuckets(buckets []bucket, key query.Key) {
-	if key.Dir != "" {
-		by := query.Compile(query.Spec{Sort: []query.Key{{Field: key.Field, Dir: key.Dir}}}, nil)
-		slices.SortStableFunc(buckets, func(a, b bucket) int {
-			ga := func(string) query.Value { return query.Text(a.key) }
-			gb := func(string) query.Value { return query.Text(b.key) }
-			switch {
-			case by.Less(ga, gb):
-				return -1
-			case by.Less(gb, ga):
-				return 1
-			}
-			return 0
-		})
-	}
+	slices.SortStableFunc(buckets, func(a, b bucket) int { return key.CompareGroups(a.key, b.key) })
 	slices.SortStableFunc(buckets, func(a, b bucket) int {
 		return boolOrder(a.key == "") - boolOrder(b.key == "")
 	})
@@ -194,14 +192,16 @@ func rekey(nd Node, suffix string) Node {
 }
 
 // groupNode builds the virtual group node: the value's label (its option
-// label when the field declares one; "none" for no value), the field as
-// meta, a count badge, the query.group row token, and the facts queryGroup,
-// groupField, groupKey and groupItemCount (the nodes directly in it).
-func (s *shaper) groupNode(id, field, key string, count int, kids []Node) Node {
+// label when the field declares one; for no value "none", or "other" when
+// the level lists its values), the field as meta, a count badge, the
+// query.group row token, and the facts queryGroup, groupField, groupKey and
+// groupItemCount (the nodes directly in it).
+func (s *shaper) groupNode(id string, level query.Key, key string, count int, kids []Node) Node {
+	field := level.Field
 	fd := s.defs[field]
 	label := key
 	if key == "" {
-		label = "none"
+		label = level.GroupLabel()
 	}
 	for _, o := range fd.Options {
 		if o.Value == key {

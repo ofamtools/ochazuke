@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Group levels can list their values: `query.Key.Values` (JSON
+  `values`), text form `@group:kind,tag=A|C|G`. The level makes one group
+  per listed value in the listed order (matched ignoring case); an item
+  with none of them goes to the no-value group, drawn last and labelled
+  `other` (`query.OtherGroupLabel`), so nothing is hidden. `FormatText`
+  writes the same form back. `query.Key` now holds a slice and is no
+  longer comparable with `==` (compare with `reflect.DeepEqual`). Helpers:
+  `Key.GroupKeys`, `Key.ValueIndex`, `Key.CompareGroups`,
+  `Key.GroupLabel`. The tree shaper honours it, and
+  `tree.Model.ShowEmptyGroups` (`SetShowEmptyGroups`) draws listed values
+  no node has as empty groups (default off: skipped). Values quoted in the
+  text form now also quote a `|`. Consumers: matomeru (Rich view).
+
 ## v1.44.0
 
 - A tree selection can be read as roots: `tree.Model.SelectionRoots()`

@@ -31,6 +31,9 @@ type QueryState struct {
 	Spec           query.Spec
 	QueryFields    []query.FieldDef
 	GroupPlacement string // GroupPlaceParent ("" means parent) or GroupPlaceRoot
+	// ShowEmptyGroups draws a group level's listed values (query.Key.Values)
+	// that no node has as empty groups; off, they are skipped.
+	ShowEmptyGroups bool
 }
 
 // SetQuerySpec applies spec over fields (nil: derive them from the nodes),
@@ -47,6 +50,13 @@ func (m *Model) SetQuerySpec(spec query.Spec, fields []query.FieldDef) {
 // GroupPlaceRoot) and re-clamps the selection.
 func (m *Model) SetGroupPlacement(placement string) {
 	m.GroupPlacement = placement
+	m.Clamp()
+}
+
+// SetShowEmptyGroups sets whether listed group values with no nodes are
+// drawn as empty groups, and re-clamps the selection.
+func (m *Model) SetShowEmptyGroups(show bool) {
+	m.ShowEmptyGroups = show
 	m.Clamp()
 }
 

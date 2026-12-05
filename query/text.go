@@ -22,6 +22,8 @@ import (
 //	( a | b ) c            OR, groups, AND by adjacency (& also works)
 //	any( a b )  all( a b ) a group whose members join by OR / AND
 //	@sort:priority,-updatedAt   @group:project,+status,-due
+//	@group:kind,tag=A|C|G       a level with listed values: groups A, C,
+//	                            G in that order, then "other"
 //	@mode:fuzzy  @field:title   the text clause's match mode and field
 //	status!=done  status:!done  same as !status:done
 //	prio:P1|P2                  same as prio:P1,P2
@@ -196,7 +198,7 @@ func (p *textParser) setting(w string) bool {
 	case "sort":
 		p.spec.Sort = parseKeys(val, DirAsc)
 	case "group":
-		p.spec.Group = parseKeys(val, "")
+		p.spec.Group = parseGroupKeys(val)
 	case "mode":
 		p.spec.Text.Mode = traits.MatchMode(val)
 	case "field":
@@ -222,6 +224,52 @@ func parseKeys(s, def string) []Key {
 		}
 	}
 	return out
+}
+
+// parseGroupKeys reads group levels: "a,-b,+c" as parseKeys (with no
+// default direction), and a level "field=v1|v2" (or "-field=v1|v2") lists
+// its values. Levels are split at "," outside quotes; a level without "="
+// may also be split at "|", as before.
+func parseGroupKeys(s string) []Key {
+	var out []Key
+	for _, part := range splitOutsideQuotes(s, ',') {
+		field, vals, listed := strings.Cut(part, "=")
+		if !listed {
+			out = append(out, parseKeys(part, "")...)
+			continue
+		}
+		keys := parseKeys(field, "")
+		if len(keys) != 1 {
+			continue
+		}
+		k := keys[0]
+		for _, v := range splitValues(vals) {
+			k.Values = append(k.Values, unquote(v))
+		}
+		out = append(out, k)
+	}
+	return out
+}
+
+// splitOutsideQuotes splits s at sep where sep is outside "quotes"; quotes
+// stay in the parts.
+func splitOutsideQuotes(s string, sep rune) []string {
+	var out []string
+	var cur strings.Builder
+	inQuote := false
+	for _, r := range s {
+		switch {
+		case r == '"':
+			inQuote = !inQuote
+			cur.WriteRune(r)
+		case r == sep && !inQuote:
+			out = append(out, cur.String())
+			cur.Reset()
+		default:
+			cur.WriteRune(r)
+		}
+	}
+	return append(out, cur.String())
 }
 
 // clauseOperators, longest first, with how each reads its value.

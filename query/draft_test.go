@@ -2,7 +2,7 @@ package query
 
 import (
 	"path/filepath"
-	"slices"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -102,7 +102,7 @@ func TestDraftMultiKeySortAndNestedGroups(t *testing.T) {
 	}
 	d.SelectField("kind")
 	d.SelectField("workStatus")
-	if !slices.Equal(d.Query.Group, []Key{{Field: "kind"}, {Field: "workStatus"}}) {
+	if !reflect.DeepEqual(d.Query.Group, []Key{{Field: "kind"}, {Field: "workStatus"}}) {
 		t.Fatalf("nested groups = %+v", d.Query.Group)
 	}
 	d.SetMode(ModeSort)
@@ -111,7 +111,7 @@ func TestDraftMultiKeySortAndNestedGroups(t *testing.T) {
 	d.SelectField("due")
 	d.SelectField("workStatus") // a group field: orders the groups
 	want := []Key{{Field: "workStatus", Dir: DirAsc}, {Field: "priority", Dir: DirAsc}, {Field: "due", Dir: DirDesc}}
-	if got := d.Query.SortKeys(); !slices.Equal(got, want) {
+	if got := d.Query.SortKeys(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("sort keys = %+v, want %+v", got, want)
 	}
 	d.SelectField("priority")
@@ -121,7 +121,7 @@ func TestDraftMultiKeySortAndNestedGroups(t *testing.T) {
 	}
 	d.SetMode(ModeGroup)
 	d.SelectField("kind")
-	if !slices.Equal(d.Query.Group, []Key{{Field: "workStatus", Dir: DirAsc}}) {
+	if !reflect.DeepEqual(d.Query.Group, []Key{{Field: "workStatus", Dir: DirAsc}}) {
 		t.Fatalf("removing a level: %+v", d.Query.Group)
 	}
 }

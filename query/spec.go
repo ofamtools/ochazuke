@@ -92,10 +92,14 @@ type TextClause struct {
 	Field string           `json:"field,omitempty"` // "" = any field
 }
 
-// Key is one sort key or group level.
+// Key is one sort key or group level. Values, on a group level, lists the
+// values that get a group of their own, in that order; an item with none
+// of them goes to the level's no-value group ("other"), so nothing is
+// hidden. Sort keys ignore it.
 type Key struct {
-	Field string `json:"field"`
-	Dir   string `json:"dir,omitempty"` // DirAsc, DirDesc, or "" (groups: first-seen order)
+	Field  string   `json:"field"`
+	Dir    string   `json:"dir,omitempty"`    // DirAsc, DirDesc, or "" (groups: first-seen order)
+	Values []string `json:"values,omitempty"` // group levels: the listed values, in order
 }
 
 // Desc reports whether the key orders descending.
@@ -119,8 +123,20 @@ func (q Spec) Clone() Spec {
 		tok.Values = slices.Clone(tok.Values)
 		out.Tokens = append(out.Tokens, tok)
 	}
-	out.Sort = slices.Clone(q.Sort)
-	out.Group = slices.Clone(q.Group)
+	out.Sort = cloneKeys(q.Sort)
+	out.Group = cloneKeys(q.Group)
+	return out
+}
+
+func cloneKeys(keys []Key) []Key {
+	if keys == nil {
+		return nil
+	}
+	out := make([]Key, len(keys))
+	for i, k := range keys {
+		k.Values = slices.Clone(k.Values)
+		out[i] = k
+	}
 	return out
 }
 
