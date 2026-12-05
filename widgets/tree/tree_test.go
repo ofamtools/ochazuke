@@ -77,6 +77,27 @@ func TestFlattenAndGapTopLevelSpacerMath(t *testing.T) {
 			t.Errorf("without gaps: row %s VisualRow = %d, want %d", r.ID, r.VisualRow, i)
 		}
 	}
+
+	// GapBranches: a spacer before a section and after one, between
+	// siblings; the renderer draws each row on the visual row the widget
+	// counts (motion spans and scroll read VisualRow).
+	m.GapBranches, m.GuideStyle = true, ui.GuideBar
+	// 0: a, 1: a1, (2), 3: a2, 4: a2a, (5), 6: b, 7: b1, (8), 9: c
+	wantVis = map[string]int{"a": 0, "a1": 1, "a2": 3, "a2a": 4, "b": 6, "b1": 7, "c": 9}
+	m.PageSize = 20
+	fr, _ := ui.Render(m.View("t"), ui.DefaultDarkTheme(), "t", 40, 12)
+	lines := strings.Split(stripANSI(fr.ANSI), "\n")
+	for _, r := range m.Flatten() {
+		if r.VisualRow != wantVis[r.ID] {
+			t.Errorf("gapBranches: row %s VisualRow = %d, want %d", r.ID, r.VisualRow, wantVis[r.ID])
+		}
+		if !strings.Contains(lines[r.VisualRow], r.Node.Label) {
+			t.Errorf("gapBranches: rendered line %d = %q, want row %s", r.VisualRow, lines[r.VisualRow], r.ID)
+		}
+	}
+	if m.View("t").Props["guideStyle"] != ui.GuideBar || m.View("t").Props["gapBranches"] != true {
+		t.Errorf("View props = %v", m.View("t").Props)
+	}
 }
 
 func TestScrollOffAndScrollAcrossSpacers(t *testing.T) {

@@ -54,6 +54,7 @@ type treeRow struct {
 	spacer     bool
 	prefix     string
 	prefixW    int
+	rails      []string // bar guides: the tone of each rail (outline_rail.go)
 	marker     string
 	gutterCols int // fixed gutter column count of the tree, 0 when the gutter is off
 	gutters    []GutterCell
@@ -78,8 +79,7 @@ type treeRow struct {
 
 func treeRows(n *ViewNode) []treeRow {
 	nodes, _ := propDecode[[]TreeNode](n, "nodes")
-	guides := n.propBoolDefault("guides", true)
-	gapTop := n.propBool("gapTopLevel")
+	look := treeLookOf(n)
 	gutterCols := treeGutterCols(n, nodes)
 	rowRuns := treeLabelRuns(n)
 	var out []treeRow
@@ -87,24 +87,11 @@ func treeRows(n *ViewNode) []treeRow {
 	var walk func(ns []TreeNode, depth int, cont string)
 	walk = func(ns []TreeNode, depth int, cont string) {
 		for i, nd := range ns {
-			if gapTop && depth == 0 && i > 0 {
-				out = append(out, treeRow{itemIdx: -1, spacer: true})
+			prefix, prefixW, rails := look.prefix(depth, i == len(ns)-1, cont)
+			if i > 0 && TreeGapBefore(look.gapTop, look.gapBranches, depth, i, len(nd.Children) > 0, len(ns[i-1].Children) > 0) {
+				out = append(out, treeRow{itemIdx: -1, spacer: true, rails: rails})
 			}
 			last := i == len(ns)-1
-			prefix := ""
-			prefixW := 0
-			switch {
-			case depth == 0:
-			case guides && last:
-				prefix = cont + "└─ "
-				prefixW = 3 * depth
-			case guides:
-				prefix = cont + "├─ "
-				prefixW = 3 * depth
-			default:
-				prefix = spaces(2 * depth)
-				prefixW = 2 * depth
-			}
 			exp := nd.Expanded == nil || *nd.Expanded
 			marker := "· "
 			if len(nd.Children) > 0 {
@@ -122,6 +109,7 @@ func treeRows(n *ViewNode) []treeRow {
 				itemIdx:    itemIdx,
 				prefix:     prefix,
 				prefixW:    prefixW,
+				rails:      rails,
 				marker:     marker,
 				gutterCols: gutterCols,
 				gutters:    treeNodeGutters(&nd),
@@ -143,6 +131,9 @@ func treeRows(n *ViewNode) []treeRow {
 				editValue:  nd.EditValue,
 				editCursor: nd.EditCursor,
 			})
+			if len(nd.Children) > 0 {
+				look.branch(&out[len(out)-1], depth)
+			}
 			itemIdx++
 			if len(nd.Children) > 0 && exp {
 				next := cont
@@ -319,7 +310,7 @@ func (c *ctx) paintTreeGutter(r *treeRow, cellTS func(tone string) ToneStyle, pa
 
 func (c *ctx) renderTreeRowLines(rn *rnode, r treeRow, selected, visual, wrap bool, w int) (lines []string, curX, curLine int, hasCur bool) {
 	if r.spacer {
-		return []string{""}, 0, 0, false
+		return []string{c.st.paintRails(r.rails, "")}, 0, 0, false
 	}
 	gutterW := treeGutterW(&r)
 	if r.editing {
@@ -330,7 +321,7 @@ func (c *ctx) renderTreeRowLines(rn *rnode, r treeRow, selected, visual, wrap bo
 		gutterLead := c.paintTreeGutter(&r,
 			func(tone string) ToneStyle { return c.st.tone(toneOr(tone, "muted")) },
 			func(s string) string { return s })
-		styledLead := gutterLead + c.st.t("border", r.prefix) + c.st.t("accent", r.marker) + c.st.t("muted", r.editPrefix)
+		styledLead := gutterLead + c.paintTreePrefix(&r, c.st.tone("border"), "") + c.st.t("accent", r.marker) + c.st.t("muted", r.editPrefix)
 		if wrap || strings.Contains(r.editValue, "\n") {
 			avail := max(1, w-leadW)
 			rs := []rune(fieldTextMultiline(r.editValue))
@@ -490,9 +481,7 @@ func (c *ctx) renderTreeRowLines(rn *rnode, r treeRow, selected, visual, wrap bo
 				return ts
 			},
 			func(s string) string { return c.st.paint(s, selPadTS) }))
-		if r.prefix != "" {
-			sb.WriteString(c.st.paint(r.prefix, selPadTS))
-		}
+		sb.WriteString(c.paintTreePrefix(&r, selPadTS, ""))
 		if r.marker != "" {
 			sb.WriteString(c.st.paint(r.marker, selPadTS))
 		}
@@ -578,9 +567,7 @@ func (c *ctx) renderTreeRowLines(rn *rnode, r treeRow, selected, visual, wrap bo
 	sb.WriteString(c.paintTreeGutter(&r,
 		func(tone string) ToneStyle { return withBg(c.st.tone(toneOr(tone, "muted")), rowTS.Bg) },
 		func(s string) string { return c.st.paint(s, padTS) }))
-	if r.prefix != "" {
-		sb.WriteString(c.st.paint(r.prefix, withBg(c.st.tone("border"), rowTS.Bg)))
-	}
+	sb.WriteString(c.paintTreePrefix(&r, withBg(c.st.tone("border"), rowTS.Bg), rowTS.Bg))
 	if r.marker != "" {
 		markerTone := "accent"
 		if !r.hasKids {

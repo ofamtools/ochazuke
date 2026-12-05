@@ -96,3 +96,31 @@ func TestMarkdownActiveLinkAndActiveCheckboxHighlight(t *testing.T) {
 		t.Fatalf("unfocused KindMarkdown must not paint selected bg: %q", fUnfocused.ANSI)
 	}
 }
+
+// TestMarkdownHeadingLayout covers headings 4-6 in their own tones and
+// headingLayout outline: each section's lines on the rails of its depth.
+func TestMarkdownHeadingLayout(t *testing.T) {
+	th := DefaultDarkTheme()
+	src := "# One\ntext1\n## Two\ntext2\n#### Four\ntext4"
+	plain := func(lines []string) string {
+		out := make([]string, len(lines))
+		for i, ln := range lines {
+			out[i] = strings.TrimRight(stripANSI(ln), " ")
+		}
+		return strings.Join(out, "\n")
+	}
+	flat := mdLinesWith(newStyler(th), src, 16, mdRenderOpts{activeLink: -1, activeCheck: -1})
+	if want := "One\n────────────────\ntext1\n\nTwo\ntext2\n\nFour\ntext4"; plain(flat) != want {
+		t.Errorf("flat:\n%s\nwant:\n%s", plain(flat), want)
+	}
+	if !strings.Contains(strings.Join(flat, "\n"), th.SGR("heading.4")+"Four") {
+		t.Errorf("H4 is not drawn in heading.4")
+	}
+	outline := mdLinesWith(newStyler(th), src, 16, mdRenderOpts{activeLink: -1, activeCheck: -1, outline: true})
+	if want := "One\n────────────────\n│ text1\n│\n│ Two\n│ │ text2\n│ │ │\n│ │ │ Four\n│ │ │ │ text4"; plain(outline) != want {
+		t.Errorf("outline:\n%s\nwant:\n%s", plain(outline), want)
+	}
+	if !strings.Contains(outline[len(outline)-1], th.SGR("heading.4")+railGlyph) {
+		t.Errorf("the H4 section's rail is not in heading.4: %q", outline[len(outline)-1])
+	}
+}

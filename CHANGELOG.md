@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Heading look by depth, for trees and Markdown (one painter,
+  `ui/outline_rail.go`). New `ui.KindTree` props: `guideStyle`
+  (`branch` = today's `├─ └─`, `bar` = one rail `│ ` per enclosing branch
+  in that branch's tone, `none`; unset follows `guides`), `branchTones`
+  (a tone per depth for rows with children, replacing their tone and row
+  token; the rails take the same tones), `branchGlyphs` (a glyph per depth
+  replacing their icon) and `gapBranches` (a blank row before and after a
+  section between siblings). The tree widget carries them as
+  `Model.GuideStyle`, `BranchTones`, `BranchGlyphs` and `GapBranches`; its
+  row math, motion spans and render cache count the new spacers through
+  the shared `ui.TreeGapBefore`. New `ui.KindMarkdown` prop
+  `headingLayout`: `flat` (default, today's look) or `outline` (each
+  section's content indented on rails in the heading tones). Markdown
+  headings 4 to 6 now draw in new tokens `heading.4`, `heading.5` and
+  `heading.6` (defined in every preset, with token defaults for other
+  themes) instead of `heading.3`; a theme can set them back. Every new
+  prop defaults to today's look. Consumers: matomeru (Rich view); other
+  apps change nothing.
 - Group levels can list their values: `query.Key.Values` (JSON
   `values`), text form `@group:kind,tag=A|C|G`. The level makes one group
   per listed value in the listed order (matched ignoring case); an item

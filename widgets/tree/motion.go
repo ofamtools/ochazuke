@@ -17,8 +17,8 @@ var motionKinds = map[string]bool{traits.ObjectBlock: true, traits.ObjectParent:
 // MotionNodes returns one traits.MotionNode per visible row (Flatten order,
 // which is drawing order). Every row carries block=<id of its top-level
 // ancestor row> and, below the top level, parent=<parent id>; a draft row's
-// ID is "draft:<index>". Span.Y is the visual row (GapTopLevel spacers
-// counted).
+// ID is "draft:<index>". Span.Y is the visual row (GapTopLevel and
+// GapBranches spacers counted).
 func (m *Model) MotionNodes() []traits.MotionNode {
 	return rowMotionNodes(m.Flatten())
 }
