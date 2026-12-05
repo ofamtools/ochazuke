@@ -2,18 +2,21 @@
   "vstack": {
     "description": "Vertical stack: children top to bottom, sized by their box constraints and flex weights.",
     "traits": [],
+    "note": "lays children out; its children declare their own traits",
     "facts": [],
     "props": []
   },
   "hstack": {
     "description": "Horizontal stack: children left to right, sized by their box constraints and flex weights.",
     "traits": [],
+    "note": "lays children out; its children declare their own traits",
     "facts": [],
     "props": []
   },
   "split": {
     "description": "Two panes divided by a ratio; the first child takes the ratio of the space.",
     "traits": [],
+    "note": "lays two panes out; each pane declares its own traits",
     "facts": [],
     "props": [
       {
@@ -26,12 +29,14 @@
   "grid": {
     "description": "Grid of children in columns, from an explicit column count or a minimum column width; cards in one row share the tallest height.",
     "traits": [],
+    "note": "lays cards out; focus moves between the cards by the layout's spatial order",
     "facts": [],
     "props": []
   },
   "tabs": {
     "description": "Tab strip over children; only the active child is drawn.",
     "traits": [],
+    "note": "shows its active child, which declares its own traits; tab switching is a command",
     "facts": [],
     "props": [
       {
@@ -44,6 +49,7 @@
   "panel": {
     "description": "Bordered container with a title and badges that stacks its children.",
     "traits": [],
+    "note": "a frame around its children, which declare their own traits",
     "facts": [],
     "props": []
   },
@@ -95,6 +101,7 @@
   "overlay": {
     "description": "Modal box drawn over the page, sized by percentage or fixed box, with a border, title and badges.",
     "traits": [],
+    "note": "a frame over the page; the modal hosting it owns its keys",
     "facts": [],
     "props": [
       {
@@ -122,6 +129,7 @@
   "card": {
     "description": "Titled, badged block with an optional summary and a footer of action hints; its border style follows the density.",
     "traits": [],
+    "note": "a block of content; a focusable card is moved to by the layout's spatial order",
     "facts": [],
     "props": [
       {
