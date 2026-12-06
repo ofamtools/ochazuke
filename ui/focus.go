@@ -12,15 +12,13 @@ type FocusNode struct {
 // in drawing order, each with its focus region. A region starts at a node
 // whose ID is in regionRoots or whose "focusRegion" fact is true.
 //
-// The focus is trapped by the topmost isolation boundary (the last one in
-// drawing order, see Isolates) that holds a focusable node: only nodes inside
-// it are returned, so nothing behind an open overlay can take the focus. A
-// boundary with nothing focusable in it (a toast, a hint list) traps
-// nothing. With no trapping boundary, every focusable node outside the
-// boundaries is returned.
+// The focus is trapped by the topmost trapping isolation boundary (see
+// FocusTrap): only nodes inside it are returned, so nothing behind an open
+// overlay can take the focus. With no trapping boundary, every focusable
+// node outside the boundaries is returned.
 func Focusables(root ViewNode, regionRoots []string) []FocusNode {
 	var out []FocusNode
-	if trap := focusTrap(&root); trap != nil {
+	if trap := FocusTrap(&root); trap != nil {
 		collectFocusables(trap, trap, "", regionRoots, &out)
 		return out
 	}
@@ -28,15 +26,25 @@ func Focusables(root ViewNode, regionRoots []string) []FocusNode {
 	return out
 }
 
-// focusTrap returns the last isolation boundary in drawing order that holds
-// a focusable node, or nil.
-func focusTrap(n *ViewNode) *ViewNode {
+// FactTrapFocus is the node fact that makes an isolation boundary trap the
+// focus even when it holds nothing focusable (a modal showing only text):
+// the focus then rests on the boundary itself, never on what lies behind it.
+const FactTrapFocus = "trapFocus"
+
+// FocusTrap returns the topmost trapping isolation boundary in n's tree:
+// the last boundary in drawing order (see Isolates) that holds a focusable
+// node or sets the FactTrapFocus fact, or nil. A boundary with neither (a
+// toast, a hint list) traps nothing. It is the one rule for where the focus
+// may be: Focusables, KeepFocusInTrap, the Shell and, through the solved
+// layout (layout.Solved.Trap), the engine's focus commands and mouse all
+// use it.
+func FocusTrap(n *ViewNode) *ViewNode {
 	for i := len(n.Children) - 1; i >= 0; i-- {
-		if trap := focusTrap(&n.Children[i]); trap != nil {
+		if trap := FocusTrap(&n.Children[i]); trap != nil {
 			return trap
 		}
 	}
-	if n.Isolates() && hasFocusable(n) {
+	if n.Isolates() && (n.Facts[FactTrapFocus] == true || hasFocusable(n)) {
 		return n
 	}
 	return nil

@@ -90,7 +90,8 @@ func (st *Stack) IDs() []string {
 
 // Push adds m on top of the stack and appends its core.Frame to s.Modals.
 // If a modal with the same ID already exists, the old modal is removed after
-// calling old.OnClose(CloseCancel) before pushing m.
+// calling old.OnClose(CloseCancel) before pushing m. Every modal frame is
+// then re-synced from its modal (Sync).
 func (st *Stack) Push(s core.State, m Modal) core.State {
 	if st == nil || m == nil {
 		return s
@@ -104,18 +105,11 @@ func (st *Stack) Push(s core.State, m Modal) core.State {
 	}
 	st.applyStored(m)
 	st.modals = append(st.modals, m)
-	frame := core.Frame{
-		ID:      id,
-		Kind:    core.FrameModal,
-		FocusID: m.FocusID(),
-		Mode:    m.Mode(),
-	}
-	s.Modals = append(slices.Clone(s.Modals), frame)
-	return s
+	return st.Sync(s)
 }
 
 // Pop removes the top modal, removes its frame from s.Modals, and calls
-// OnClose(reason).
+// OnClose(reason). The revealed modal's frame is re-synced (Sync).
 func (st *Stack) Pop(s core.State, reason CloseReason) (core.State, Modal) {
 	if st == nil || len(st.modals) == 0 {
 		return s, nil
@@ -125,11 +119,11 @@ func (st *Stack) Pop(s core.State, reason CloseReason) (core.State, Modal) {
 	st.modals = st.modals[:last]
 	s = removeModalFrame(s, top.ID())
 	top.OnClose(reason)
-	return s, top
+	return st.Sync(s), top
 }
 
 // Close removes the modal with the given ID, removes its frame from s.Modals,
-// and calls OnClose(reason).
+// and calls OnClose(reason). The remaining frames are re-synced (Sync).
 func (st *Stack) Close(s core.State, id string, reason CloseReason) (core.State, Modal) {
 	if st == nil || id == "" {
 		return s, nil
@@ -142,7 +136,7 @@ func (st *Stack) Close(s core.State, id string, reason CloseReason) (core.State,
 	st.modals = slices.Delete(st.modals, idx, idx+1)
 	s = removeModalFrame(s, id)
 	removed.OnClose(reason)
-	return s, removed
+	return st.Sync(s), removed
 }
 
 // DropAll clears every modal from the stack, clears s.Modals, and invokes
@@ -163,8 +157,9 @@ func (st *Stack) DropAll(s core.State) core.State {
 // ApplyResult transitions the stack and core.State according to res:
 //  1. If res.Close, pops the top modal with res.CloseReason.
 //  2. If res.Push != nil, pushes res.Push.
-//  3. Otherwise, synchronizes the top frame's Mode and FocusID from
-//     res.Mode/res.FocusID (falling back to top.Mode()/top.FocusID()).
+//  3. Every modal frame is re-synced from its modal (Sync); when the
+//     result neither closed nor pushed, res.Mode and res.FocusID, when set,
+//     then override the top frame's.
 func (st *Stack) ApplyResult(s core.State, res Result) core.State {
 	if res.Close {
 		s, _ = st.Pop(s, res.CloseReason)
@@ -172,41 +167,84 @@ func (st *Stack) ApplyResult(s core.State, res Result) core.State {
 	if res.Push != nil {
 		return st.Push(s, res.Push)
 	}
+	s = st.Sync(s)
 	if res.Close {
 		return s
 	}
-	return st.syncTopFrame(s, res.Mode, res.FocusID)
+	return st.overrideTop(s, res.Mode, res.FocusID)
 }
 
-// SyncFrame updates the top core.Frame in s.Modals to match the top modal's
-// current Mode and FocusID.
+// SyncFrame re-syncs the modal frames from the stack; it is Sync, kept
+// under its first name.
 func (st *Stack) SyncFrame(s core.State) core.State {
-	return st.syncTopFrame(s, "", "")
+	return st.Sync(s)
 }
 
-func (st *Stack) syncTopFrame(s core.State, modeOverride, focusOverride string) core.State {
+// Sync makes the stack the one source of truth for the modal frames: it
+// rewrites s.Modals so the frames of the stack's modals come last, in stack
+// order, each with its modal's Mode() and FocusID() (a frame's Data is
+// kept). Frames of s.Modals that no stack modal owns (opened with the core
+// modal.open command) stay first, in their order. The stack's Push, Pop,
+// Close and ApplyResult call it; a host calls it after anything that may
+// change a modal's focus or mode outside them (a draw that settles a
+// ContentModal's focus, a settle step). It returns s unchanged when every
+// frame already matches.
+func (st *Stack) Sync(s core.State) core.State {
+	if st == nil {
+		return s
+	}
+	own := make(map[string]core.Frame, len(st.modals))
+	var out []core.Frame
+	for _, f := range s.Modals {
+		if st.indexOf(f.ID) >= 0 {
+			own[f.ID] = f
+			continue
+		}
+		out = append(out, f)
+	}
+	for _, m := range st.modals {
+		f, ok := own[m.ID()]
+		if !ok {
+			f = core.Frame{ID: m.ID(), Kind: core.FrameModal}
+		}
+		f.Mode, f.FocusID = m.Mode(), m.FocusID()
+		out = append(out, f)
+	}
+	if sameFrames(s.Modals, out) {
+		return s
+	}
+	s.Modals = out
+	return s
+}
+
+// sameFrames reports whether a and b hold the same frames in the same order
+// (Data is carried over by Sync, so it is not compared).
+func sameFrames(a, b []core.Frame) bool {
+	return slices.EqualFunc(a, b, func(x, y core.Frame) bool {
+		return x.ID == y.ID && x.Kind == y.Kind && x.Mode == y.Mode && x.FocusID == y.FocusID
+	})
+}
+
+// overrideTop writes mode and focusID, when set, into the top frame when it
+// is the top modal's.
+func (st *Stack) overrideTop(s core.State, mode, focusID string) core.State {
 	top := st.Top()
-	if top == nil || len(s.Modals) == 0 {
+	n := len(s.Modals)
+	if top == nil || n == 0 || s.Modals[n-1].ID != top.ID() || (mode == "" && focusID == "") {
 		return s
 	}
-	idx := len(s.Modals) - 1
-	if s.Modals[idx].ID != top.ID() {
-		return s
+	f := s.Modals[n-1]
+	if mode != "" {
+		f.Mode = mode
 	}
-	mode := modeOverride
-	if mode == "" {
-		mode = top.Mode()
+	if focusID != "" {
+		f.FocusID = focusID
 	}
-	focusID := focusOverride
-	if focusID == "" {
-		focusID = top.FocusID()
-	}
-	if s.Modals[idx].Mode == mode && s.Modals[idx].FocusID == focusID {
+	if f.Mode == s.Modals[n-1].Mode && f.FocusID == s.Modals[n-1].FocusID {
 		return s
 	}
 	s.Modals = slices.Clone(s.Modals)
-	s.Modals[idx].Mode = mode
-	s.Modals[idx].FocusID = focusID
+	s.Modals[n-1] = f
 	return s
 }
 

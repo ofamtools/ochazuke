@@ -40,3 +40,29 @@ func (sh *Shell) removedFocusNeighbor(tree ui.ViewNode, prevOrder, order []strin
 	}
 	return "", false
 }
+
+// keepFocusInTrap applies the one focus rule (ui.KeepFocusInTrap) to the
+// active frame over tree: when a focus trap (the topmost open overlay) is
+// drawn and the frame's focus lies outside it, the focus returns to the last
+// focus the trap held (TrapFocus), else to its first focusable node. The
+// Shell runs it before it builds the context chain and after each frame is
+// drawn, so the chain, the facts and every focus-resolved handler belong to
+// the top overlay whichever handler or posted function moved the focus. It
+// reports whether the focus moved.
+func (sh *Shell) keepFocusInTrap(tree ui.ViewNode) bool {
+	trap := ui.FocusTrap(&tree)
+	if trap == nil {
+		return false
+	}
+	f := sh.State.ActiveFrame()
+	next, moved := ui.KeepFocusInTrap(tree, f.FocusID, sh.TrapFocus[trap.ID])
+	if moved {
+		f.FocusID = next
+		sh.State = sh.State.WithActiveFrame(f)
+	}
+	if sh.TrapFocus == nil {
+		sh.TrapFocus = map[string]string{}
+	}
+	sh.TrapFocus[trap.ID] = next
+	return moved
+}

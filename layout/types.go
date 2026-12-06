@@ -105,6 +105,9 @@ type Solved struct {
 	// inside that node (tables, trees, forms, pickers), so a row is as
 	// addressable on screen as a node. Filled by ui.Render, not by Solve.
 	Items map[string]ItemSet
+	// Trap is the topmost isolation boundary that holds the focus this
+	// frame (see FocusTrap). Filled by ui.Render, not by Solve.
+	Trap FocusTrap
 
 	// hits records visible non-empty-ID nodes in painter's order (base DFS
 	// followed by overlays bottom-to-top) for HitTest reverse traversal.

@@ -158,6 +158,12 @@ const (
 	CmdLayerPop   = "layer.pop"
 	CmdCountPush  = "count.push"
 	CmdAppQuit    = "app.quit"
+
+	// CmdPointerOutside reports a mouse press behind the focus trap (the
+	// topmost open overlay): the engine sends it instead of moving the
+	// focus there. Args: trap (the trap's node ID), id (the node hit), x,
+	// y, button. The built-in handler does nothing.
+	CmdPointerOutside = "pointer.outside"
 )
 
 func str(name string, required bool, desc string) ParamSpec {
@@ -185,6 +191,7 @@ func BuiltinSpecs() []CommandSpec {
 		{ID: CmdLayerPop, Description: "Pop the active key layer"},
 		{ID: CmdCountPush, Description: "Append a digit to the pending count", Params: []ParamSpec{{Name: "digit", Type: ParamInt, Required: true}}},
 		{ID: CmdAppQuit, Description: "Quit the application"},
+		{ID: CmdPointerOutside, Description: "A mouse press behind the topmost open overlay (does nothing by default)", Params: []ParamSpec{str("trap", false, "trap node ID"), str("id", false, "node hit"), {Name: "x", Type: ParamInt}, {Name: "y", Type: ParamInt}, str("button", false, "mouse button")}},
 	}
 }
 

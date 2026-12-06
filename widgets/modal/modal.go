@@ -153,13 +153,8 @@ func Overlay(spec OverlaySpec) ui.ViewNode {
 		setProp("anchorId", spec.AnchorID)
 	}
 
-	facts := collectChildFacts(nil, spec.Children)
-	if len(spec.Facts) > 0 {
-		if facts == nil {
-			facts = make(map[string]any, len(spec.Facts))
-		}
-		maps.Copy(facts, spec.Facts)
-	}
+	facts := trapFacts(collectChildFacts(nil, spec.Children))
+	maps.Copy(facts, spec.Facts)
 
 	var ref *core.Ref
 	if spec.Ref != nil {
@@ -179,6 +174,17 @@ func Overlay(spec OverlaySpec) ui.ViewNode {
 		Props:    props,
 		Children: spec.Children,
 	}
+}
+
+// trapFacts returns facts (a new map when nil) with ui.FactTrapFocus set:
+// every modal overlay traps the focus, also when its content holds nothing
+// focusable, so the focus never rests on a modal under it or on the page.
+func trapFacts(facts map[string]any) map[string]any {
+	if facts == nil {
+		facts = map[string]any{}
+	}
+	facts[ui.FactTrapFocus] = true
+	return facts
 }
 
 func collectChildFacts(dst map[string]any, nodes []ui.ViewNode) map[string]any {

@@ -66,6 +66,10 @@ type Shell struct {
 	// previous frame's focus order (the next surviving one, else the previous
 	// one); see focus_repair.go.
 	KeepRemovedFocus bool
+	// TrapFocus remembers, per focus trap (the topmost open overlay, keyed
+	// by its node ID), the last focus held inside it, so a focus pulled out
+	// of the trap returns where it was (see keepFocusInTrap).
+	TrapFocus map[string]string
 
 	// Observability: the last step, and how many real renders have run.
 	LastTrace   core.StepTrace
@@ -258,12 +262,9 @@ func (sh *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		sh.recordInput(ev)
 	}
 
+	chain := sh.inputChain()
 	prevState := sh.State
 	prevDirty := sh.dirty
-	var chain []core.ContextFrame
-	if sh.ViewFn != nil {
-		chain = ui.ContextChain(sh.ViewFn(sh.State), sh.State.ActiveFrame().FocusID, sh.facts())
-	}
 	t0 := time.Now()
 	res := sh.Engine.Step(sh.State, chain, ev)
 	sh.Stats.StepUS = time.Since(t0).Microseconds()
@@ -290,6 +291,18 @@ func (sh *Shell) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmds := sh.perform(res.Effects)
 	cmds = sh.finishRender(ev, prevState, prevDirty, res, cmds)
 	return sh, tea.Batch(cmds...)
+}
+
+// inputChain builds the context chain the next event resolves against,
+// after the focus is kept inside the focus trap (keepFocusInTrap), so the
+// chain always starts inside the topmost open overlay.
+func (sh *Shell) inputChain() []core.ContextFrame {
+	if sh.ViewFn == nil {
+		return nil
+	}
+	tree := sh.ViewFn(sh.State)
+	sh.keepFocusInTrap(tree)
+	return ui.ContextChain(tree, sh.State.ActiveFrame().FocusID, sh.facts())
 }
 
 func inputStateUnchanged(a, b core.InputState) bool {
@@ -382,11 +395,15 @@ func (sh *Shell) render() {
 		}
 		prevOrder := sh.State.Layout.FocusOrder
 		fr, solved := sh.Renderer.Render(tree, sh.Theme, sh.State.ActiveFrame().FocusID, sh.W, sh.H)
+		moved := false
 		if next, ok := sh.removedFocusNeighbor(tree, prevOrder, solved.FocusOrder); ok {
 			f := sh.State.ActiveFrame()
 			f.FocusID = next
 			sh.State = sh.State.WithActiveFrame(f)
-			fr, solved = sh.Renderer.Render(tree, sh.Theme, next, sh.W, sh.H)
+			moved = true
+		}
+		if sh.keepFocusInTrap(tree) || moved {
+			fr, solved = sh.Renderer.Render(tree, sh.Theme, sh.State.ActiveFrame().FocusID, sh.W, sh.H)
 		}
 		if sh.Decorate != nil {
 			fr = sh.Decorate(fr, solved)

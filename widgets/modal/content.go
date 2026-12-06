@@ -223,7 +223,8 @@ func (m *ContentModal) overlay(w, h int) ui.ViewNode {
 	}.WithDefaults(kindFrame(KindContent)).Overlay(kids...)
 	// The overlay carries only its own facts: each content node keeps its
 	// facts on its own context frame.
-	ov.Facts = maps.Clone(m.spec.Facts)
+	ov.Facts = trapFacts(nil)
+	maps.Copy(ov.Facts, m.spec.Facts)
 	return ov
 }
 

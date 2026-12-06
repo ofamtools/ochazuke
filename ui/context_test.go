@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -442,9 +443,33 @@ func TestContextChainStopsAtIsolationBoundary(t *testing.T) {
 			t.Errorf("%s: app frame = %+v", tc.name, last)
 		}
 	}
-	// Outside the boundary the page chain is unchanged.
+	// Outside the boundary the page chain is unchanged, but a focus there is
+	// never kept while the boundary traps: it returns inside.
 	if got, want := scopes(ContextChain(page(cases[0].boundary), "index", nil)), []string{"index", "trait.nav", "trait.scroll", "trait.filter", "page", "trait.scroll", "trait.ref", "app"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("background focus chain = %v, want %v", got, want)
+	}
+	if got, moved := KeepFocusInTrap(page(cases[0].boundary), "index", ""); got != "rows" || !moved {
+		t.Errorf("KeepFocusInTrap(background focus) = %q, %v; want rows, true", got, moved)
+	}
+
+	// Stacked boundaries: the chain belongs to the TOP one, whichever lower
+	// boundary the focus was left in, and a top boundary with nothing
+	// focusable traps through its trapFocus fact.
+	lower := ViewNode{Kind: KindOverlay, ID: "low", Scope: "low", Children: []ViewNode{{Kind: KindInput, ID: "low.in", Focusable: true}}}
+	tops := []ViewNode{
+		{Kind: KindOverlay, ID: "top", Scope: "top", Children: []ViewNode{{Kind: KindInput, ID: "top.in", Focusable: true}}},
+		{Kind: KindOverlay, ID: "top", Scope: "top", Facts: map[string]any{FactTrapFocus: true}, Children: []ViewNode{{Kind: KindText, ID: "top.text"}}},
+	}
+	for _, top := range tops {
+		root := ViewNode{Kind: KindVStack, ID: "page", Children: []ViewNode{{Kind: KindInput, ID: "index", Focusable: true}, lower, top}}
+		for _, from := range []string{"low.in", "index", ""} {
+			focus, _ := KeepFocusInTrap(root, from, "")
+			chain := ContextChain(root, focus, nil)
+			i := slices.IndexFunc(chain, func(f core.ContextFrame) bool { return f.Scope == "trait.overlay" })
+			if i < 0 || chain[i].NodeID != "top" {
+				t.Errorf("stacked, focus %q -> %q: first overlay of %v is not the top", from, focus, scopes(chain))
+			}
+		}
 	}
 }
 

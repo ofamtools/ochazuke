@@ -19,12 +19,7 @@ func (e *Engine) registerBuiltins() {
 		CmdFocusRight: dir(layout.Right),
 		CmdFocusUp:    dir(layout.Up),
 		CmdFocusDown:  dir(layout.Down),
-		CmdFocusTo: func(s State, c Command) StepResult {
-			if id := c.Arg("id"); id != "" {
-				s = setFocus(s, id)
-			}
-			return Next(s)
-		},
+		CmdFocusTo:    func(s State, c Command) StepResult { return Next(focusTo(s, c.Arg("id"))) },
 		CmdModeSet: func(s State, c Command) StepResult {
 			f := s.ActiveFrame()
 			f.Mode = c.Arg("mode")
@@ -77,7 +72,20 @@ func (e *Engine) registerBuiltins() {
 			return Next(s)
 		},
 		CmdAppQuit: func(s State, _ Command) StepResult { return Next(s, QuitEffect{}) },
+		// The default answer to a press behind the focus trap is to do
+		// nothing; an app replaces it (Engine.Handle) to close the top
+		// overlay or anything else.
+		CmdPointerOutside: func(s State, _ Command) StepResult { return Next(s) },
 	}
+}
+
+// focusTo focuses id when it is set and may hold the focus: inside the
+// focus trap of the last frame (Layout.Trap), when one is active.
+func focusTo(s State, id string) State {
+	if id == "" || !s.Layout.Trap.Holds(id) {
+		return s
+	}
+	return setFocus(s, id)
 }
 
 func setFocus(s State, id string) State {
@@ -86,10 +94,18 @@ func setFocus(s State, id string) State {
 	return s.WithActiveFrame(f)
 }
 
-// focusables returns Layout.FocusOrder, restricted to nodes inside the
-// active frame's rect when the layout has one for the frame's ID.
+// focusables returns the nodes the focus may move to: Layout.FocusOrder,
+// restricted to the focus trap of the last frame (Layout.Trap, the topmost
+// open overlay, see ui.FocusTrap), then to nodes inside the active frame's
+// rect when the layout has one for the frame's ID. Focus commands and mouse
+// presses all go through it, so the focus never leaves the top overlay.
 func focusables(s State) []string {
-	order := s.Layout.FocusOrder
+	var order []string
+	for _, id := range s.Layout.FocusOrder {
+		if s.Layout.Trap.Holds(id) {
+			order = append(order, id)
+		}
+	}
 	fr, ok := s.Layout.Rects[s.ActiveFrame().ID]
 	if !ok {
 		return order
