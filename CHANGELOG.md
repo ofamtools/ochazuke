@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.46.0
 
 - The focus always stays inside the topmost open overlay (stacked modals
   included). One rule, `ui.FocusTrap` (the last isolation boundary in
