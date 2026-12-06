@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+- The focus always stays inside the topmost open overlay (stacked modals
+  included). One rule, `ui.FocusTrap` (the last isolation boundary in
+  drawing order that holds a focusable node or sets the new
+  `ui.FactTrapFocus` fact, `"trapFocus"`), now drives `ui.Focusables`, the
+  new `ui.KeepFocusInTrap` / `ui.InFocusTrap`, the Shell, and, through the
+  new `layout.Solved.Trap` (`layout.FocusTrap`, filled by `ui.Render`), the
+  engine: `focus.next/prev/left/right/up/down`, `focus.to` and mouse
+  presses keep to the trap. Before this, the frame restriction looked up
+  the frame ID (`<id>`) while a modal's node is `modal.<id>`, so a modal
+  never restricted the focus. The Shell moves a focus left outside the
+  trap back (to the trap's last focus, `Shell.TrapFocus`, else its first
+  focusable node) before it builds the context chain and after each frame
+  is drawn, so keys, facts and focus-resolved handlers act on the top
+  modal whatever moved the focus. Every modal overlay
+  (`modal.Overlay`, `ContentModal`) sets `trapFocus`.
+- A mouse press behind the focus trap no longer moves the focus or reaches
+  the widget behind: the engine runs the new built-in `pointer.outside`
+  (`core.CmdPointerOutside`; args `trap`, `id`, `x`, `y`, `button`), which
+  does nothing by default; an app replaces it (`Engine.Handle`) to close
+  the top modal or anything else. Other mouse events behind the trap are
+  dropped.
+- `modal.Stack.Sync`: the stack is the one source of truth for modal
+  frames. It rewrites every modal frame (order, `Mode`, `FocusID`) from
+  the modals; `Push`, `Pop`, `Close`, `Detach` and `ApplyResult` call it,
+  so the modal revealed by a pop is synced. `SyncFrame` is kept as its
+  first name. Frames no stack modal owns (core `modal.open`) stay below
+  the stack's frames.
+
 ## v1.45.0
 
 - `ui.ExportMarkdown` can write a tree as sections: with the

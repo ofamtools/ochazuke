@@ -51,9 +51,9 @@ func TestContentModalHostsAnyContent(t *testing.T) {
 	if ov.ID != "modal.peek" || ov.Kind != ui.KindOverlay || ov.Title != "Peek" || ov.Props["widthPct"] != 60 {
 		t.Fatalf("overlay = %+v", ov)
 	}
-	// The overlay carries its own facts only; each row keeps its own.
-	if !reflect.DeepEqual(ov.Facts, map[string]any{"own": true}) {
-		t.Fatalf("overlay facts = %v, want only the spec's", ov.Facts)
+	// The overlay carries its own facts (and the modal trap fact) only; each row keeps its own.
+	if !reflect.DeepEqual(ov.Facts, map[string]any{"own": true, ui.FactTrapFocus: true}) {
+		t.Fatalf("overlay facts = %v, want only the spec's and the trap fact", ov.Facts)
 	}
 	if row := ov.ByID("modal.peek/c"); row == nil || row.Facts["row"] != "c" {
 		t.Fatalf("row c missing or lost its facts: %+v", row)

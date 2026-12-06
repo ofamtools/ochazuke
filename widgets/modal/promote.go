@@ -31,8 +31,8 @@ func (st *Stack) HandleTop(cmd core.Command) Result {
 }
 
 // Detach removes the top modal and its frame from s.Modals without closing
-// it (OnClose is not called), and returns it so the host can show it
-// elsewhere, such as in a page tab.
+// it (OnClose is not called), re-syncs the remaining frames (Sync), and
+// returns it so the host can show it elsewhere, such as in a page tab.
 func (st *Stack) Detach(s core.State) (core.State, Modal) {
 	if st == nil || len(st.modals) == 0 {
 		return s, nil
@@ -40,7 +40,7 @@ func (st *Stack) Detach(s core.State) (core.State, Modal) {
 	last := len(st.modals) - 1
 	top := st.modals[last]
 	st.modals = st.modals[:last]
-	return removeModalFrame(s, top.ID()), top
+	return st.Sync(removeModalFrame(s, top.ID())), top
 }
 
 // Docked turns a modal's overlay into a page body: the same node (ID,

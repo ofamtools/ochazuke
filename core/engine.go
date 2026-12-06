@@ -283,7 +283,7 @@ func (e *Engine) Step(s State, chain []ContextFrame, ev Event) StepResult {
 		e.key(&r, chain, PasteKey, ev.Text)
 	case MouseEvent:
 		r.Trace.Event = "mouse:" + ev.Action
-		e.mouse(&r, ev)
+		e.mouse(&r, chain, ev)
 	case ResizeEvent:
 		r.Trace.Event = fmt.Sprintf("resize:%dx%d", ev.W, ev.H)
 		r.State.Width, r.State.Height = ev.W, ev.H
@@ -342,9 +342,17 @@ func (e *Engine) key(r *StepResult, chain []ContextFrame, key, text string) {
 	}
 }
 
-func (e *Engine) mouse(r *StepResult, ev MouseEvent) {
+func (e *Engine) mouse(r *StepResult, chain []ContextFrame, ev MouseEvent) {
 	id, lx, ly := r.State.Layout.HitTest(ev.X, ev.Y)
 	if id == "" {
+		return
+	}
+	if trap := r.State.Layout.Trap; trap.Behind(id) {
+		// Nothing behind the focus trap takes the pointer: a press there is
+		// reported, never turned into a focus move or a widget event.
+		if ev.Action == "press" {
+			e.dispatch(r, chain, Command{ID: CmdPointerOutside, Args: map[string]any{"trap": trap.ID, "id": id, "x": ev.X, "y": ev.Y, "button": ev.Button}, Source: "mouse", Actor: Actor{Kind: "user"}})
+		}
 		return
 	}
 	if ev.Action == "press" && slices.Contains(focusables(r.State), id) {

@@ -206,6 +206,7 @@ func (r *Renderer) Render(root ViewNode, theme Theme, focusID string, w, h int) 
 
 	solved = finalizeSolved(solved, c.merges, b.userFocus)
 	solved.Items = c.items
+	solved.Trap = solvedTrap(&eff, solved)
 	return Frame{ANSI: paintCanvas(buf.String(), r.st.canvas()), Cursor: buf.Cursor}, solved
 }
 
