@@ -51,13 +51,13 @@ func lineNode(form bool, value string) func(sel int) ViewNode {
 	}
 }
 
-// Digests of the walks before pickers and multiline inputs moved to the
-// stateful follow (the stateless window, captured at a84a2b5c).
+// Digests of the stateless windows captured at a84a2b5c. The input
+// digests include the focus indicator in the existing first column.
 const (
 	originalPickerWalk    = "244e951e405b2b36cc792021373a0f99cf3a587e5bd9cc6cfb956d21e2965ba9"
-	originalInputWalk     = "887020c8580754d09599bfecacf5a9daee6eb0eeedc0a00c11cb4074d8057231"
-	originalWrapInputWalk = "887020c8580754d09599bfecacf5a9daee6eb0eeedc0a00c11cb4074d8057231" // short lines: wrapping changes nothing
-	originalLineInputWalk = "08d92dd3fbddb195d22ba4b7827871c388b8ec1bea4bb1e64873d95243a460d0"
+	originalInputWalk     = "9b189c64aa9cceb93045b3d41921b413c7872e9768138669a1b9b06422bf3ca8"
+	originalWrapInputWalk = "9b189c64aa9cceb93045b3d41921b413c7872e9768138669a1b9b06422bf3ca8" // short lines: wrapping changes nothing
+	originalLineInputWalk = "65f009661e2402863b843dbfaf21fe88175feddc85ca8a9ddac10a16b2a08a6c"
 	originalLineFormWalk  = "756aff782978fd17a6227623254f864e78ffae5905fd5b5aa41944c8419c68d2"
 )
 

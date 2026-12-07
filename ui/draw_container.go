@@ -65,10 +65,10 @@ func (c *ctx) defaultBorderStyle(rn *rnode) ToneStyle {
 	}
 	if rn.onFocus {
 		if name == "" {
-			if ts := c.st.tone("focus.border"); ts != (ToneStyle{}) {
+			if ts := focusChromeTone(c.st, "focus.border", rn.isFocus); ts != (ToneStyle{}) {
 				return ts
 			}
-			return c.st.tone("border.focus")
+			return focusChromeTone(c.st, "border.focus", rn.isFocus)
 		}
 		return mergeTone(c.st.tone(name), ToneStyle{Bold: true})
 	}
@@ -180,8 +180,28 @@ func (c *ctx) drawPanel(rn *rnode, lr layout.Rect) {
 	c.drawKids(rn)
 }
 
-func focusTitleTone(st *styler) ToneStyle {
-	if ts := st.tone("focus.title"); ts != (ToneStyle{}) {
+// focusChromeTone gives exact focus the exclusive role and preserves the
+// ordinary accent for ancestors whose frame only indicates containment.
+func focusChromeTone(st *styler, name string, exact bool) ToneStyle {
+	ts := st.tone(name)
+	focus := st.th.Color("focus")
+	if focus == "" {
+		if raw, _ := st.th.toneFor(name); ts.Fg == "" && raw.Fg == "focus" {
+			ts.Fg = st.th.Color("accent")
+		}
+	} else if !exact {
+		if strings.EqualFold(ts.Fg, focus) {
+			ts.Fg = st.th.Color("accent")
+		}
+		if strings.EqualFold(ts.Bg, focus) {
+			ts.Bg = st.th.Color("accent")
+		}
+	}
+	return ts
+}
+
+func focusTitleTone(st *styler, exact bool) ToneStyle {
+	if ts := focusChromeTone(st, "focus.title", exact); ts != (ToneStyle{}) {
 		return ts
 	}
 	return mergeTone(st.tone("title"), ToneStyle{Fg: st.tone("accent").Fg})
@@ -189,7 +209,7 @@ func focusTitleTone(st *styler) ToneStyle {
 
 func (c *ctx) titleStyle(rn *rnode) ToneStyle {
 	if rn.onFocus {
-		ts := focusTitleTone(c.st)
+		ts := focusTitleTone(c.st, rn.isFocus)
 		if rn.n.Tone != "" {
 			if fg := c.st.tone(rn.n.Tone).Fg; fg != "" {
 				ts.Fg = fg
@@ -210,6 +230,9 @@ func (c *ctx) titleStyle(rn *rnode) ToneStyle {
 func (c *ctx) drawOverlay(rn *rnode, lr layout.Rect) {
 	n := rn.n
 	border := c.st.tone("accent")
+	if rn.isFocus {
+		border = c.defaultBorderStyle(rn)
+	}
 	if n.Tone != "" {
 		border = c.st.tone(n.Tone)
 	}
@@ -222,16 +245,23 @@ func (c *ctx) cardBorderStyle(n *ViewNode) string {
 	case CardBorderSubtle, CardBorderMinimal, CardBorderRounded, CardBorderNone:
 		return s
 	}
-	return c.b.cardBorder
+	if c.b.cardBorder != CardBorderAuto {
+		return c.b.cardBorder
+	}
+	return c.b.border
 }
 
 func (c *ctx) drawCard(rn *rnode, lr layout.Rect) {
 	n := rn.n
-	c.drawFrame(lr, frameOpts{style: c.cardBorderStyle(n), focus: rn.onFocus, border: c.borderStyle(rn)})
+	style, border := c.cardBorderStyle(n), c.borderStyle(rn)
+	c.drawFrame(lr, frameOpts{style: style, focus: rn.onFocus, border: border})
+	if rn.isFocus {
+		defer c.drawCardFocusMark(rn, lr, style, border)
+	}
 	drawInterior := func(dst *ctx) {
 		if rn.head != "" {
 			if hr, ok := dst.rect(rn.head); ok {
-				dst.blitLines(hr, cardHead(dst.st, n, hr.W, rn.onFocus, dst.b.dens), nil)
+				dst.blitLines(hr, cardHead(dst.st, n, hr.W, rn.onFocus, rn.isFocus, dst.b.dens), nil)
 			}
 		}
 		dst.drawKids(rn)
@@ -260,34 +290,60 @@ func (c *ctx) drawCard(rn *rnode, lr layout.Rect) {
 	drawInterior(c)
 }
 
+// drawCardFocusMark reserves the existing frame column on bare cards.
+// Semantic borders keep their authored style alongside a mark in the card inset.
+func (c *ctx) drawCardFocusMark(rn *rnode, lr layout.Rect, style string, border ToneStyle) {
+	mark := focusChromeTone(c.st, "focus.border", true)
+	if style == BorderNone {
+		out := make([]string, lr.H)
+		line := c.st.paint(focusGutterGlyph, mark)
+		for y := range out {
+			out[y] = line
+		}
+		c.blitLines(layout.Rect{X: lr.X, Y: lr.Y, W: 1, H: lr.H}, out, nil)
+		return
+	}
+	if lr.W <= 2 || mark.Fg == "" || mark.Fg == border.Fg {
+		return
+	}
+	if inner, ok := c.solved.InnerRects[rn.id]; ok && c.local(inner).X > lr.X+1 && lr.H > 2 {
+		mark.Bg = c.st.tone("focus.bg").Bg
+		c.blitLines(layout.Rect{X: lr.X + 1, Y: lr.Y + 1, W: 1, H: 1}, []string{c.st.paint(focusGutterGlyph, mark)}, nil)
+		return
+	}
+	glyph := glyphsFor(style, true).hz
+	if glyph == " " {
+		glyph = focusGutterGlyph
+	}
+	c.blitLines(layout.Rect{X: lr.X + 1, Y: lr.Y, W: 1, H: 1}, []string{c.st.paint(glyph, mergeTone(border, mark))}, nil)
+}
+
 // cardHead renders the title (wrapped, with unread/active marker), badge rows,
 // summary and meta of a card. st may be nil to count lines without styling. At
 // balanced and spacious density a blank spacer separates a non-empty head
 // from the card's body or actions; compact heads carry no extra lines. Build,
 // measure and draw all call it with the same arguments, so the head's height
 // always agrees.
-func cardHead(st *styler, n *ViewNode, w int, focused bool, d string) []string {
+func cardHead(st *styler, n *ViewNode, w int, focused, exact bool, d string) []string {
 	var out []string
 	tw := max(1, w-2)
 	if n.Title != "" {
 		marker := "  "
 		if n.Unread {
 			if focused {
-				marker = st.paint("▸", focusTitleTone(st)) + st.t("unread", "●")
+				marker = st.paint("▸", focusTitleTone(st, exact)) + st.t("unread", "●")
 			} else {
 				marker = st.t("unread", "● ")
 			}
 		} else if focused {
-			marker = st.paint("▸ ", focusTitleTone(st))
+			marker = st.paint("▸ ", focusTitleTone(st, exact))
 		}
 		ts := st.tone("title")
 		if focused {
-			ts = focusTitleTone(st)
+			ts = focusTitleTone(st, exact)
 		}
-		if n.Tone != "" {
-			if fg := st.tone(n.Tone).Fg; fg != "" {
-				ts.Fg = fg
-			}
+		if !exact && n.Tone != "" {
+			ts = mergeTone(ts, ToneStyle{Fg: st.tone(n.Tone).Fg})
 		}
 		for i, ln := range wrapPlain(n.Title, tw) {
 			prefix := "  "

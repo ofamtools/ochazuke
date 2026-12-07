@@ -121,7 +121,7 @@ func (b *builder) build(n *ViewNode, path string, w, h int) (layout.Box, *rnode)
 		b.flow(&box, rn, n.Children, layout.Vertical, iw, ih, false)
 	case KindCard:
 		box.Kind = layout.BoxStack
-		head := cardHead(nil, n, iw, false, b.dens)
+		head := cardHead(nil, n, iw, false, false, b.dens)
 		if len(head) > 0 {
 			rn.head = rn.path + "#head"
 			box.Children = append(box.Children, layout.Box{ID: rn.head, Constraints: layout.Constraints{FixedH: len(head)}})
@@ -445,7 +445,7 @@ func natural(n *ViewNode, w int, d string) int {
 	case KindVStack, KindPanel:
 		return flowHeight(n.Children, iw, n.Gap, d) + cv
 	case KindCard:
-		h := flowHeight(n.Children, iw, n.Gap, d) + cv + len(cardHead(nil, n, iw, false, d))
+		h := flowHeight(n.Children, iw, n.Gap, d) + cv + len(cardHead(nil, n, iw, false, false, d))
 		if len(n.Actions) > 0 {
 			h++
 		}

@@ -1,6 +1,10 @@
 package ui
 
-import "testing"
+import (
+	"math"
+	"strings"
+	"testing"
+)
 
 // TestPresetsDefineTheTokenSet: every built-in theme defines every colour
 // and tone of the token set and nothing else, every tone names roles (never
@@ -28,6 +32,57 @@ func TestPresetsDefineTheTokenSet(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestPresetFocusRoles checks both the token assignments and the resolved
+// palette so aliases cannot accidentally reuse the exclusive color.
+func TestPresetFocusRoles(t *testing.T) {
+	for _, th := range ThemePresets() {
+		t.Run(th.Name, func(t *testing.T) {
+			focus := th.Color("focus")
+			if focus == "" {
+				t.Fatal("focus role has no color")
+			}
+			for role := range th.Roles {
+				if role != "focus" && strings.EqualFold(th.Color(role), focus) {
+					t.Errorf("focus color %q is also assigned to %s", focus, role)
+				}
+			}
+			for name, tone := range th.Tones {
+				switch name {
+				case "focus.border", "focus.title", "focus.indicator", "border.focus":
+					if tone.Fg != "focus" || th.Tone(name).Fg != focus {
+						t.Errorf("%s must resolve through focus, got %+v", name, tone)
+					}
+				default:
+					resolved := th.Tone(name)
+					if strings.EqualFold(resolved.Fg, focus) || strings.EqualFold(resolved.Bg, focus) {
+						t.Errorf("tone %s also draws with focus color %q", name, focus)
+					}
+				}
+			}
+			idle, active := th.Tone("input").Bg, th.Tone("input.focus").Bg
+			if idle != th.Color("surface.input") || active != th.Color("surface.focus") ||
+				luminance(idle) >= luminance(active) {
+				t.Errorf("input surface %q must be dimmer than focused surface %q", idle, active)
+			}
+		})
+	}
+}
+
+func luminance(hex string) float64 {
+	if c := colorOf(hex); c != nil {
+		r, g, b, _ := c.RGBA()
+		linear := func(v uint32) float64 {
+			srgb := float64(v) / 65535
+			if srgb <= 0.04045 {
+				return srgb / 12.92
+			}
+			return math.Pow((srgb+0.055)/1.055, 2.4)
+		}
+		return 0.2126*linear(r) + 0.7152*linear(g) + 0.0722*linear(b)
+	}
+	return -1
 }
 
 // TestCheckTokensReportsDepartures: a theme that lacks a colour, adds an

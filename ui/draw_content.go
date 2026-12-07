@@ -736,6 +736,8 @@ func itoa(i int) string { return anyString(float64(i)) }
 
 func clampInt(v, lo, hi int) int { return min(max(v, lo), max(lo, hi)) }
 
+const focusGutterGlyph = "▎"
+
 func (c *ctx) inputLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	n := rn.n
 	value := n.propString("value")
@@ -744,56 +746,45 @@ func (c *ctx) inputLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	if v, ok := n.propInt("cursor"); ok {
 		ci = clampInt(v, 0, len(rs))
 	}
+	gutter := " "
 	style := c.st.tone("input")
 	if rn.onFocus {
 		style = c.st.tone("input.focus")
+		gutter = c.st.paint(focusGutterGlyph, c.st.tone("focus.indicator"))
 	}
 	fill := c.st.sgr(style)
-	ph := n.propString("placeholder")
+	paintLine := func(label, text string, textStyle ToneStyle) string {
+		return padLine(gutter+label+c.st.paint(text, textStyle), w, fill)
+	}
+	ph := ""
+	if value == "" {
+		ph = n.propString("placeholder")
+	}
+	phStyle := mergeTone(style, c.st.tone("placeholder"))
+	phStyle.Bg = style.Bg
 
 	if n.propBool("multiline") {
-		if n.propBoolDefault("wrap", true) {
-			avail := max(1, w-2)
-			rngs := wrapRanges(rs, avail)
-			cl, cc := wrapCursor(rs, rngs, ci)
-			start := c.inputWindowStart(rn, len(rngs), h, cl)
-			var out []string
-			for i := start; i < min(len(rngs), start+h); i++ {
-				out = append(out, padLine(c.st.paint(" "+string(rs[rngs[i][0]:rngs[i][1]]), style), w, fill))
+		wrap := n.propBoolDefault("wrap", true)
+		count, cl, cx, lineAt := multilineInput(value, rs, ci, w, wrap)
+		start := c.inputWindowStart(rn, count, h, cl)
+		out := make([]string, h)
+		for i := range out {
+			var text string
+			if start+i < count {
+				text = lineAt(start + i)
 			}
-			for len(out) < h {
-				out = append(out, padLine("", w, fill))
-			}
-			if value == "" && ph != "" {
-				phLines := wrapPlain(ph, avail)
-				for i := 0; i < min(len(phLines), len(out)); i++ {
-					out[i] = padLine(c.st.t("placeholder", " "+phLines[i]), w, fill)
-				}
-			}
-			return out, c.cursorIf(rn, min(1+cc, max(0, w-1)), cl-start, buffer.CursorBar)
+			out[i] = paintLine("", text, style)
 		}
-		all := strings.Split(value, "\n")
-		cl, cc := 0, 0
-		for _, r := range rs[:ci] {
-			if r == '\n' {
-				cl++
-				cc = 0
-			} else {
-				cc += runeW(r)
+		if ph != "" {
+			placeholders := []string{ph}
+			if wrap {
+				placeholders = wrapPlain(ph, max(1, w-2))
+			}
+			for i, text := range placeholders[:min(len(placeholders), h)] {
+				out[i] = paintLine("", text, phStyle)
 			}
 		}
-		start := c.inputWindowStart(rn, len(all), h, cl)
-		var out []string
-		for i := start; i < min(len(all), start+h); i++ {
-			out = append(out, padLine(c.st.paint(" "+all[i], style), w, fill))
-		}
-		for len(out) < h {
-			out = append(out, padLine("", w, fill))
-		}
-		if value == "" && ph != "" && len(out) > 0 {
-			out[0] = padLine(c.st.t("placeholder", " "+ph), w, fill)
-		}
-		return out, c.cursorIf(rn, 1+cc, cl-start, buffer.CursorBar)
+		return out, c.cursorIf(rn, cx, cl-start, buffer.CursorBar)
 	}
 
 	label, lw := "", 0
@@ -802,15 +793,36 @@ func (c *ctx) inputLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		lw = strW(n.Title) + 1
 	}
 	avail := max(1, w-lw-1)
-	startRune := c.lineStart(rn, n.propString("scrollKey"), rs, ci, avail, 0)
-	var body string
-	if value == "" && ph != "" {
-		body = c.st.t("placeholder", " "+truncate(ph, avail))
-	} else {
-		body = c.st.paint(" "+string(rs[startRune:]), style)
+	start := c.lineStart(rn, n.propString("scrollKey"), rs, ci, avail, 0)
+	text, textStyle := string(rs[start:]), style
+	if ph != "" {
+		text, textStyle = truncate(ph, avail), phStyle
 	}
-	line := padLine(label+body, w, fill)
-	return []string{line}, c.cursorIf(rn, lw+1+runesW(rs[startRune:ci]), 0, buffer.CursorBar)
+	return []string{paintLine(label, text, textStyle)}, c.cursorIf(rn, lw+1+runesW(rs[start:ci]), 0, buffer.CursorBar)
+}
+
+// multilineInput finds the cursor and makes the visible lines available to
+// the viewport without copying text that will be scrolled out.
+func multilineInput(value string, rs []rune, ci, w int, wrap bool) (count, y, x int, lineAt func(int) string) {
+	if wrap {
+		ranges := wrapRanges(rs, max(1, w-2))
+		y, x = wrapCursor(rs, ranges, ci)
+		return len(ranges), y, clampInt(1+x, 1, w-1), func(i int) string {
+			span := ranges[i]
+			return string(rs[span[0]:span[1]])
+		}
+	}
+	x = 1
+	for _, r := range rs[:ci] {
+		if r == '\n' {
+			y++
+			x = 1
+		} else {
+			x += runeW(r)
+		}
+	}
+	lines := strings.Split(value, "\n")
+	return len(lines), y, x, func(i int) string { return lines[i] }
 }
 
 // inputWindowStart picks the first drawn line of a multiline input with the

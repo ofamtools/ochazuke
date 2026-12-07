@@ -1,0 +1,29 @@
+[
+  {
+    "name": "theme", "label": "Theme", "description": "Use the active theme's focus color."
+  },
+  {
+    "name": "amber", "label": "Amber", "description": "A warm golden focus highlight.",
+    "dark": {"roles": {"focus": "#f59e0b"}}, "light": {"roles": {"focus": "#d97706"}}
+  },
+  {
+    "name": "cyan", "label": "Cyan", "description": "A cool blue-green focus highlight.",
+    "dark": {"roles": {"focus": "#22d3ee"}}, "light": {"roles": {"focus": "#0891b2"}}
+  },
+  {
+    "name": "magenta", "label": "Magenta", "description": "A vivid pink focus highlight.",
+    "dark": {"roles": {"focus": "#f472b6"}}, "light": {"roles": {"focus": "#db2777"}}
+  },
+  {
+    "name": "green", "label": "Green", "description": "A vivid green focus highlight.",
+    "dark": {"roles": {"focus": "#4ade80"}}, "light": {"roles": {"focus": "#16a34a"}}
+  },
+  {
+    "name": "coral", "label": "Coral", "description": "A warm red-pink focus highlight.",
+    "dark": {"roles": {"focus": "#fb7185"}}, "light": {"roles": {"focus": "#e11d48"}}
+  },
+  {
+    "name": "violet", "label": "Violet", "description": "A vivid purple focus highlight.",
+    "dark": {"roles": {"focus": "#c084fc"}}, "light": {"roles": {"focus": "#7c3aed"}}
+  }
+]
