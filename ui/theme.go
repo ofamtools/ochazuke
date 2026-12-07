@@ -49,13 +49,13 @@ const (
 	CardBorderSubtle  = "subtle"  // quiet left rail (┃ on focus, │ unfocused), no 4-sided box
 	CardBorderMinimal = "minimal" // top and bottom hairlines, ┃ on the left on focus
 	CardBorderRounded = "rounded" // traditional 4-sided rounded box border
-	CardBorderNone    = "none"    // no border glyphs; whitespace and focus background tint only
+	CardBorderNone    = "none"    // open sides with a left focus indicator and background tint
 )
 
 // Theme maps semantic roles and tones to concrete styles. Bump Version
 // whenever Roles or Tones change so renderer caches are invalidated; Name,
-// Version, Density, BorderStyle and CardBorderStyle together key the renderer
-// caches. A "canvas" tone with a background, when present, paints every cell
+// Version, Density, BorderStyle, CardBorderStyle and the resolved focus color
+// together key the renderer caches. A "canvas" tone with a background, when present, paints every cell
 // that has no background of its own; the light preset uses it so its dark text
 // stays legible on a dark terminal.
 type Theme struct {

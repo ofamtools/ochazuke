@@ -25,7 +25,7 @@ func TestRenderMultilineInputSoftWrapAndCursor(t *testing.T) {
 		},
 	}
 	rows, f, _ := draw(node, "ed", 12, 4)
-	wantRows(t, rows, " alpha beta", " gamma", " delta", "")
+	wantRows(t, rows, "▎alpha beta", "▎gamma", "▎delta", "▎")
 	if want := (buffer.Cursor{X: 4, Y: 1, Shape: buffer.CursorBar}); f.Cursor != want {
 		t.Fatalf("wrapped cursor = %+v, want %+v", f.Cursor, want)
 	}
@@ -52,7 +52,7 @@ func TestRenderMultilineInputWrapVerticalScroll(t *testing.T) {
 		},
 	}
 	rows, f, _ := draw(node, "ed", 10, 2)
-	wantRows(t, rows, " three33", " four444")
+	wantRows(t, rows, "▎three33", "▎four444")
 	if want := (buffer.Cursor{X: 8, Y: 1, Shape: buffer.CursorBar}); f.Cursor != want {
 		t.Fatalf("scrolled cursor = %+v, want %+v", f.Cursor, want)
 	}
@@ -71,7 +71,7 @@ func TestRenderMultilineInputPlaceholderWrap(t *testing.T) {
 	}
 	// Width 12 -> avail = 10 -> "type a" / "long note" / "here"
 	rows, f, _ := draw(node, "ed", 12, 4)
-	wantRows(t, rows, " type a", " long note", " here", "")
+	wantRows(t, rows, "▎type a", "▎long note", "▎here", "▎")
 	if want := (buffer.Cursor{X: 1, Y: 0, Shape: buffer.CursorBar}); f.Cursor != want {
 		t.Fatalf("placeholder cursor = %+v, want %+v", f.Cursor, want)
 	}
@@ -92,7 +92,7 @@ func TestRenderMultilineInputWrapOptOut(t *testing.T) {
 	}
 	rows, f, _ := draw(node, "ed", 12, 3)
 	// First line is NOT soft-wrapped (clips to width 12); second line is on row 1.
-	if !strings.HasPrefix(rows[0], " alpha beta") || rows[1] != " second" {
+	if !strings.HasPrefix(rows[0], "▎alpha beta") || rows[1] != "▎second" {
 		t.Fatalf("wrap:false should preserve unwrapped lines, got:\n%s", strings.Join(rows, "\n"))
 	}
 	if want := (buffer.Cursor{X: 4, Y: 1, Shape: buffer.CursorBar}); f.Cursor != want {

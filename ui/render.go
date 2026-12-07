@@ -51,7 +51,7 @@ type cacheKey struct {
 	id      string
 	key     uint64
 	w, h    int
-	focused bool
+	focusID string
 	theme   themeKey
 	scroll  scrollCacheKey
 }
@@ -63,10 +63,18 @@ type themeKey struct {
 	density    string
 	border     string
 	cardBorder string
+	focusColor string
 }
 
 func keyOf(th Theme) themeKey {
-	return themeKey{th.Name, th.Version, th.EffectiveDensity(), th.EffectiveBorderStyle(), th.EffectiveCardBorderStyle()}
+	return themeKey{
+		name:       th.Name,
+		version:    th.Version,
+		density:    th.EffectiveDensity(),
+		border:     th.EffectiveBorderStyle(),
+		cardBorder: th.EffectiveCardBorderStyle(),
+		focusColor: th.Color("focus"),
+	}
 }
 
 type cacheEntry struct {
@@ -77,8 +85,8 @@ type cacheEntry struct {
 
 // Renderer renders ViewNode trees and keeps an LRU cache of subtree buffers.
 // A node with a non-empty ID and a non-zero CacheKey is re-rendered only when
-// its (ID, CacheKey, size, focus state, theme name, version, density or
-// border style) changes. Subtrees containing
+// its ID, CacheKey, size, focus target within it, or theme cache key changes.
+// Subtrees containing
 // scroll or overlay nodes are never cached. A Renderer is safe for use from
 // one goroutine at a time; Render serializes callers.
 type Renderer struct {
@@ -283,7 +291,10 @@ func (c *ctx) draw(rn *rnode) {
 	if n.ID != "" && n.CacheKey != 0 && !hasVolatile(n) {
 		statefulLeaf := scrollFollowKinds[n.Kind]
 		sKey := ""
-		k := cacheKey{id: n.ID, key: n.CacheKey, w: lr.W, h: lr.H, focused: rn.onFocus, theme: c.r.stKey}
+		k := cacheKey{id: n.ID, key: n.CacheKey, w: lr.W, h: lr.H, theme: c.r.stKey}
+		if rn.onFocus {
+			k.focusID = c.b.focusID
+		}
 		if statefulLeaf {
 			sKey = n.propString("scrollKey")
 			k.scroll = c.r.scrollCacheKeyOf(n.ID, sKey)

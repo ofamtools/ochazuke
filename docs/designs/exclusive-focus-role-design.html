@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exclusive focus styling</title>
+<style>
+:root{color-scheme:dark light;font:17px/1.55 system-ui;--edge:color-mix(in srgb,CanvasText 25%,Canvas);--quiet:color-mix(in srgb,CanvasText 12%,Canvas);--highlight:color-mix(in srgb,LinkText 25%,Canvas)}
+body{max-width:62rem;margin:2.5rem auto;padding:0 1.25rem}
+h1,h2,h3{line-height:1.2} h2{margin-top:2rem}
+section{border:1px solid var(--edge);border-radius:.5rem;padding:0 1rem;margin:.75rem 0}
+section:target,mark{background:var(--highlight);color:CanvasText}
+code{font-family:ui-monospace,monospace} small,th{background:var(--quiet);border-radius:.2rem;padding:.15em .4em}
+.kind{font-size:.75em;color:LinkText} label{display:inline-block;margin:.25rem .75rem .25rem 0}
+table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid var(--edge);text-align:left;padding:.45rem}
+[hidden]{display:none}
+.preview{display:inline-block;background:var(--preview-bg);color:var(--preview-ink);font:inherit;padding:.12em .35em .12em 0;white-space:nowrap}
+.preview>span{color:var(--preview-focus);font-weight:700}
+.samples code{white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+<h1>Exclusive focus styling</h1>
+<p>Use theme data to color the current target. Inputs and cards reserve their gutters before focus arrives, so their contents stay in place.</p>
+</header>
+<nav aria-labelledby="symbols">
+<h2 id="symbols">Symbol index</h2>
+<ul>
+<li><code>ui/focus_presets.go</code><ul>
+<li><span class="kind">struct</span> <a href="#catalog"><code>FocusPreset</code></a><ul><li><span class="kind">fields</span> <code>Name</code>, <code>Label</code>, <code>DarkHex</code>, <code>LightHex</code>, <code>Description</code></li></ul></li>
+<li><span class="kind">func</span> <a href="#catalog"><code>FocusColorPresets</code></a></li>
+<li><span class="kind">method</span> <a href="#with-focus"><code>Theme.WithFocusColor</code></a></li>
+</ul></li>
+<li><code>ui/render.go</code><ul>
+<li><span class="kind">struct</span> <a href="#cache"><code>themeKey</code>, <code>cacheKey</code></a><ul><li><span class="kind">fields</span> resolved focus color and focused descendant ID</li></ul></li>
+<li><span class="kind">func</span> <a href="#cache"><code>keyOf</code></a></li>
+<li><span class="kind">method</span> <a href="#cache"><code>ctx.draw</code></a></li>
+</ul></li>
+<li><code>ui/draw_content.go</code><ul><li><span class="kind">method</span> <a href="#input"><code>ctx.inputLines</code></a></li></ul></li>
+<li><code>ui/draw_container.go</code><ul><li><span class="kind">methods</span> <a href="#chrome"><code>ctx.borderStyle</code>, <code>ctx.titleStyle</code></a>, <a href="#card"><code>ctx.drawCard</code></a>, <a href="#card"><code>ctx.drawCardFocusMark</code></a></li></ul></li>
+<li><a href="#data"><code>ui/tokens.json</code>, <code>ui/focus_presets.json</code>, <code>ui/themes/*.json</code></a></li>
+</ul>
+</nav>
+
+<h2>Focus color previews</h2>
+<p>Each swatch uses the focus indicator and the focused input surface. The Theme row shows Ochazuke’s default dark and light themes.</p>
+<table class="samples"><thead><tr><th>Preset</th><th>Dark</th><th>Light</th></tr></thead><tbody>
+<tr><th scope="row">Theme</th><td><span class="preview" style="--preview-focus:#f59e0b;--preview-ink:#c8d3f5;--preview-bg:#2d3352"><span aria-hidden="true">▎</span> Focused input</span> <code>#f59e0b</code></td><td><span class="preview" style="--preview-focus:#d97706;--preview-ink:#14161f;--preview-bg:#f4f7ff"><span aria-hidden="true">▎</span> Focused input</span> <code>#d97706</code></td></tr>
+<tr><th scope="row">Amber</th><td><span class="preview" style="--preview-focus:#f59e0b;--preview-ink:#c8d3f5;--preview-bg:#2d3352"><span aria-hidden="true">▎</span> Focused input</span> <code>#f59e0b</code></td><td><span class="preview" style="--preview-focus:#d97706;--preview-ink:#14161f;--preview-bg:#f4f7ff"><span aria-hidden="true">▎</span> Focused input</span> <code>#d97706</code></td></tr>
+<tr><th scope="row">Cyan</th><td><span class="preview" style="--preview-focus:#22d3ee;--preview-ink:#c8d3f5;--preview-bg:#2d3352"><span aria-hidden="true">▎</span> Focused input</span> <code>#22d3ee</code></td><td><span class="preview" style="--preview-focus:#0891b2;--preview-ink:#14161f;--preview-bg:#f4f7ff"><span aria-hidden="true">▎</span> Focused input</span> <code>#0891b2</code></td></tr>
+<tr><th scope="row">Magenta</th><td><span class="preview" style="--preview-focus:#f472b6;--preview-ink:#c8d3f5;--preview-bg:#2d3352"><span aria-hidden="true">▎</span> Focused input</span> <code>#f472b6</code></td><td><span class="preview" style="--preview-focus:#db2777;--preview-ink:#14161f;--preview-bg:#f4f7ff"><span aria-hidden="true">▎</span> Focused input</span> <code>#db2777</code></td></tr>
+<tr><th scope="row">Green</th><td><span class="preview" style="--preview-focus:#4ade80;--preview-ink:#c8d3f5;--preview-bg:#2d3352"><span aria-hidden="true">▎</span> Focused input</span> <code>#4ade80</code></td><td><span class="preview" style="--preview-focus:#16a34a;--preview-ink:#14161f;--preview-bg:#f4f7ff"><span aria-hidden="true">▎</span> Focused input</span> <code>#16a34a</code></td></tr>
+<tr><th scope="row">Coral</th><td><span class="preview" style="--preview-focus:#fb7185;--preview-ink:#c8d3f5;--preview-bg:#2d3352"><span aria-hidden="true">▎</span> Focused input</span> <code>#fb7185</code></td><td><span class="preview" style="--preview-focus:#e11d48;--preview-ink:#14161f;--preview-bg:#f4f7ff"><span aria-hidden="true">▎</span> Focused input</span> <code>#e11d48</code></td></tr>
+<tr><th scope="row">Violet</th><td><span class="preview" style="--preview-focus:#c084fc;--preview-ink:#c8d3f5;--preview-bg:#2d3352"><span aria-hidden="true">▎</span> Focused input</span> <code>#c084fc</code></td><td><span class="preview" style="--preview-focus:#7c3aed;--preview-ink:#14161f;--preview-bg:#f4f7ff"><span aria-hidden="true">▎</span> Focused input</span> <code>#7c3aed</code></td></tr>
+</tbody></table>
+<h2>Rendering flow</h2>
+<svg role="img" aria-label="Theme and focus target drive the renderer to produce styled cells." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 722.286 181.8" width="722.286" height="181.8" style="max-width:100%;height:auto;--bg:transparent;--fg:CanvasText;--line:LinkText;--accent:LinkText;--surface:var(--quiet);--border:var(--edge);background:var(--bg)">
+<style>
+  text { font-family: system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="A" data-to="C" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="194.582,58.45 244.43449999999999,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="D" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="379.0095,58.45 402.08325,58.45 402.08325,90.9 425.157,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="B" data-to="D" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="375.30449999999996,123.35000000000001 402.08325,123.35000000000001 402.08325,90.9 425.157,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D" data-to="E" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="524.905,90.9 572.905,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="A" data-label="Theme and presets" data-shape="rectangle">
+  <rect x="40" y="40" width="154.582" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="117.291" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Theme and presets</text>
+</g>
+<g class="node" data-id="C" data-label="Resolved theme" data-shape="rectangle">
+  <rect x="244.43449999999999" y="40" width="134.575" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="311.722" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Resolved theme</text>
+</g>
+<g class="node" data-id="D" data-label="Renderer" data-shape="rectangle">
+  <rect x="425.157" y="72.45" width="99.74799999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="475.03099999999995" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Renderer</text>
+</g>
+<g class="node" data-id="B" data-label="Focus target ID" data-shape="rectangle">
+  <rect x="244.43449999999999" y="104.9" width="130.87" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="309.8695" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Focus target ID</text>
+</g>
+<g class="node" data-id="E" data-label="Styled cells" data-shape="rectangle">
+  <rect x="572.905" y="72.45" width="109.381" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="627.5955" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Styled cells</text>
+</g>
+</svg>
+<h2>Details</h2>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="cross" type="checkbox"> Cross-boundary calls</label>
+<section id="data"><h3>Theme data</h3><p>Every built-in theme reserves a distinct focus color. The focus border, title and indicator tones resolve through the focus role. The input surface is darker than the focused surface in dark and light themes. The preset catalog stores seven labeled choices for application settings and previews.</p></section>
+<section id="catalog"><h3><code>FocusPreset</code> and <code>FocusColorPresets</code> <small>PURE</small> <small>ARGLESS</small></h3><p>Read a defensive slice copy of the embedded catalog. The theme entry uses the active theme's color.</p><p><small>CROSS-SUBSYSTEM</small> <code>slices.Clone</code>.</p></section>
+<section id="with-focus"><h3><code>Theme.WithFocusColor</code> <small>PURE</small></h3><p>Clone the theme maps, then resolve either the chosen dark or light preset or the supplied six-digit hex. Blank, theme, and unrecognized choices preserve the receiver's color. Applications derive each preview from their base theme.</p><p><small>INTERNAL</small> <code>copyTheme</code>, <code>colorOf</code>. <small>CROSS-SUBSYSTEM</small> string normalization.</p></section>
+<section id="cache"><h3><code>keyOf</code> and <code>ctx.draw</code></h3><p>Include the resolved focus color in the existing theme cache key. The subtree key includes the focus target when inside that subtree. Focus movement between descendants refreshes the colored cells and cursor.</p><p><small>CROSS-TYPE</small> <code>Theme.Color</code>, existing theme geometry methods, buffer and renderer cache methods. <small>INTERNAL</small> existing geometry, subtree draw and item merge.</p></section>
+<section id="input"><h3><code>ctx.inputLines</code></h3><p>Replace the leading space in the existing line width with a theme-painted indicator when focused. Use the same line construction for text, placeholders, and empty viewport rows across single-line, wrapped, and unwrapped inputs. Convert wrapped text to strings only for visible lines. Cursor math uses the reserved cell.</p><p><small>INTERNAL</small> <code>multilineInput</code>, cursor, scroll and text helpers. <small>CROSS-TYPE</small> ViewNode property access and styler tone, paint and fill.</p></section>
+<section id="chrome"><h3>Frame and title tones</h3><p>Exact focus draws the exclusive role. Containers holding focus retain their frame geometry and can show containment with ordinary chrome. Explicit theme overrides continue through the same tone resolver.</p><p><small>INTERNAL</small> border and title selection. <small>CROSS-TYPE</small> styler tone lookup.</p></section>
+<section id="card"><h3><code>ctx.drawCard</code></h3><p>Use the existing frame ring as a one-cell gutter when the card has open sides. Paint its left side even for a card without a title. A card with its own semantic border puts the focus mark in its existing inset. With no inset to draw in, a single top-edge cell shows exact focus alongside the semantic border. The interior keeps its background tint.</p><p><small>INTERNAL</small> frame, child, footer and blit paths. <small>CROSS-TYPE</small> styler theme lookups. <small>CROSS-SUBSYSTEM</small> buffer allocation.</p></section>
+<h2>Boundary crossings</h2>
+<table><thead><tr><th>Caller</th><th>Boundary</th><th>Data</th></tr></thead><tbody>
+<tr><td>Application</td><td>Theme API</td><td>Preset options and cloned theme</td></tr>
+<tr><td>Theme API</td><td>Embedded catalog</td><td>Named colors</td></tr>
+<tr><td>Renderer</td><td>Layout</td><td>Existing rectangles and gutter width</td></tr>
+<tr><td>Renderer</td><td>Buffer</td><td>Styled lines and terminal cursor</td></tr>
+</tbody></table>
+<h2>Verification</h2>
+<p>Check role uniqueness, tone references and brightness for every theme. Compare focused and idle input cells, including cursor and padding. Inspect styled cells in stacked cards and repaint a cached subtree across focus and preset changes.</p>
+<script>
+const cards = [...document.querySelectorAll("section")];
+const filter = document.getElementById("filter");
+const highlight = document.getElementById("highlight");
+const cross = document.getElementById("cross");
+function update() {
+  const phrase = highlight.value.trim().toLowerCase();
+  for (const card of cards) {
+    const text = card.textContent.toLowerCase();
+    card.hidden = !text.includes(filter.value.toLowerCase()) ||
+      (cross.checked && !/cross-(type|subsystem)/.test(text));
+    card.querySelector("h3").style.background =
+      phrase && text.includes(phrase) ? "var(--highlight)" : "";
+  }
+}
+for (const control of [filter, highlight, cross]) control.addEventListener("input", update);
+</script>
+</body>
+</html>

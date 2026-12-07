@@ -100,7 +100,6 @@ var legacyCyclomaticCeilings = map[string]int{
 	"ui/draw_container.go:(*ctx).drawScroll":                    19,
 	"ui/draw_container.go:cardHead":                             24,
 	"ui/draw_content.go:(*ctx).drawLeaf":                        16,
-	"ui/draw_content.go:(*ctx).inputLines":                      20,
 	"ui/draw_content.go:(*ctx).renderRichTableRow":              35,
 	"ui/draw_content.go:(*ctx).tableLines":                      49,
 	"ui/draw_content.go:(*ctx).textLines":                       13,
