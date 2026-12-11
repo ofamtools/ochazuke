@@ -16,19 +16,21 @@ import (
 //
 //  1. Stateless follow (Renderer.StatelessScrollFollow, the node prop
 //     "followStateless", or a container without a real ID): the original
-//     computation, unchanged: the "offset" prop, else the focused descendant
-//     pinned flush to the bottom edge from 0, then "followTail".
+//     computation: "followTail", the "offset" prop, "scrollToHighlight",
+//     then the focused descendant pinned flush to the bottom edge from 0.
 //  2. "followTail": the content end.
 //  3. An explicit "offset" prop.
-//  4. A focused descendant in the container (directly, or the visible part of
+//  4. "scrollToHighlight": the first highlighted line in the first Markdown
+//     child with a highlight term, with "highlightContextLines" above it.
+//  5. A focused descendant in the container (directly, or the visible part of
 //     it inside a nested scroll container): traits.ScrollReveal from the
 //     anchored offset with the scroll-off padding, so the view moves only
 //     when the focused unit leaves the padded window.
-//  5. Otherwise the current item: the last descendant in drawing order whose
+//  6. Otherwise the current item: the last descendant in drawing order whose
 //     anchor fact (the "anchorFact" prop, default DefaultScrollAnchorFact)
 //     is true, revealed the same way. A list that marks what another panel
 //     shows keeps that row in view while the focus is elsewhere.
-//  6. Otherwise the anchored offset.
+//  7. Otherwise the anchored offset.
 //
 // The anchored offset is identity based, not index based: each frame
 // remembers an anchor item (the focus target, else the current item, else
@@ -230,7 +232,9 @@ func (c *ctx) scrollOffset(rn *rnode, p *scrollPlan) int {
 	case ok:
 		st.OffsetY = o
 	default:
-		if span, ok := c.followSpan(p, current); ok {
+		if o, ok := highlightScrollOffset(n, p); ok {
+			st.OffsetY = o
+		} else if span, ok := c.followSpan(p, current); ok {
 			st = traits.ScrollReveal(st, cfg, span)
 		}
 	}
@@ -244,28 +248,61 @@ func (c *ctx) scrollOffset(rn *rnode, p *scrollPlan) int {
 	return offset
 }
 
-// statelessOffset is the original stateless follow: the "offset" prop, else
-// the focused descendant pinned flush to the bottom edge from 0, then
-// "followTail".
+// statelessOffset follows the tail, an explicit offset, or the highlight.
+// Otherwise it reveals the focused descendant from offset zero.
 func (c *ctx) statelessOffset(rn *rnode, p *scrollPlan) int {
 	n := rn.n
 	offset := 0
-	if o, ok := n.propInt("offset"); ok {
-		offset = o
-	} else if fr, ok := p.sub.Rects[c.b.focusID]; ok && c.b.focusID != "" {
-		if fr.Y+fr.H > p.vh {
-			offset = fr.Y + fr.H - p.vh
-		}
-		offset = min(offset, fr.Y)
-	}
-	if n.propBool("followTail") {
+	switch o, ok := n.propInt("offset"); {
+	case n.propBool("followTail"):
 		offset = p.maxOff
+	case ok:
+		offset = o
+	default:
+		if o, ok := highlightScrollOffset(n, p); ok {
+			offset = o
+		} else if fr, ok := p.sub.Rects[c.b.focusID]; ok && c.b.focusID != "" {
+			offset = min(max(0, fr.Y+fr.H-p.vh), fr.Y)
+		}
 	}
 	offset = min(max(offset, 0), p.maxOff)
 	if !IsSyntheticID(rn.id) {
 		c.r.rememberScroll(rn.id, n.propString("scrollKey"), offset)
 	}
 	return offset
+}
+
+// highlightScrollOffset uses the same Markdown options and inner dimensions
+// as drawLeaf. The solved child width is p.vw for a plain Markdown leaf.
+func highlightScrollOffset(n *ViewNode, p *scrollPlan) (int, bool) {
+	if !n.propBool("scrollToHighlight") {
+		return 0, false
+	}
+	for _, child := range p.crn.kids {
+		if child.n.Kind != KindMarkdown || child.n.propString("highlight") == "" {
+			continue
+		}
+		rect := p.sub.InnerRects[child.id]
+		line, ok := markdownHighlightLine(child.n.propString("markdown"), rect.W, markdownRenderOpts(child))
+		if !ok || line >= rect.H {
+			return 0, false
+		}
+		context, ok := n.propInt("highlightContextLines")
+		if !ok {
+			context = 3
+		}
+		matchY := rect.Y + line
+		// Clamp before subtraction, so even extreme context values cannot wrap.
+		switch {
+		case context >= matchY:
+			return 0, true
+		case context <= matchY-p.maxOff:
+			return p.maxOff, true
+		default:
+			return matchY - context, true
+		}
+	}
+	return 0, false
 }
 
 // anchoredState moves st so memo's anchor item, found by ID in p, is drawn on
