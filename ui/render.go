@@ -288,7 +288,7 @@ func (c *ctx) draw(rn *rnode) {
 		return
 	}
 	n := rn.n
-	if n.ID != "" && n.CacheKey != 0 && !hasVolatile(n) {
+	if c.cacheable(n) {
 		statefulLeaf := scrollFollowKinds[n.Kind]
 		sKey := ""
 		k := cacheKey{id: n.ID, key: n.CacheKey, w: lr.W, h: lr.H, theme: c.r.stKey}
@@ -322,6 +322,12 @@ func (c *ctx) draw(rn *rnode) {
 		return
 	}
 	c.drawBody(rn)
+}
+
+// cacheable reports whether n's drawing may be kept: it has a cache key, its
+// geometry stays inside its rect, and no enclosing row is redrawing its tones.
+func (c *ctx) cacheable(n *ViewNode) bool {
+	return n.ID != "" && n.CacheKey != 0 && c.st.lift == nil && !hasVolatile(n)
 }
 
 func (c *ctx) flushOverlays() {

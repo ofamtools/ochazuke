@@ -69,6 +69,11 @@ func chromeOf(n *ViewNode, d string) (bool, [4]int) {
 		}
 		return true, pad
 	}
+	if hasFocusGutter(n) {
+		pad := n.Padding
+		pad[3] += focusGutterW
+		return false, pad
+	}
 	return n.Border, n.Padding
 }
 

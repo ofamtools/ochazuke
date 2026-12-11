@@ -92,8 +92,14 @@ func isActionableRun(r InlineRun) bool {
 // and structured InlineLinks. When activeLink >= 0, the link at that 0-based
 // index receives the "link.focused" semantic tone instead of its normal tone.
 func CompileInlineRuns(runs []InlineRun, activeLink int) (plain string, spans []ToneSpan, links []InlineLink) {
+	plain, spans, links, _ = compileInlineRuns(runs, activeLink)
+	return plain, spans, links
+}
+
+// compileInlineRuns also returns the indexes in spans of the badge runs.
+func compileInlineRuns(runs []InlineRun, activeLink int) (plain string, spans []ToneSpan, links []InlineLink, badges []int) {
 	if len(runs) == 0 {
-		return "", nil, nil
+		return "", nil, nil, nil
 	}
 	var sb strings.Builder
 	pos := 0
@@ -133,14 +139,8 @@ func CompileInlineRuns(runs []InlineRun, activeLink int) (plain string, spans []
 		}
 
 		if kind == "badge" {
-			tone := r.Tone
-			bg := r.Bg
-			if tone == "" {
-				tone = "badge"
-			} else if bg == "" && !strings.HasPrefix(tone, "badge.") {
-				bg = "badge"
-			}
-			spans = append(spans, ToneSpan{From: from, To: to, Tone: tone, Bg: bg})
+			badges = append(badges, len(spans))
+			spans = append(spans, badgeSpan(r, from, to))
 			continue
 		}
 
@@ -148,7 +148,19 @@ func CompileInlineRuns(runs []InlineRun, activeLink int) (plain string, spans []
 			spans = append(spans, ToneSpan{From: from, To: to, Tone: r.Tone, Bg: r.Bg})
 		}
 	}
-	return sb.String(), spans, links
+	return sb.String(), spans, links, badges
+}
+
+// badgeSpan is the span of a badge run: its own tone, on the plain badge
+// background unless the tone is itself a badge tone.
+func badgeSpan(r InlineRun, from, to int) ToneSpan {
+	tone, bg := r.Tone, r.Bg
+	if tone == "" {
+		tone = "badge"
+	} else if bg == "" && !strings.HasPrefix(tone, "badge.") {
+		bg = "badge"
+	}
+	return ToneSpan{From: from, To: to, Tone: tone, Bg: bg}
 }
 
 func decodeRefAny(v any) *core.Ref {
@@ -270,6 +282,13 @@ func DecodeInlineRuns(v any) ([]InlineRun, bool) {
 // resolveTextNode returns the plain text and ToneSpans for a KindText node,
 // compiling props["runs"] (with optional props["activeLink"]) when present.
 func resolveTextNode(n *ViewNode) (string, []ToneSpan) {
+	plain, spans, _ := resolveTextNodeBadges(n)
+	return plain, spans
+}
+
+// resolveTextNodeBadges is resolveTextNode plus the indexes in the returned
+// spans of the badge runs.
+func resolveTextNodeBadges(n *ViewNode) (string, []ToneSpan, []int) {
 	extraSpans, _ := propDecode[[]ToneSpan](n, "spans")
 	if rawRuns, ok := n.prop("runs"); ok {
 		if runs, ok := DecodeInlineRuns(rawRuns); ok {
@@ -277,14 +296,14 @@ func resolveTextNode(n *ViewNode) (string, []ToneSpan) {
 			if v, ok := n.propInt("activeLink"); ok {
 				activeLink = v
 			}
-			plain, spans, _ := CompileInlineRuns(runs, activeLink)
+			plain, spans, _, badges := compileInlineRuns(runs, activeLink)
 			if len(extraSpans) > 0 {
 				spans = append(spans, extraSpans...)
 			}
-			return plain, spans
+			return plain, spans, badges
 		}
 	}
-	return n.propString("text"), extraSpans
+	return n.propString("text"), extraSpans, nil
 }
 
 // textNodePlain returns the display text of a KindText node for measurement.

@@ -73,36 +73,21 @@ func (c *ctx) focusedTextStyle() ToneStyle {
 func (c *ctx) textLines(rn *rnode, w int) []string {
 	n := rn.n
 	focused := rn.isFocus && n.Focusable
-	c = c.withRowToken(n, "", focused)
-	rawText, spans := resolveTextNode(n)
-	if focused {
-		if ft := n.propString("focusedText"); ft != "" {
-			rawText = ft
-			spans = nil
-		}
-	}
+	parked := !focused && c.parkedText(n)
+	lit := focused || parked
+	c = c.withRowToken(n, "", lit)
+	rawText, spans, badges := textParts(n, focused)
 	rs := []rune(rawText)
-	base := c.st.tone(toneOr(n.Tone, "text"))
-	if focused {
-		base = c.focusedTextStyle()
-	}
-	rsp := c.st.resolveSpans(spans, base)
-	if focused && base.Bg != "" {
-		for i := range rsp {
-			if rsp[i].ts.Bg == "" {
-				rsp[i].ts.Bg = base.Bg
-			}
-			rsp[i].ts.Bold = rsp[i].ts.Bold || base.Bold
-		}
-	}
+	base := c.textBase(n, focused, parked)
+	rsp := c.textSpans(spans, badges, base, focused, parked)
 	fill := ""
-	if focused {
+	if lit {
 		fill = c.st.sgr(base)
 	}
 	var out []string
 	for _, r := range wrapRanges(rs, w) {
 		line := c.st.runs(rs, r[0], r[1], base, rsp)
-		if focused {
+		if lit {
 			line = padLine(line, w, fill)
 		}
 		out = append(out, line)

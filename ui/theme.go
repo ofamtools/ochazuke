@@ -211,6 +211,7 @@ type styler struct {
 	th         Theme
 	sgrs       map[ToneStyle]string
 	rowOverlay ToneStyle
+	lift       map[string]ToneStyle // tones redrawn inside a focused row; never cached
 }
 
 func newStyler(th Theme) *styler {
@@ -220,6 +221,9 @@ func newStyler(th Theme) *styler {
 func (s *styler) tone(name string) ToneStyle {
 	if s == nil {
 		return ToneStyle{}
+	}
+	if ts, ok := s.lift[name]; ok {
+		return mergeTone(ts, s.rowOverlay)
 	}
 	return mergeTone(s.th.Tone(name), s.rowOverlay)
 }

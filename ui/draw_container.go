@@ -14,7 +14,7 @@ func (c *ctx) drawBody(rn *rnode) {
 	if !ok || !c.visible(lr) {
 		return
 	}
-	switch n := rn.n; n.Kind {
+	switch rn.n.Kind {
 	case KindCard:
 		c.drawCard(rn, lr)
 	case KindPanel:
@@ -26,13 +26,22 @@ func (c *ctx) drawBody(rn *rnode) {
 	case KindScroll:
 		c.drawScroll(rn, lr)
 	default:
-		if n.Border && !isLeafKind(n.Kind) {
-			c.drawFrame(lr, frameOpts{focus: rn.onFocus, border: c.borderStyle(rn), title: n.Title, titleStyle: c.titleStyle(rn), right: c.badgeRow(n.Badges)})
-		}
-		if isStackKind(n.Kind) || len(rn.kids) > 0 {
-			c.drawKids(rn)
-			return
-		}
+		c.drawPlain(rn, lr)
+	}
+}
+
+// drawPlain paints a stack, an unknown container or a leaf.
+func (c *ctx) drawPlain(rn *rnode, lr layout.Rect) {
+	n := rn.n
+	if n.Border && !isLeafKind(n.Kind) {
+		c.drawFrame(lr, frameOpts{focus: rn.onFocus, border: c.borderStyle(rn), title: n.Title, titleStyle: c.titleStyle(rn), right: c.badgeRow(n.Badges)})
+	}
+	switch {
+	case hasFocusGutter(n):
+		c.drawFocusRow(rn, lr)
+	case isStackKind(n.Kind) || len(rn.kids) > 0:
+		c.drawKids(rn)
+	default:
 		c.drawLeaf(rn, lr)
 	}
 }
