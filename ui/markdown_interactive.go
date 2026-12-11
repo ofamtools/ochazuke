@@ -190,20 +190,35 @@ func MarkdownLinks(src string) []MarkdownLink {
 }
 
 type mdRenderOpts struct {
-	activeLink  int  // 0-based active link index, or -1
-	activeCheck int  // 0-based active checkbox index, or -1
-	outline     bool // headingLayout "outline": sections indented on rails
+	activeLink     int  // 0-based active link index, or -1
+	activeCheck    int  // 0-based active checkbox index, or -1
+	outline        bool // headingLayout "outline": sections indented on rails
+	highlight      string
+	highlightTone  string
+	firstMatchLine *int
 }
 
 type mdRenderState struct {
-	opts     mdRenderOpts
-	linkIdx  int
-	checkIdx int
+	opts       mdRenderOpts
+	highlight  mdHighlight
+	blockStart int
+	linkIdx    int
+	checkIdx   int
 }
 
 func (c *ctx) markdownLines(rn *rnode, w int) []string {
+	return mdLinesWith(c.st, rn.n.propString("markdown"), w, markdownRenderOpts(rn))
+}
+
+func markdownRenderOpts(rn *rnode) mdRenderOpts {
 	n := rn.n
-	opts := mdRenderOpts{activeLink: -1, activeCheck: -1, outline: n.propString("headingLayout") == HeadingOutline}
+	opts := mdRenderOpts{
+		activeLink:    -1,
+		activeCheck:   -1,
+		outline:       n.propString("headingLayout") == HeadingOutline,
+		highlight:     n.propString("highlight"),
+		highlightTone: n.propString("highlightTone"),
+	}
 	if rn.onFocus {
 		if v, ok := n.propInt("activeLink"); ok {
 			opts.activeLink = v
@@ -212,7 +227,7 @@ func (c *ctx) markdownLines(rn *rnode, w int) []string {
 			opts.activeCheck = v
 		}
 	}
-	return mdLinesWith(c.st, n.propString("markdown"), w, opts)
+	return opts
 }
 
 // mdLinesWith renders Markdown with optional active-link and active-checkbox
@@ -223,7 +238,7 @@ func mdLinesWith(st *styler, text string, fullW int, opts mdRenderOpts) []string
 	fullW = max(fullW, 1)
 	w := fullW
 	marks := &outlineMarks{on: opts.outline}
-	state := &mdRenderState{opts: opts}
+	state := &mdRenderState{opts: opts, highlight: newMdHighlight(st, opts)}
 	var out []string
 	var para []string
 	blank := func() {
@@ -233,12 +248,12 @@ func mdLinesWith(st *styler, text string, fullW int, opts mdRenderOpts) []string
 	}
 	flush := func() {
 		if len(para) > 0 {
+			state.blockStart = len(out)
 			out = append(out, mdInlineWith(st, strings.Join(para, " "), w, "", "", state, false)...)
 			para = nil
 		}
 	}
 	rule := func() string { return st.t("border", strings.Repeat("─", w)) }
-	inCode := false
 	lines := strings.Split(text, "\n")
 	for i := 0; i < len(lines); i++ {
 		raw := lines[i]
@@ -248,10 +263,10 @@ func mdLinesWith(st *styler, text string, fullW int, opts mdRenderOpts) []string
 		switch {
 		case strings.HasPrefix(trim, "```"):
 			flush()
-			inCode = !inCode
-		case inCode:
-			ts := st.tone("md.code")
-			out = append(out, padLine(st.paint(" "+line, ts), w, st.sgr(ts)))
+			state.blockStart = len(out)
+			end := mdCodeBlockEnd(lines, i+1)
+			out = append(out, renderMdCodeBlock(st, lines[i+1:end], w, state)...)
+			i = end
 		case trim == "":
 			flush()
 			blank()
@@ -264,6 +279,7 @@ func mdLinesWith(st *styler, text string, fullW int, opts mdRenderOpts) []string
 				marks.at(len(out), lvl-1)
 				w = marks.width(fullW, lvl-1)
 				blank()
+				state.blockStart = len(out)
 				hs := st.tone(DepthTone(HeadingTones, lvl-1))
 				out = append(out, mdInlineWithBase(st, txt, w, "", "", state, hs)...)
 				if lvl == 1 {
@@ -275,6 +291,7 @@ func mdLinesWith(st *styler, text string, fullW int, opts mdRenderOpts) []string
 			}
 			if strings.HasPrefix(trim, "> ") {
 				flush()
+				state.blockStart = len(out)
 				q := st.t("md.quote", "│ ")
 				out = append(out, mdInlineWith(st, trim[2:], max(1, w-2), q, q, state, false)...)
 				continue
@@ -282,6 +299,7 @@ func mdLinesWith(st *styler, text string, fullW int, opts mdRenderOpts) []string
 			if tbl, consumed, ok := parseMarkdownTable(lines, i); ok {
 				flush()
 				blank()
+				state.blockStart = len(out)
 				out = append(out, renderMarkdownTable(st, tbl, w, state)...)
 				blank()
 				i += consumed - 1
@@ -289,6 +307,7 @@ func mdLinesWith(st *styler, text string, fullW int, opts mdRenderOpts) []string
 			}
 			if checked, body, _, ok := parseTaskMarker(trim); ok {
 				flush()
+				state.blockStart = len(out)
 				curCheck := state.checkIdx
 				state.checkIdx++
 				focused := opts.activeCheck >= 0 && curCheck == opts.activeCheck
@@ -328,6 +347,7 @@ func mdLinesWith(st *styler, text string, fullW int, opts mdRenderOpts) []string
 			}
 			if marker != "" {
 				flush()
+				state.blockStart = len(out)
 				mw := strW(marker)
 				first := spaces(indent) + st.t("md.bullet", marker)
 				rest := spaces(indent + mw)
@@ -345,9 +365,10 @@ func mdLinesWith(st *styler, text string, fullW int, opts mdRenderOpts) []string
 }
 
 type mdParsedInline struct {
-	rs   []rune
-	base ToneStyle
-	rsp  []rspan
+	rs      []rune
+	base    ToneStyle
+	rsp     []rspan
+	matches []rspan
 }
 
 func mdInlineWith(st *styler, text string, w int, first, rest string, state *mdRenderState, rowFocused bool) []string {
@@ -366,6 +387,7 @@ func mdInlineWithBase(st *styler, text string, w int, first, rest string, state 
 	parsed := parseMdInline(st, text, base, state)
 	var out []string
 	for n, r := range wrapRanges(parsed.rs, w) {
+		state.recordHighlight(parsed.matches, r, state.blockStart+n)
 		prefix := rest
 		if n == 0 {
 			prefix = first
@@ -404,10 +426,15 @@ func parseMdInline(st *styler, text string, base ToneStyle, state *mdRenderState
 		}
 		rsp = append(rsp, rspan{from: g.from, to: g.to, ts: ts})
 	}
+	parsed := mdParsedInline{rs: rs, base: base, rsp: rsp}
 	if state != nil {
 		state.linkIdx += links
+		parsed.matches = state.highlight.inlineSpans(parsed.rs)
+		// runs uses the last span covering a rune, so highlights override
+		// inline styles on the match while leaving their other cells intact.
+		parsed.rsp = append(parsed.rsp, parsed.matches...)
 	}
-	return mdParsedInline{rs: rs, base: base, rsp: rsp}
+	return parsed
 }
 
 func findClosingBacktick(src []rune, from int) int {

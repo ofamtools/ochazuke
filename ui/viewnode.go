@@ -30,6 +30,8 @@ const (
 	KindPanel  = "panel"
 	// KindScroll is a vertical viewport over its children. Props: "offset"
 	// (int, an explicit drawn offset), "followTail" (bool, pin to the end),
+	// "scrollToHighlight" (bool, follow a Markdown child's highlighted line),
+	// "highlightContextLines" (int, rows above that line; default 3),
 	// "scrollOff" (int, focus-follow padding in rows; default
 	// Renderer.ScrollOff), "followStateless" (bool, the original stateless
 	// focus follow; default Renderer.StatelessScrollFollow) and "scrollKey"
@@ -40,10 +42,13 @@ const (
 	// current item (the last descendant whose "anchorFact" fact is true,
 	// default "active"), leaves the padded window; see scroll_follow.go for
 	// the precedence.
-	KindScroll   = "scroll"
-	KindOverlay  = "overlay"
-	KindCard     = "card"
-	KindText     = "text"
+	KindScroll  = "scroll"
+	KindOverlay = "overlay"
+	KindCard    = "card"
+	KindText    = "text"
+	// KindMarkdown renders the "markdown" prop. "highlight" is an optional
+	// literal term or multiline excerpt. "highlightTone" names the tone
+	// used for matches (default "search.current").
 	KindMarkdown = "markdown"
 	KindTable    = "table"
 	KindTree     = "tree"

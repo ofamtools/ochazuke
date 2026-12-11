@@ -116,7 +116,7 @@ var legacyCyclomaticCeilings = map[string]int{
 	"ui/inline.go:tableRowLinksWithCols":                        15,
 	"ui/markdown_interactive.go:findClosingDelim":               15,
 	"ui/markdown_interactive.go:matchInlineLink":                19,
-	"ui/markdown_interactive.go:mdLinesWith":                    29,
+	"ui/markdown_interactive.go:mdLinesWith":                    28,
 	"ui/markdown_table.go:parseMarkdownTable":                   16,
 	"ui/markdown_table.go:renderMarkdownTable":                  16,
 	"ui/markdown_table.go:splitTableCells":                      20,

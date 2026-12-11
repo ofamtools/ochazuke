@@ -276,7 +276,7 @@ func renderMarkdownTable(st *styler, tbl mdTable, w int, state *mdRenderState) [
 	}
 
 	var out []string
-	out = append(out, renderTableRowLines(st, parsedHeaders[:visCols], tbl.aligns[:visCols], widths[:visCols], colSep)...)
+	out = append(out, renderTableRowLines(st, parsedHeaders[:visCols], tbl.aligns[:visCols], widths[:visCols], colSep, state, len(out))...)
 
 	var rule strings.Builder
 	for c := 0; c < visCols; c++ {
@@ -288,7 +288,7 @@ func renderMarkdownTable(st *styler, tbl mdTable, w int, state *mdRenderState) [
 	out = append(out, st.t("border", rule.String()))
 
 	for _, pr := range parsedRows {
-		out = append(out, renderTableRowLines(st, pr[:visCols], tbl.aligns[:visCols], widths[:visCols], colSep)...)
+		out = append(out, renderTableRowLines(st, pr[:visCols], tbl.aligns[:visCols], widths[:visCols], colSep, state, len(out))...)
 	}
 	return out
 }
@@ -332,7 +332,7 @@ func computeTableColWidths(nat []int, w, sepW int) []int {
 }
 
 // renderTableRowLines wraps and aligns one logical table row across columns.
-func renderTableRowLines(st *styler, cells []mdParsedInline, aligns []mdTableAlign, widths []int, colSep string) []string {
+func renderTableRowLines(st *styler, cells []mdParsedInline, aligns []mdTableAlign, widths []int, colSep string, state *mdRenderState, row int) []string {
 	n := len(cells)
 	wrapped := make([][][2]int, n)
 	rowH := 1
@@ -356,6 +356,7 @@ func renderTableRowLines(st *styler, cells []mdParsedInline, aligns []mdTableAli
 				continue
 			}
 			rng := wrapped[c][sub]
+			state.recordHighlight(cells[c].matches, rng, state.blockStart+row+sub)
 			segW := runesW(cells[c].rs[rng[0]:rng[1]])
 			styled := st.runs(cells[c].rs, rng[0], rng[1], cells[c].base, cells[c].rsp)
 			pad := max(0, cw-segW)
