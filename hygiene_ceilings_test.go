@@ -41,7 +41,6 @@ var legacyCyclomaticCeilings = map[string]int{
 	"buffer/buffer.go:(*Buffer).Blit":                           33,
 	"buffer/buffer.go:(*Buffer).Fill":                           19,
 	"buffer/buffer.go:(*Buffer).SetLine":                        34,
-	"buffer/buffer.go:(*Buffer).String":                         17,
 	"cli/picker.go:NewPickerModel":                              16,
 	"cli/shell.go:NewApp":                                       17,
 	"cli/shell.go:bindingCommand":                               16,

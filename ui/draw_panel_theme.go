@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"strings"
-
 	"ofam.dev/ochazuke/buffer"
 	"ofam.dev/ochazuke/layout"
 )
@@ -90,12 +88,8 @@ func (c *ctx) drawFilledKids(rn *rnode, ir layout.Rect, bg string) {
 	c.overlays = append(c.overlays, sub.overlays...)
 	c.merges = append(c.merges, sub.merges...)
 	c.mergeItems(sub.items, 0, 0, nil)
-	var cur *buffer.Cursor
-	if sub.buf.Cursor.Shape != buffer.CursorHidden {
-		cur = &sub.buf.Cursor
-	}
-	filled := paintCanvas(sub.buf.String(), c.st.sgr(ToneStyle{Bg: bg}))
-	c.blitLines(ir, strings.Split(filled, "\n"), cur)
+	sub.buf.FillCanvas(c.st.sgr(ToneStyle{Bg: bg}))
+	c.buf.Blit(sub.buf, ir)
 }
 
 // drawOverlaidKids draws rn's children with over merged into every tone.

@@ -55,6 +55,8 @@ const (
 	KindInput    = "input"
 	KindForm     = "form"
 	KindPicker   = "picker"
+	// KindTerminal preserves host terminal defaults and PTY ANSI styles.
+	// The "nativeBg" prop defaults to true; false enables theme backgrounds.
 	KindTerminal = "terminal"
 	KindProgress = "progress"
 	KindRaw      = "raw"

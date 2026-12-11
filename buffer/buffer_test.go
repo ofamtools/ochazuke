@@ -863,3 +863,115 @@ func TestRegressionCrossEscapeGraphemesOSC8AndOverflow(t *testing.T) {
 		assertGridInvariants(t, dst)
 	})
 }
+
+func TestNativeBgComposition(t *testing.T) {
+	const canvas = "\x1b[37;44m"
+	b := New(7, 2)
+	b.SetLine(0, "a\x1b[31mb\x1b[42mc\x1b[0md\x1b[32me\x1b[43mf\x1b[0mg")
+	b.MarkNativeBg(layout.Rect{X: 3, W: 3, H: 2})
+	before := b.String()
+	if got := b.StringWithCanvas(""); got != before {
+		t.Fatalf("empty canvas = %q, want %q", got, before)
+	}
+	painted := New(7, 2)
+	for y, line := range strings.Split(b.StringWithCanvas(canvas), "\n") {
+		painted.SetLine(y, line)
+	}
+	want := []string{"\x1b[37;44m", "\x1b[31;44m", "\x1b[31;42m", "", "\x1b[32m", "\x1b[32;43m", "\x1b[37;44m"}
+	for x, style := range want {
+		if got := painted.cells[x].style; got != style {
+			t.Errorf("cell %d style = %q, want %q", x, got, style)
+		}
+	}
+	if b.String() != before {
+		t.Fatal("StringWithCanvas mutated buffer")
+	}
+	b.FillCanvas(canvas)
+	if got := b.String(); got != painted.String() {
+		// FillCanvas retains the component SGR sequences verbatim; compare the
+		// interpreted cells rather than canonical ANSI spelling.
+		for y, line := range strings.Split(got, "\n") {
+			row := New(7, 1)
+			row.SetLine(0, line)
+			for x := 0; x < 7; x++ {
+				if row.cells[x].style != painted.cells[y*7+x].style {
+					t.Errorf("FillCanvas cell (%d,%d) differs", x, y)
+				}
+			}
+		}
+	}
+	for x := 3; x < 6; x++ {
+		if !b.cells[x].nativeBg || b.cells[x].style != want[x] {
+			t.Errorf("FillCanvas changed native cell %d: %+v", x, b.cells[x])
+		}
+	}
+}
+
+func TestMarkNativeBgClippingAndOverwrite(t *testing.T) {
+	var nilBuffer *Buffer
+	nilBuffer.MarkNativeBg(layout.Rect{W: 1, H: 1})
+	nilBuffer.FillCanvas("canvas")
+	if nilBuffer.StringWithCanvas("canvas") != "" {
+		t.Fatal("nil buffer rendered content")
+	}
+	b := New(5, 3)
+	b.SetLine(0, "界abc")
+	b.MarkNativeBg(layout.Rect{X: -1, Y: -1, W: 4, H: 3})
+	b.MarkNativeBg(layout.Rect{X: 4, Y: 2, W: math.MaxInt, H: math.MaxInt})
+	b.MarkNativeBg(layout.Rect{W: -1, H: 2})
+	for y := 0; y < 3; y++ {
+		for x := 0; x < 5; x++ {
+			want := (x < 3 && y < 2) || (x == 4 && y == 2)
+			if b.cells[y*5+x].nativeBg != want {
+				t.Errorf("nativeBg at (%d,%d), want %v", x, y, want)
+			}
+		}
+	}
+	copied := New(5, 3)
+	copied.Blit(b, layout.Rect{W: 5, H: 3})
+	for i, c := range b.cells {
+		if c != copied.cells[i] {
+			t.Errorf("Blit changed cell %d", i)
+		}
+	}
+	copied.SetLine(0, "new")
+	copied.Fill(layout.Rect{W: 2, Y: 1, H: 1}, 'x', "")
+	copied.Blit(New(1, 1), layout.Rect{X: 4, Y: 2, W: 1, H: 1})
+	for i, c := range copied.cells {
+		if c.nativeBg != (i == 7) {
+			t.Errorf("overwrite left unexpected nativeBg at %d", i)
+		}
+	}
+	assertGridInvariants(t, copied)
+}
+
+func TestNativeBgStartsAtTerminalDefaults(t *testing.T) {
+	b := New(2, 2)
+	b.SetLine(0, "\x1b[31mx")
+	b.MarkNativeBg(layout.Rect{W: 2, H: 2})
+	for _, canvas := range []string{"", "\x1b[44m"} {
+		want := "\x1b[0m\x1b[31mx\x1b[0m \n\x1b[0m  "
+		if got := b.StringWithCanvas(canvas); got != want {
+			t.Errorf("native output = %q, want %q", got, want)
+		}
+	}
+}
+
+func TestNativeBgClippedWideCells(t *testing.T) {
+	for _, native := range []bool{false, true} {
+		src := New(2, 1)
+		src.SetLine(0, "界")
+		if native {
+			src.MarkNativeBg(layout.Rect{W: 2, H: 1})
+		}
+		for _, x := range []int{-1, 0} {
+			dst := New(1, 1)
+			dst.MarkNativeBg(layout.Rect{W: 1, H: 1})
+			dst.Blit(src, layout.Rect{X: x, W: 2, H: 1})
+			if c := dst.cells[0]; c.ch != " " || c.nativeBg != native {
+				t.Errorf("native=%v x=%d clipped cell = %+v", native, x, c)
+			}
+			assertGridInvariants(t, dst)
+		}
+	}
+}

@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"strings"
-
 	"ofam.dev/ochazuke/buffer"
 	"ofam.dev/ochazuke/layout"
 )
@@ -83,12 +81,9 @@ func (c *ctx) drawTintedRow(rn *rnode, lr layout.Rect, tint ToneStyle, glyph str
 	c.overlays = append(c.overlays, sub.overlays...)
 	c.merges = append(c.merges, sub.merges...)
 	c.mergeItems(sub.items, 0, 0, nil)
-	var cur *buffer.Cursor
-	if sub.buf.Cursor.Shape != buffer.CursorHidden {
-		cur = &sub.buf.Cursor
-	}
 	canvas := ToneStyle{Fg: tint.Fg, Bg: tint.Bg, Bold: tint.Bold}
-	c.blitLines(lr, strings.Split(paintCanvas(sub.buf.String(), c.st.sgr(canvas)), "\n"), cur)
+	sub.buf.FillCanvas(c.st.sgr(canvas))
+	c.buf.Blit(sub.buf, lr)
 	mark.Bg = tint.Bg
 	col := make([]string, lr.H)
 	for y := range col {
