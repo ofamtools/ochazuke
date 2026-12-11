@@ -10,14 +10,15 @@ import (
 // ThemeTokens is the finite theme token set (tokens.json): the colour names
 // (Roles) every theme gives a value, the tone names (Tones) every surface
 // draws with, other names for tones (Aliases), and the style a tone takes
-// when a theme does not define it (Defaults). Roles and Tones map each name
-// to its meaning.
+// when a theme does not define it (Defaults), and the tones a theme may leave
+// out (Optional). Roles and Tones map each name to its meaning.
 type ThemeTokens struct {
 	About    string               `json:"about,omitempty"`
 	Roles    map[string]string    `json:"roles"`
 	Tones    map[string]string    `json:"tones"`
 	Aliases  map[string]string    `json:"aliases"`
 	Defaults map[string]ToneStyle `json:"defaults"`
+	Optional []string             `json:"optional,omitempty"`
 }
 
 //go:embed tokens.json
@@ -40,6 +41,7 @@ func Tokens() ThemeTokens {
 	t.Tones = maps.Clone(t.Tones)
 	t.Aliases = maps.Clone(t.Aliases)
 	t.Defaults = maps.Clone(t.Defaults)
+	t.Optional = slices.Clone(t.Optional)
 	return t
 }
 
@@ -61,9 +63,9 @@ type TokenIssue struct {
 }
 
 // CheckTokens reports how th departs from the token set: roles and tones
-// the set has that th does not define, names th defines that the set does
-// not have, and tones whose fg or bg is a colour value or names no role
-// (colour values belong in roles). extraTones are app tones (in the same
+// the set has that th does not define (an optional tone may be left out),
+// names th defines that the set does not have, and tones whose fg or bg is
+// a colour value or names no role (colour values belong in roles). extraTones are app tones (in the same
 // shape) that th may also define. It reports; it never changes th.
 func (th Theme) CheckTokens(extraTones ...string) []TokenIssue {
 	out := missingNames("missing-role", ColourNames(), th.Roles)
@@ -72,7 +74,11 @@ func (th Theme) CheckTokens(extraTones ...string) []TokenIssue {
 			out = append(out, TokenIssue{Kind: "unknown-role", Name: name})
 		}
 	}
-	out = append(out, missingNames("missing-tone", ToneNames(), th.Tones)...)
+	for _, issue := range missingNames("missing-tone", ToneNames(), th.Tones) {
+		if !slices.Contains(themeTokens.Optional, issue.Name) {
+			out = append(out, issue)
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(th.Tones)) {
 		_, known := themeTokens.Tones[name]
 		_, alias := themeTokens.Aliases[name]

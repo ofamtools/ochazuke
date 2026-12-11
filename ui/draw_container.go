@@ -179,14 +179,15 @@ func (c *ctx) drawFrame(lr layout.Rect, o frameOpts) {
 
 func (c *ctx) drawPanel(rn *rnode, lr layout.Rect) {
 	n := rn.n
+	innermost := isInnermostFocusPanel(rn)
 	c.drawFrame(lr, frameOpts{
 		focus:      rn.onFocus,
-		border:     c.borderStyle(rn),
+		border:     c.panelBorderStyle(rn, innermost),
 		title:      n.Title,
-		titleStyle: c.titleStyle(rn),
+		titleStyle: c.panelTitleStyle(rn, innermost),
 		right:      c.badgeRow(n.Badges),
 	})
-	c.drawKids(rn)
+	c.drawPanelKids(rn, lr, innermost)
 }
 
 // focusChromeTone gives exact focus the exclusive role and preserves the

@@ -37,7 +37,7 @@ func (c *ctx) withRowToken(n *ViewNode, name string, selected bool) *ctx {
 		return c
 	}
 	out, st := *c, *c.st
-	st.rowOverlay = ts
+	st.rowOverlay = mergeTone(st.rowOverlay, ts)
 	out.st = &st
 	return &out
 }
