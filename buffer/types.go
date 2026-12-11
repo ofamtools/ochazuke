@@ -20,11 +20,12 @@ type Cursor struct {
 }
 
 type cell struct {
-	ch    string
-	width uint8
-	cont  bool
-	style string // canonical SGR sequence: "" or "\x1b[...m"
-	link  string // canonical OSC 8 opening sequence: "" or "\x1b]8;<params>;<uri>\x07"
+	nativeBg bool // preserve host defaults and cell style when composing a canvas
+	ch       string
+	width    uint8
+	cont     bool
+	style    string // canonical SGR sequence: "" or "\x1b[...m"
+	link     string // canonical OSC 8 opening sequence: "" or "\x1b]8;<params>;<uri>\x07"
 }
 
 // Buffer is a 2D grid of terminal cells with an optional cursor.

@@ -2,7 +2,6 @@ package ui
 
 import (
 	"container/list"
-	"strings"
 	"sync"
 
 	"ofam.dev/ochazuke/buffer"
@@ -215,7 +214,7 @@ func (r *Renderer) Render(root ViewNode, theme Theme, focusID string, w, h int) 
 	solved = finalizeSolved(solved, c.merges, b.userFocus)
 	solved.Items = c.items
 	solved.Trap = solvedTrap(&eff, solved)
-	return Frame{ANSI: paintCanvas(buf.String(), r.st.canvas()), Cursor: buf.Cursor}, solved
+	return Frame{ANSI: buf.StringWithCanvas(r.st.canvas()), Cursor: buf.Cursor}, solved
 }
 
 // canvas returns the SGR prefix of the theme's "canvas" background, or "".
@@ -228,20 +227,6 @@ func (s *styler) canvas() string {
 		return ""
 	}
 	return s.sgr(ToneStyle{Fg: ts.Fg, Bg: ts.Bg})
-}
-
-// paintCanvas lays the canvas style under every row: it opens each row and
-// follows every reset, so cells with their own colors keep them and all
-// other cells take the canvas colors. Rows still end in a reset.
-func paintCanvas(ansi, canvas string) string {
-	if canvas == "" {
-		return ansi
-	}
-	rows := strings.Split(ansi, "\n")
-	for i, row := range rows {
-		rows[i] = canvas + strings.ReplaceAll(row, reset, reset+canvas) + reset
-	}
-	return strings.Join(rows, "\n")
 }
 
 // ctx is one drawing scope: a solved layout plus the buffer it paints into.

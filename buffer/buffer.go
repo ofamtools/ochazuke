@@ -250,7 +250,7 @@ func (b *Buffer) Blit(src *Buffer, at layout.Rect) {
 				sx := sxStart + (dx - x0)
 				sc := srcCells[srcRowOff+sx]
 				if sc.cont {
-					b.cells[dstRowOff+dx] = cell{ch: " ", width: 1}
+					b.cells[dstRowOff+dx] = cell{ch: " ", width: 1, nativeBg: sc.nativeBg}
 					dx++
 					continue
 				}
@@ -263,7 +263,7 @@ func (b *Buffer) Blit(src *Buffer, at layout.Rect) {
 						dx += cw
 					} else {
 						for ; dx < x1; dx++ {
-							b.cells[dstRowOff+dx] = cell{ch: " ", width: 1}
+							b.cells[dstRowOff+dx] = cell{ch: " ", width: 1, nativeBg: sc.nativeBg}
 						}
 						break
 					}
@@ -354,62 +354,104 @@ func (b *Buffer) Fill(r layout.Rect, ch rune, styleANSI string) {
 	}
 }
 
+// MarkNativeBg preserves the host terminal background and the cells' own
+// styles inside r, clipped to the buffer. Later cell writes replace this flag.
+func (b *Buffer) MarkNativeBg(r layout.Rect) {
+	if b == nil || r.W <= 0 || r.H <= 0 {
+		return
+	}
+	x0, y0 := max(int64(0), int64(r.X)), max(int64(0), int64(r.Y))
+	x1 := min(int64(b.w), satAdd64(int64(r.X), int64(r.W)))
+	y1 := min(int64(b.h), satAdd64(int64(r.Y), int64(r.H)))
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			b.cells[int(y)*b.w+int(x)].nativeBg = true
+		}
+	}
+}
+
+func (c cell) canvasStyle(canvasSGR string) string {
+	if c.nativeBg {
+		return c.style
+	}
+	return canvasSGR + c.style
+}
+
+// FillCanvas composes canvasSGR underneath every non-native cell's style.
+// Foreground-only styles inherit its background; explicit cell backgrounds win.
+// Cell metadata, links and the cursor are preserved for subsequent Blit calls.
+func (b *Buffer) FillCanvas(canvasSGR string) {
+	if b == nil || canvasSGR == "" {
+		return
+	}
+	for i := range b.cells {
+		b.cells[i].style = b.cells[i].canvasStyle(canvasSGR)
+	}
+}
+
 // String renders the buffer rows joined by '\n' with no trailing newline,
 // coalescing adjacent identical styles/links and closing active SGR/OSC 8 spans
 // on changes and at end of line.
 func (b *Buffer) String() string {
+	return b.StringWithCanvas("")
+}
+
+// StringWithCanvas renders like String, composing canvasSGR under non-native
+// cells only. Native cells use terminal defaults and their own ANSI styles.
+// An empty canvas produces exactly String's output. The buffer is unchanged.
+func (b *Buffer) StringWithCanvas(canvasSGR string) string {
 	if b == nil || b.w <= 0 || b.h <= 0 {
 		return ""
 	}
-
 	var sb strings.Builder
 	sb.Grow(b.w * b.h)
-
 	for y := 0; y < b.h; y++ {
 		if y > 0 {
 			sb.WriteByte('\n')
 		}
-		curStyle := ""
-		curLink := ""
-		rowOff := y * b.w
+		writeRow(&sb, b.cells[y*b.w:(y+1)*b.w], canvasSGR)
+	}
+	return sb.String()
+}
 
-		for x := 0; x < b.w; x++ {
-			c := b.cells[rowOff+x]
-			if c.cont {
-				continue
-			}
-			if c.link != curLink {
-				if curLink != "" {
-					sb.WriteString("\x1b]8;;\x07")
-				}
-				if c.link != "" {
-					sb.WriteString(c.link)
-				}
-				curLink = c.link
-			}
-			if c.style != curStyle {
-				if curStyle != "" {
-					sb.WriteString("\x1b[0m")
-				}
-				if c.style != "" {
-					sb.WriteString(c.style)
-				}
-				curStyle = c.style
-			}
-			if c.ch == "" {
-				sb.WriteByte(' ')
-			} else {
-				sb.WriteString(c.ch)
-			}
+func writeRow(sb *strings.Builder, row []cell, canvasSGR string) {
+	curStyle, curLink := "", ""
+	if row[0].nativeBg {
+		sb.WriteString("\x1b[0m")
+	}
+	for _, c := range row {
+		if c.cont {
+			continue
 		}
+		c.style = c.canvasStyle(canvasSGR)
+		curStyle, curLink = writeCell(sb, c, curStyle, curLink)
+	}
+	writeCell(sb, cell{}, curStyle, curLink)
+}
 
+// writeCell closes changed spans before opening the cell's own styles. A zero
+// cell closes the row without emitting a character.
+func writeCell(sb *strings.Builder, c cell, curStyle, curLink string) (string, string) {
+	if c.link != curLink {
 		if curLink != "" {
 			sb.WriteString("\x1b]8;;\x07")
 		}
+		if c.link != "" {
+			sb.WriteString(c.link)
+		}
+	}
+	if c.style != curStyle {
 		if curStyle != "" {
 			sb.WriteString("\x1b[0m")
 		}
+		if c.style != "" {
+			sb.WriteString(c.style)
+		}
 	}
-
-	return sb.String()
+	if c.ch != "" {
+		sb.WriteString(c.ch)
+	} else if c.width != 0 {
+		sb.WriteByte(' ')
+	}
+	return c.style, c.link
 }

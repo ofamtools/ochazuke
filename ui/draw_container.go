@@ -288,12 +288,8 @@ func (c *ctx) drawCard(rn *rnode, lr layout.Rect) {
 			drawInterior(sub)
 			c.overlays = append(c.overlays, sub.overlays...)
 			c.merges = append(c.merges, sub.merges...)
-			tinted := paintCanvas(sub.buf.String(), c.st.sgr(ToneStyle{Bg: bg}))
-			var cur *buffer.Cursor
-			if sub.buf.Cursor.Shape != buffer.CursorHidden {
-				cur = &sub.buf.Cursor
-			}
-			c.blitLines(inner, strings.Split(tinted, "\n"), cur)
+			sub.buf.FillCanvas(c.st.sgr(ToneStyle{Bg: bg}))
+			c.buf.Blit(sub.buf, inner)
 			return
 		}
 	}

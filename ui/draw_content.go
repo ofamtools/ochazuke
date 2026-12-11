@@ -44,6 +44,7 @@ func (c *ctx) drawLeaf(rn *rnode, lr layout.Rect) {
 		out, cur = c.pickerLines(rn, ir.W, ir.H)
 	case KindTerminal:
 		out, cur = c.terminalLines(rn, ir.W, ir.H)
+		defer c.markNativeBg(n, ir)
 	case KindProgress:
 		drawProgress(c.buf, ir, n, c.st.th, rn.isFocus && n.Focusable)
 		return
@@ -54,6 +55,14 @@ func (c *ctx) drawLeaf(rn *rnode, lr layout.Rect) {
 		out = []string{c.st.t("muted", "‹"+n.Kind+"›")}
 	}
 	c.blitLines(ir, out, cur)
+}
+
+// markNativeBg runs after the terminal content is blitted. ir is already local
+// to this drawing buffer, including inside a focused container's sub-buffer.
+func (c *ctx) markNativeBg(n *ViewNode, ir layout.Rect) {
+	if n.propBoolDefault("nativeBg", true) {
+		c.buf.MarkNativeBg(ir)
+	}
 }
 
 func toneOr(name, def string) string {
