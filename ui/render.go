@@ -325,9 +325,10 @@ func (c *ctx) draw(rn *rnode) {
 }
 
 // cacheable reports whether n's drawing may be kept: it has a cache key, its
-// geometry stays inside its rect, and no enclosing row is redrawing its tones.
+// geometry stays inside its rect, and no enclosing row or panel is redrawing
+// or overlaying its tones.
 func (c *ctx) cacheable(n *ViewNode) bool {
-	return n.ID != "" && n.CacheKey != 0 && c.st.lift == nil && !hasVolatile(n)
+	return n.ID != "" && n.CacheKey != 0 && c.st.lift == nil && c.st.rowOverlay == (ToneStyle{}) && !hasVolatile(n)
 }
 
 func (c *ctx) flushOverlays() {
