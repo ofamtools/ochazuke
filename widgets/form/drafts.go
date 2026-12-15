@@ -3,6 +3,8 @@ package form
 import (
 	"reflect"
 	"time"
+
+	"ofam.dev/ochazuke/core"
 )
 
 // DefaultMaxDraftsPerKey is the default ring capacity per form key.
@@ -135,6 +137,8 @@ func cloneValue(v any) any {
 		cp := make([]string, len(t))
 		copy(cp, t)
 		return cp
+	case []core.Pair:
+		return clonePairSlice(t)
 	case []any:
 		cp := make([]any, len(t))
 		for i, e := range t {

@@ -49,7 +49,14 @@ const (
 	ParamRef      ParamType = "ref"
 	ParamList     ParamType = "list"
 	ParamObject   ParamType = "object"
+	ParamPair     ParamType = "pair"
 )
+
+// Pair is a two-field key/value text entry used by ParamPair form controls.
+type Pair struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
 
 // ParamSpec declares one command parameter.
 type ParamSpec struct {

@@ -60,6 +60,8 @@ func KindFor(spec core.ParamSpec) FieldKind {
 		return KindDuration
 	case core.ParamObject:
 		return KindJSON
+	case core.ParamPair:
+		return KindPair
 	}
 	return KindText
 }
@@ -182,6 +184,7 @@ type Model struct {
 	line         input.Line
 	lineField    string
 	lineItem     int
+	lineCol      int
 	liveValues   map[string]any
 	liveDirty    bool
 }
@@ -235,64 +238,18 @@ func New(title string, specs []core.ParamSpec, initial map[string]any) *Model {
 		} else if s.Default != nil {
 			m.Values[s.Name] = display(s, s.Default)
 		} else if s.Repeatable {
-			m.Values[s.Name] = []string{}
+			if KindFor(s) == KindPair {
+				m.Values[s.Name] = []core.Pair{}
+			} else {
+				m.Values[s.Name] = []string{}
+			}
+		} else if KindFor(s) == KindPair {
+			m.Values[s.Name] = core.Pair{}
 		} else if KindFor(s) == KindBool {
 			m.Values[s.Name] = false
 		}
 	}
 	return m
-}
-
-func display(s core.ParamSpec, v any) any {
-	if s.Repeatable {
-		return normalizeRepeatable(s, v)
-	}
-	k := KindFor(s)
-	if k == KindBool {
-		switch t := v.(type) {
-		case bool:
-			return t
-		case string:
-			return t == "true"
-		}
-		return false
-	}
-	return displayScalar(s, v)
-}
-
-func displayScalar(s core.ParamSpec, v any) string {
-	k := KindFor(s)
-	switch t := v.(type) {
-	case nil:
-		return ""
-	case string:
-		return t
-	case time.Duration:
-		return t.String()
-	case []string:
-		return strings.Join(t, ", ")
-	case []any:
-		parts := make([]string, len(t))
-		for i, e := range t {
-			parts[i] = fmt.Sprint(e)
-		}
-		return strings.Join(parts, ", ")
-	case core.Ref:
-		if t.Kind == "" {
-			return t.ID
-		}
-		return t.Kind + ":" + t.ID
-	case map[string]any:
-		b, _ := json.Marshal(t)
-		return string(b)
-	case float64:
-		return strconv.FormatFloat(t, 'g', -1, 64)
-	}
-	if k == KindJSON {
-		b, _ := json.Marshal(v)
-		return string(b)
-	}
-	return fmt.Sprint(v)
 }
 
 func (m *Model) text(name string) string {
@@ -405,7 +362,13 @@ func (m *Model) loadDraftValues(src map[string]any) {
 		} else if s.Default != nil {
 			m.Values[s.Name] = display(s, s.Default)
 		} else if s.Repeatable {
-			m.Values[s.Name] = []string{}
+			if KindFor(s) == KindPair {
+				m.Values[s.Name] = []core.Pair{}
+			} else {
+				m.Values[s.Name] = []string{}
+			}
+		} else if KindFor(s) == KindPair {
+			m.Values[s.Name] = core.Pair{}
 		} else if KindFor(s) == KindBool {
 			m.Values[s.Name] = false
 		}
@@ -504,9 +467,8 @@ func (m *Model) syncLine() (core.ParamSpec, bool) {
 		return core.ParamSpec{}, false
 	}
 	val := m.rowText(s, row)
-	if m.lineField != s.Name || m.lineItem != row.ItemIdx {
-		m.lineField = s.Name
-		m.lineItem = row.ItemIdx
+	if m.lineField != s.Name || m.lineItem != row.ItemIdx || m.lineCol != row.Col {
+		m.lineField, m.lineItem, m.lineCol = s.Name, row.ItemIdx, row.Col
 		m.line.Set(val)
 	} else {
 		m.line.Sync(val)
@@ -650,9 +612,8 @@ func (m *Model) typed(s core.ParamSpec) (any, error) {
 		return m.typedRepeatable(s)
 	}
 	k := KindFor(s)
-	if k == KindBool {
-		b, _ := m.Values[s.Name].(bool)
-		return b, nil
+	if v, err, done := m.typedSpecial(s, k); done {
+		return v, err
 	}
 	txt := strings.TrimSpace(m.text(s.Name))
 	if txt == "" {
@@ -769,7 +730,7 @@ func (m *Model) rowAction() (FormResult, bool) {
 // HandleCommand applies a form or motion command. ok is false for commands
 // the form does not handle.
 func (m *Model) HandleCommand(cmd core.Command) (FormResult, bool) {
-	if m.handleView(cmd) {
+	if m.handlePreCommand(cmd) {
 		return FormResult{}, true
 	}
 	switch cmd.ID {
@@ -906,6 +867,7 @@ func (m *Model) fieldsView(id string) ui.ViewNode {
 		facts["onSubmit"] = m.OnSubmitRow()
 	}
 	m.viewTraits(props, facts, groups)
+	m.focusFacts(facts)
 	labelKey := m.refLabelProps(props)
 	return ui.ViewNode{
 		ID:        id,

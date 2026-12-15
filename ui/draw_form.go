@@ -28,15 +28,17 @@ func formRows(d string) int {
 }
 
 type formVisualRow struct {
-	fieldIdx  int
-	field     core.ParamSpec
-	isItem    bool
-	isAdd     bool
-	itemIdx   int
-	itemCount int
-	value     any
-	group     *FormGroup // a group header row (form_groups.go)
-	label     string     // the drawn field label: its group indent and name
+	fieldIdx   int
+	field      core.ParamSpec
+	isItem     bool
+	isAdd      bool
+	itemIdx    int
+	itemCount  int
+	value      any
+	group      *FormGroup // a group header row (form_groups.go)
+	label      string     // the drawn field label: its group indent and name
+	focusStart int        // first index in the form's flat focusable array
+	focusCount int        // focus stops owned by this visual row (2 for pair, 1 otherwise)
 }
 
 func formRepeatableItems(f core.ParamSpec, values map[string]any) []string {
@@ -77,11 +79,18 @@ func formRepeatableItems(f core.ParamSpec, values map[string]any) []string {
 func formVisualRows(fields []core.ParamSpec, values map[string]any, groups []FormGroup, labels map[string]string) []formVisualRow {
 	rows := make([]formVisualRow, 0, len(fields)+len(groups))
 	nextGroup, left, indent := 0, 0, ""
+	focusIdx := 0
+	appendRow := func(r formVisualRow, count int) {
+		r.focusStart = focusIdx
+		r.focusCount = count
+		focusIdx += count
+		rows = append(rows, r)
+	}
 	headers := func(all bool) {
 		for (left <= 0 || all) && nextGroup < len(groups) {
 			g := groups[nextGroup]
 			nextGroup++
-			rows = append(rows, formVisualRow{fieldIdx: -1, itemIdx: -1, group: &g})
+			appendRow(formVisualRow{fieldIdx: -1, itemIdx: -1, group: &g}, 1)
 			left, indent = g.Fields, formGroupIndent(g.Level)
 		}
 	}
@@ -94,18 +103,45 @@ func formVisualRows(fields []core.ParamSpec, values map[string]any, groups []For
 			if !has {
 				val = f.Default
 			}
-			rows = append(rows, formVisualRow{
+			stops := 1
+			if f.Type == core.ParamPair {
+				stops = 2
+			}
+			appendRow(formVisualRow{
 				fieldIdx: fi,
 				field:    f,
 				itemIdx:  -1,
 				value:    val,
 				label:    label,
-			})
+			}, stops)
+			continue
+		}
+		if f.Type == core.ParamPair {
+			items := formPairItems(f, values)
+			for idx, item := range items {
+				appendRow(formVisualRow{
+					fieldIdx:  fi,
+					field:     f,
+					isItem:    true,
+					itemIdx:   idx,
+					itemCount: len(items),
+					value:     item,
+					label:     label,
+				}, 2)
+			}
+			appendRow(formVisualRow{
+				fieldIdx:  fi,
+				field:     f,
+				isAdd:     true,
+				itemIdx:   -1,
+				itemCount: len(items),
+				label:     label,
+			}, 1)
 			continue
 		}
 		items := formRepeatableItems(f, values)
 		for idx, item := range items {
-			rows = append(rows, formVisualRow{
+			appendRow(formVisualRow{
 				fieldIdx:  fi,
 				field:     f,
 				isItem:    true,
@@ -113,16 +149,16 @@ func formVisualRows(fields []core.ParamSpec, values map[string]any, groups []For
 				itemCount: len(items),
 				value:     item,
 				label:     label,
-			})
+			}, 1)
 		}
-		rows = append(rows, formVisualRow{
+		appendRow(formVisualRow{
 			fieldIdx:  fi,
 			field:     f,
 			isAdd:     true,
 			itemIdx:   -1,
 			itemCount: len(items),
 			label:     label,
-		})
+		}, 1)
 	}
 	headers(true)
 	return rows
@@ -193,6 +229,11 @@ func formHeight(n *ViewNode, w int, d string) int {
 	total := 1 + formGroupLines(formGroups(n))
 	for _, f := range fields {
 		if f.Repeatable {
+			if f.Type == core.ParamPair {
+				items := formPairItems(f, values)
+				total += (per - 1) + 1 + len(items)
+				continue
+			}
 			items := formRepeatableItems(f, values)
 			total += (per - 1) + 1
 			for idx, item := range items {
@@ -225,19 +266,28 @@ func formHeight(n *ViewNode, w int, d string) int {
 	return total
 }
 
+func formTotalStops(rows []formVisualRow) int {
+	total := 0
+	for _, r := range rows {
+		total += max(1, r.focusCount)
+	}
+	return total
+}
+
 func formActive(n *ViewNode, rows []formVisualRow) int {
 	active := 0
-	maxIdx := len(rows) - 1
+	totalStops := formTotalStops(rows)
+	maxIdx := totalStops - 1
 	if n.propBool("submitRow") {
-		maxIdx = len(rows)
+		maxIdx = totalStops
 	}
 	if v, ok := n.prop("active"); ok {
 		if i, isInt := anyInt(v); isInt {
 			active = clampInt(i, 0, maxIdx)
 		} else if s, isStr := v.(string); isStr {
-			for i, r := range rows {
+			for _, r := range rows {
 				if r.field.Name == s {
-					active = i
+					active = r.focusStart
 					break
 				}
 			}
@@ -280,26 +330,25 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	allFull := h <= 0 || natH <= h
 	compactH := formHeight(n, w, DensityCompact)
 	activeFull := allFull || compactH+(per-1) <= h
-	activeFieldIdx := -1
-	if active >= 0 && active < len(vrows) {
-		activeFieldIdx = vrows[active].fieldIdx
-	}
+	activeFieldIdx := activeFieldIndexForStop(vrows, active)
 
 	var out []string
 	var cur *buffer.Cursor
-	var fieldLines []itemLine            // first line of each visual row, before windowing
-	rowStarts := make([]int, len(vrows)) // first drawn line of each visual row, separators included
+	var fieldLines []itemLine // first line of each visual row, before windowing
+	totalStops := formTotalStops(vrows)
+	rowStarts := make([]int, totalStops) // first drawn line of each focus stop, separators included
 	c.noteCursor(active)
 	ctlStart, ctlEnd := 0, 0 // line range [ctlStart, ctlEnd] of the active row
-	for i, vr := range vrows {
-		rowStarts[i] = len(out)
+	for _, vr := range vrows {
+		vr.fillRowStarts(rowStarts, len(out))
+		isActive := vr.containsStop(active)
 		if vr.group != nil {
 			var at int
-			out, at = c.appendFormGroup(out, vr.group, rn.onFocus && i == active, w)
-			if i == active {
+			out, at = c.appendFormGroup(out, vr.group, rn.onFocus && isActive, w)
+			if isActive {
 				ctlStart, ctlEnd = at, at
 			}
-			fieldLines = append(fieldLines, itemLine{index: i, line: at, text: fieldText(vr.group.Name)})
+			fieldLines = append(fieldLines, itemLine{index: vr.focusStart, line: at, text: fieldText(vr.group.Name)})
 			continue
 		}
 		f := vr.field
@@ -309,7 +358,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 		}
 		isFirst := !f.Repeatable || (vr.isItem && vr.itemIdx == 0) || (vr.isAdd && vr.itemCount == 0)
 		isLast := !f.Repeatable || vr.isAdd
-		on := rn.onFocus && i == active
+		on := rn.onFocus && isActive
 		errMsg := fieldText(anyString(errsRaw[f.Name]))
 
 		if isFirst {
@@ -336,10 +385,10 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 			req = c.st.t("error", "*")
 		}
 
-		if i == active {
+		if isActive {
 			ctlStart = len(out)
 		}
-		fieldLines = append(fieldLines, itemLine{index: i, line: len(out), text: fieldText(f.Name)})
+		fieldLines = append(fieldLines, itemLine{index: vr.focusStart, line: len(out), text: fieldText(f.Name)})
 
 		if vr.isAdd {
 			var label string
@@ -374,7 +423,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 				fieldCursor = cursorPos
 			}
 			baseY := len(out)
-			bodyLines, cx, cy := c.formRowControl(rn, vr, lab, on, editing, showCursor, wrap, max(0, w-x0), placeholder, inline, fieldCursor, fs)
+			bodyLines, cx, cy := c.formControlDispatch(rn, vr, lab, on, active, editing, showCursor, wrap, max(0, w-x0), placeholder, inline, fieldCursor, fs)
 			for li, body := range bodyLines {
 				if li == 0 {
 					out = append(out, label+body)
@@ -387,7 +436,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 			}
 		}
 
-		if i == active {
+		if isActive {
 			ctlEnd = len(out) - 1
 		}
 
@@ -407,7 +456,7 @@ func (c *ctx) formLines(rn *rnode, w, h int) ([]string, *buffer.Cursor) {
 	if submit == "" {
 		submit = "Submit"
 	}
-	if n.propBool("submitRow") && active == len(vrows) && rn.onFocus {
+	if n.propBool("submitRow") && active == totalStops && rn.onFocus {
 		ctlStart, ctlEnd = len(out), len(out)
 		btnStyle := mergeTone(c.st.tone("selected"), ToneStyle{Fg: c.st.tone("accent").Fg, Bold: true})
 		out = append(out, c.st.t("accent", "▸")+" "+c.st.paint("[ ⏎ "+submit+" ]", btnStyle))

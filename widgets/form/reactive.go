@@ -22,6 +22,7 @@ type navRow struct {
 	Kind    navRowKind
 	SpecIdx int
 	ItemIdx int
+	Col     int
 	Group   string
 }
 
@@ -180,7 +181,25 @@ func (m *Model) navRows() []navRow {
 		idx := e.spec
 		s := m.Specs[idx]
 		if !s.Repeatable {
+			if KindFor(s) == KindPair {
+				rows = append(rows,
+					navRow{Kind: rowField, SpecIdx: idx, ItemIdx: -1, Col: 0},
+					navRow{Kind: rowField, SpecIdx: idx, ItemIdx: -1, Col: 1},
+				)
+				continue
+			}
 			rows = append(rows, navRow{Kind: rowField, SpecIdx: idx, ItemIdx: -1})
+			continue
+		}
+		if KindFor(s) == KindPair {
+			items := m.pairItems(s.Name)
+			for itemIdx := range items {
+				rows = append(rows,
+					navRow{Kind: rowItem, SpecIdx: idx, ItemIdx: itemIdx, Col: 0},
+					navRow{Kind: rowItem, SpecIdx: idx, ItemIdx: itemIdx, Col: 1},
+				)
+			}
+			rows = append(rows, navRow{Kind: rowAdd, SpecIdx: idx, ItemIdx: -1})
 			continue
 		}
 		items := m.repeatableItems(s.Name)

@@ -75,6 +75,9 @@ func (m *Model) repeatableItems(name string) []string {
 }
 
 func (m *Model) rowText(s core.ParamSpec, row navRow) string {
+	if KindFor(s) == KindPair {
+		return m.pairCellText(s, row)
+	}
 	if row.Kind == rowItem {
 		items := m.repeatableItems(s.Name)
 		if row.ItemIdx >= 0 && row.ItemIdx < len(items) {
@@ -86,6 +89,10 @@ func (m *Model) rowText(s core.ParamSpec, row navRow) string {
 }
 
 func (m *Model) setActiveLineValue(s core.ParamSpec, row navRow, val string) {
+	if KindFor(s) == KindPair {
+		m.setPairCellText(s, row, val)
+		return
+	}
 	if row.Kind == rowItem {
 		items := m.repeatableItems(s.Name)
 		if row.ItemIdx < 0 || row.ItemIdx >= len(items) {
@@ -139,6 +146,9 @@ func (m *Model) AddItem() bool {
 	if !s.Repeatable {
 		return false
 	}
+	if KindFor(s) == KindPair {
+		return m.addPairItem(row)
+	}
 	m.finishEditing()
 	items := m.repeatableItems(s.Name)
 	next := make([]string, len(items)+1)
@@ -170,6 +180,9 @@ func (m *Model) RemoveItem() bool {
 	if !s.Repeatable {
 		return false
 	}
+	if KindFor(s) == KindPair {
+		return m.removePairItem(row)
+	}
 	items := m.repeatableItems(s.Name)
 	if row.ItemIdx < 0 || row.ItemIdx >= len(items) {
 		return false
@@ -193,6 +206,9 @@ func (m *Model) RemoveItem() bool {
 }
 
 func (m *Model) typedRepeatable(s core.ParamSpec) (any, error) {
+	if KindFor(s) == KindPair {
+		return m.typedPair(s)
+	}
 	raw := m.repeatableItems(s.Name)
 	out := make([]string, 0, len(raw))
 	k := KindFor(s)
