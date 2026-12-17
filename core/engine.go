@@ -333,7 +333,13 @@ func (e *Engine) key(r *StepResult, chain []ContextFrame, key, text string) {
 			r.Effects = append(r.Effects, TimeoutEffect{Token: res.Input.Seq, After: e.PrefixTimeout})
 		}
 	case PassThrough:
-		r.Effects = append(r.Effects, PassToWidgetEffect{NodeID: r.State.ActiveFrame().FocusID, Key: res.Key, Text: res.Text})
+		// Keys and pastes never reach a widget behind the focus trap, nor an
+		// unnamed one while a modal is open.
+		focusID := r.State.ActiveFrame().FocusID
+		if r.State.Layout.Trap.Behind(focusID) || (len(r.State.Modals) > 0 && focusID == "") {
+			return
+		}
+		r.Effects = append(r.Effects, PassToWidgetEffect{NodeID: focusID, Key: res.Key, Text: res.Text})
 	case Matched, PushedLayer:
 		e.dispatch(r, chain, *res.Command)
 		if res.Replay {
